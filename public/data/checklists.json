@@ -1,0 +1,680 @@
+{
+  "version": "1.0.0",
+  "shared": [
+    {
+      "key": "deadline",
+      "decision": "Target deadline",
+      "why": "Sets the work schedule and tells us if we need to cut scope to launch on time.",
+      "priority": "high",
+      "weight": 5,
+      "keywords": ["deadline", "launch", "by ", "before ", "january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december", "week", "month", "date"],
+      "ask": "What exact date do you need the finished work delivered by?",
+      "options": [
+        "Within 1-2 weeks",
+        "Within 3-4 weeks",
+        "1-2 months",
+        "Flexible, no hard date",
+        "Not sure, suggest one"
+      ]
+    },
+    {
+      "key": "budget_range",
+      "decision": "Budget range",
+      "why": "Helps match the design depth and features to what you want to spend.",
+      "priority": "high",
+      "weight": 4,
+      "keywords": ["budget", "rs", "inr", "₹", "rupees", "lakh", "thousand", "usd", "$", "cost", "spend", "price"],
+      "ask": "Do you have a rough budget range set aside for this project?",
+      "options": [
+        "Starter / tight budget (essentials only)",
+        "Mid-range (custom design + core features)",
+        "Flexible for the right quality",
+        "Not sure, suggest one"
+      ]
+    },
+    {
+      "key": "reference_examples",
+      "decision": "Style references",
+      "why": "Showing 2 examples prevents guesswork on words like modern, clean, or fun.",
+      "priority": "medium",
+      "weight": 3,
+      "keywords": ["example", "examples", "reference", "like ", "similar to", "inspire", "inspiration", "competitor"],
+      "ask": "Can you share 2 or 3 links or examples whose look and feel you like?",
+      "options": [
+        "Yes, I will send links or screenshots",
+        "No references yet, show me 2 directions",
+        "Not sure, suggest one"
+      ]
+    },
+    {
+      "key": "approval_owner",
+      "decision": "Final decision maker",
+      "why": "Avoids last-minute rewrites when another stakeholder sees the work late.",
+      "priority": "low",
+      "weight": 2,
+      "keywords": ["approve", "approval", "partner", "boss", "team", "stakeholder", "decision maker"],
+      "ask": "Who will review drafts and give the final sign-off?",
+      "options": [
+        "Just me",
+        "Me plus 1-2 partners or team members",
+        "A client or manager outside this chat",
+        "Not sure, suggest one"
+      ]
+    }
+  ],
+  "projectTypes": {
+    "website": {
+      "label": "Website",
+      "detectKeywords": ["website", "web site", "site", "landing page", "webpage", "portfolio", "web app", "homepage"],
+      "items": [
+        {
+          "key": "site_goal",
+          "decision": "Main visitor action",
+          "why": "Every page layout is built around the one action you want visitors to take.",
+          "priority": "high",
+          "weight": 5,
+          "keywords": ["leads", "inquiries", "enquiries", "calls", "whatsapp", "sell", "sales", "showcase", "hire", "interviews", "bookings"],
+          "ask": "What is the main thing you want a visitor to do on the website?",
+          "options": [
+            "Message on WhatsApp or call us",
+            "Fill out a contact or quote form",
+            "Browse work or info (portfolio / brochure)",
+            "Buy products or book a service",
+            "Not sure, suggest one"
+          ]
+        },
+        {
+          "key": "page_list",
+          "decision": "Required pages or sections",
+          "why": "Page count directly drives design time, copywriting effort, and cost.",
+          "priority": "high",
+          "weight": 5,
+          "keywords": ["home", "about", "menu", "contact", "services", "pricing", "gallery", "projects", "resume", "pages", "one-page", "one page", "single page"],
+          "ask": "Which exact pages or sections need to be on the site?",
+          "options": [
+            "Single scrolling page (all info on one page)",
+            "3-5 standard pages (Home, About, Services/Menu, Contact)",
+            "More than 5 pages",
+            "Not sure, suggest one"
+          ]
+        },
+        {
+          "key": "content_owner",
+          "decision": "Text and photo ownership",
+          "why": "Waiting on missing text or photos is the #1 reason website launches slip.",
+          "priority": "high",
+          "weight": 4,
+          "keywords": ["photos", "images", "copy", "text", "write", "content", "pictures", "i'll send", "i will send", "provide"],
+          "ask": "Who will provide the written text and photos for the site?",
+          "options": [
+            "I will send all text and photos",
+            "I will send photos, but need help writing the text",
+            "I need help with both text and photos",
+            "Not sure, suggest one"
+          ]
+        },
+        {
+          "key": "self_editing",
+          "decision": "Future content updates",
+          "why": "Decides whether we build an easy edit panel for you or keep the site lightweight.",
+          "priority": "medium",
+          "weight": 3,
+          "keywords": ["edit", "update myself", "cms", "wordpress", "admin", "manage", "change prices"],
+          "ask": "Do you want to update text, prices, or photos yourself after launch?",
+          "options": [
+            "Yes, I want an easy way to edit it myself",
+            "No, it will rarely change",
+            "I will ask you to make occasional edits",
+            "Not sure, suggest one"
+          ]
+        },
+        {
+          "key": "domain_hosting",
+          "decision": "Domain and hosting setup",
+          "why": "The site cannot go live without a web address and a place to host it.",
+          "priority": "medium",
+          "weight": 3,
+          "keywords": ["domain", "hosting", "godaddy", "namecheap", "vercel", "server", ".com", ".in", "live"],
+          "ask": "Do you already own a website address (like yourname.com) and hosting?",
+          "options": [
+            "Yes, I have both ready",
+            "I have the domain name only",
+            "No, I need help buying and setting them up",
+            "Not sure, suggest one"
+          ]
+        },
+        {
+          "key": "lead_contact",
+          "decision": "Contact channels",
+          "why": "Ensures customer inquiries land where you actually check them every day.",
+          "priority": "medium",
+          "weight": 3,
+          "keywords": ["contact form", "whatsapp", "email", "phone", "call", "map", "location", "chat"],
+          "ask": "How should visitors reach you from the site?",
+          "options": [
+            "WhatsApp chat button + phone number",
+            "Contact form sent to my email",
+            "Both WhatsApp and an email form",
+            "Not sure, suggest one"
+          ]
+        }
+      ]
+    },
+    "mobile_app": {
+      "label": "Mobile App",
+      "detectKeywords": ["mobile app", "app", "android", "ios", "iphone", "play store", "app store", "apk"],
+      "items": [
+        {
+          "key": "app_platforms",
+          "decision": "Target phone platforms",
+          "why": "Building for Android only versus both Android and iPhone changes testing and release effort.",
+          "priority": "high",
+          "weight": 5,
+          "keywords": ["android", "ios", "iphone", "both", "play store", "app store", "cross-platform"],
+          "ask": "Which phones does this app need to run on first?",
+          "options": [
+            "Android only",
+            "iPhone (iOS) only",
+            "Both Android and iPhone",
+            "Not sure, suggest one"
+          ]
+        },
+        {
+          "key": "core_user_flow",
+          "decision": "Core user actions",
+          "why": "Pinning down the top 2-3 actions stops the first version from ballooning in scope.",
+          "priority": "high",
+          "weight": 5,
+          "keywords": ["track", "book", "order", "check in", "browse", "chat", "scan", "workout", "attendance", "feature"],
+          "ask": "What are the top 2 or 3 things a user must be able to do inside the app?",
+          "options": [
+            "View info, plans, or schedules",
+            "Book, order, or track personal progress",
+            "Message or interact with staff/other users",
+            "Not sure, suggest one"
+          ]
+        },
+        {
+          "key": "user_accounts",
+          "decision": "User sign-up requirement",
+          "why": "Adding accounts requires password/OTP flows, privacy steps, and user storage.",
+          "priority": "high",
+          "weight": 4,
+          "keywords": ["login", "sign up", "signup", "account", "member", "profile", "otp", "guest"],
+          "ask": "Do users need to create an account to use the app, or can anyone open and use it right away?",
+          "options": [
+            "Yes, users must log in",
+            "Optional login (browse first, sign in to save/buy)",
+            "No login needed",
+            "Not sure, suggest one"
+          ]
+        },
+        {
+          "key": "admin_management",
+          "decision": "Owner/staff control panel",
+          "why": "If you need to add plans, view members, or edit listings, we must build an admin screen too.",
+          "priority": "high",
+          "weight": 4,
+          "keywords": ["admin", "dashboard", "panel", "manage", "staff", "backend", "update"],
+          "ask": "Do you or your staff need a separate screen to manage users, content, or requests?",
+          "options": [
+            "Yes, a simple web dashboard for me/staff",
+            "Yes, inside the same app with an admin login",
+            "No, content rarely changes",
+            "Not sure, suggest one"
+          ]
+        },
+        {
+          "key": "app_store_publish",
+          "decision": "Store release plan",
+          "why": "Google Play and Apple App Store have paid developer accounts and review timelines.",
+          "priority": "medium",
+          "weight": 3,
+          "keywords": ["play store", "app store", "publish", "release", "download", "internal", "apk"],
+          "ask": "Should this be published publicly on the Play Store / App Store, or shared privately with a small group?",
+          "options": [
+            "Public on Google Play / App Store",
+            "Private install for my team or existing customers only",
+            "Not sure, suggest one"
+          ]
+        },
+        {
+          "key": "notifications_offline",
+          "decision": "Alerts and offline use",
+          "why": "Push reminders and offline storage add extra setup that is better planned early.",
+          "priority": "low",
+          "weight": 2,
+          "keywords": ["notification", "push", "alert", "reminder", "offline", "without internet"],
+          "ask": "Does the app need phone reminders (push alerts) or to work without internet?",
+          "options": [
+            "Needs phone reminders only",
+            "Needs to work without internet",
+            "Needs both",
+            "Neither — normal online app is fine",
+            "Not sure, suggest one"
+          ]
+        }
+      ]
+    },
+    "logo_branding": {
+      "label": "Logo & Branding",
+      "detectKeywords": ["logo", "branding", "brand identity", "brand kit", "visiting card", "business card", "packaging", "mascot", "wordmark"],
+      "items": [
+        {
+          "key": "brand_text",
+          "decision": "Exact brand name and tagline",
+          "why": "Even a small spelling change or extra tagline completely changes the logo layout.",
+          "priority": "high",
+          "weight": 5,
+          "keywords": ["name is", "called", "tagline", "slogan", "text", "initials", "monogram"],
+          "ask": "What exact business name (and tagline, if any) should appear in the logo?",
+          "options": [
+            "Business name only",
+            "Business name + short tagline",
+            "Icon/symbol only (no text)",
+            "Not sure, suggest one"
+          ]
+        },
+        {
+          "key": "usage_places",
+          "decision": "Where the logo will be used",
+          "why": "A logo printed on tiny coffee cups or embroidered on uniforms must be much simpler than a web-only one.",
+          "priority": "high",
+          "weight": 5,
+          "keywords": ["signboard", "packaging", "cup", "box", "instagram", "website", "print", "card", "t-shirt", "uniform", "sticker"],
+          "ask": "Where will this logo appear most often?",
+          "options": [
+            "Social media profile and website only",
+            "Shop signboard, menu, or packaging",
+            "Both digital and physical print",
+            "Not sure, suggest one"
+          ]
+        },
+        {
+          "key": "brand_colors",
+          "decision": "Existing colours or visuals",
+          "why": "Prevents wasting concepts on colours you dislike or that clash with your shop/product.",
+          "priority": "high",
+          "weight": 4,
+          "keywords": ["color", "colour", "palette", "pastel", "dark", "gold", "black", "white", "existing logo", "redesign"],
+          "ask": "Do you have preferred colours, colours to avoid, or an old logo we are updating?",
+          "options": [
+            "Yes, I have specific colours in mind",
+            "Refreshing an existing logo",
+            "Open to your colour suggestions",
+            "Not sure, suggest one"
+          ]
+        },
+        {
+          "key": "brand_feel",
+          "decision": "Brand personality",
+          "why": "Replaces vague words like 'fun' or 'cool' with a clear visual direction.",
+          "priority": "high",
+          "weight": 4,
+          "keywords": ["minimal", "luxury", "playful", "cozy", "vintage", "bold", "corporate", "traditional", "hand-drawn"],
+          "ask": "Which style best matches how customers should feel about your brand?",
+          "options": [
+            "Playful and friendly",
+            "Warm and cozy",
+            "Clean and minimal",
+            "Premium / luxury",
+            "Not sure, suggest one"
+          ]
+        },
+        {
+          "key": "deliverable_formats",
+          "decision": "Final files and extras",
+          "why": "Clarifies whether you only need the logo files or also cards, colour codes, and social banners.",
+          "priority": "low",
+          "weight": 2,
+          "keywords": ["svg", "png", "vector", "pdf", "print-ready", "brand guide", "kit", "revisions", "variations"],
+          "ask": "Besides the main logo files (PNG + print-ready vector), do you need anything else?",
+          "options": [
+            "Logo files only (light, dark, and transparent)",
+            "Logo + colour palette and font names",
+            "Logo + visiting card / packaging / social kit",
+            "Not sure, suggest one"
+          ]
+        }
+      ]
+    },
+    "social_media": {
+      "label": "Social Media Campaign",
+      "detectKeywords": ["social media", "instagram", "reels", "posts", "campaign", "youtube shorts", "linkedin", "content calendar", "ads", "marketing"],
+      "items": [
+        {
+          "key": "target_platforms",
+          "decision": "Target platforms",
+          "why": "Each platform needs different sizes, lengths, and tones.",
+          "priority": "high",
+          "weight": 5,
+          "keywords": ["instagram", "facebook", "linkedin", "youtube", "shorts", "twitter", "x ", "whatsapp"],
+          "ask": "Which exact social platforms are we creating content for?",
+          "options": [
+            "Instagram only",
+            "Instagram + Facebook / WhatsApp",
+            "LinkedIn / YouTube",
+            "Not sure, suggest one"
+          ]
+        },
+        {
+          "key": "post_volume_format",
+          "decision": "Number of posts and formats",
+          "why": "Reels take far more time than static graphics, so exact counts prevent scope creep.",
+          "priority": "high",
+          "weight": 5,
+          "keywords": ["reels", "carousel", "stories", "static", "per week", "per month", "posts", "videos"],
+          "ask": "How many posts or short videos do you need, and over what period?",
+          "options": [
+            "One-time pack (e.g., 8-12 posts for a launch)",
+            "Weekly mix of static posts + reels for 1 month",
+            "Ongoing monthly plan",
+            "Not sure, suggest one"
+          ]
+        },
+        {
+          "key": "campaign_goal",
+          "decision": "Campaign goal",
+          "why": "Awareness posts look very different from offer posts meant to drive immediate WhatsApp inquiries.",
+          "priority": "high",
+          "weight": 4,
+          "keywords": ["awareness", "followers", "leads", "sales", "footfall", "launch", "offer", "discount", "traffic"],
+          "ask": "What result matters most from this campaign?",
+          "options": [
+            "More local visits or WhatsApp inquiries",
+            "Direct online sales or sign-ups",
+            "Build brand awareness and look active",
+            "Not sure, suggest one"
+          ]
+        },
+        {
+          "key": "raw_assets_owner",
+          "decision": "Raw photos and video clips",
+          "why": "Good reels need real clips of your product or space unless we use stock visuals.",
+          "priority": "high",
+          "weight": 4,
+          "keywords": ["shoot", "footage", "clips", "raw", "photos", "stock", "product shots"],
+          "ask": "Who will shoot or provide the raw photos and video clips?",
+          "options": [
+            "I will send phone photos/clips",
+            "Use stock visuals and graphics only",
+            "I need an on-site shoot arranged",
+            "Not sure, suggest one"
+          ]
+        },
+        {
+          "key": "posting_management",
+          "decision": "Design-only vs full posting",
+          "why": "Separates handing over ready files from writing captions, posting, and replying to comments.",
+          "priority": "medium",
+          "weight": 3,
+          "keywords": ["schedule", "post", "captions", "hashtags", "manage account", "reply", "dm", "ads"],
+          "ask": "Should I only hand over the finished designs, or also write captions and post them?",
+          "options": [
+            "Finished designs/videos only",
+            "Designs + captions and hashtags",
+            "Full handling (design, captions, scheduling)",
+            "Not sure, suggest one"
+          ]
+        }
+      ]
+    },
+    "general": {
+      "label": "General Project",
+      "detectKeywords": [],
+      "items": [
+        {
+          "key": "final_deliverable",
+          "decision": "Exact final output",
+          "why": "Makes sure both sides agree on what 'done' actually looks like at handover.",
+          "priority": "high",
+          "weight": 5,
+          "keywords": ["deliverable", "output", "file", "live", "prototype", "document", "report", "video"],
+          "ask": "What exact finished thing should be handed over at the end of this project?",
+          "options": [
+            "A live digital product (website/app/tool)",
+            "Editable design or media files",
+            "A written plan, deck, or document",
+            "Not sure, suggest one"
+          ]
+        },
+        {
+          "key": "must_have_scope",
+          "decision": "Must-have features or parts",
+          "why": "Separates essential work for version 1 from nice-to-have extras.",
+          "priority": "high",
+          "weight": 5,
+          "keywords": ["must have", "need", "include", "features", "sections", "scope", "requirements"],
+          "ask": "What are the top 2 or 3 must-have parts that cannot be left out?",
+          "options": [
+            "I have a fixed list I can share",
+            "Start with the smallest working version first",
+            "Not sure, suggest one"
+          ]
+        },
+        {
+          "key": "target_audience",
+          "decision": "Target audience",
+          "why": "Shapes the language, layout, and complexity of the work.",
+          "priority": "high",
+          "weight": 4,
+          "keywords": ["customers", "users", "students", "clients", "audience", "age", "local", "b2b"],
+          "ask": "Who is the main audience or user for this project?",
+          "options": [
+            "Everyday consumers / local customers",
+            "Businesses or professional buyers",
+            "Internal team or students",
+            "Not sure, suggest one"
+          ]
+        },
+        {
+          "key": "client_inputs",
+          "decision": "Materials you will provide",
+          "why": "Clarifies what needs to come from your side before work can begin.",
+          "priority": "high",
+          "weight": 4,
+          "keywords": ["send", "provide", "assets", "files", "data", "access", "text", "photos"],
+          "ask": "What text, files, or account access will you provide before we start?",
+          "options": [
+            "I have all materials ready to share",
+            "I will share some items and need help creating the rest",
+            "Starting completely from scratch",
+            "Not sure, suggest one"
+          ]
+        },
+        {
+          "key": "revisions_handover",
+          "decision": "Edits and handover format",
+          "why": "Prevents endless tweaking by agreeing on review rounds upfront.",
+          "priority": "low",
+          "weight": 2,
+          "keywords": ["revision", "revisions", "changes", "edits", "feedback", "handover", "source files"],
+          "ask": "How many rounds of edits do you expect, and how should the final files be shared?",
+          "options": [
+            "2 rounds of edits (standard)",
+            "3+ rounds of detailed reviews",
+            "Not sure, suggest one"
+          ]
+        }
+      ]
+    }
+  },
+  "featureTriggers": [
+    {
+      "id": "shop",
+      "label": "Online Store & Selling",
+      "triggerKeywords": ["shop", "store", "ecommerce", "e-commerce", "sell online", "cart", "checkout", "products", "catalog", "catalogue", "orders"],
+      "appliesTo": ["website", "mobile_app", "general"],
+      "items": [
+        {
+          "key": "shop_product_count",
+          "decision": "Number of products at launch",
+          "why": "Uploading and organizing 10 items is completely different from managing 500 items with sizes and colours.",
+          "priority": "high",
+          "weight": 5,
+          "keywords": ["10 products", "50 products", "100 products", "sku", "variants", "sizes", "inventory"],
+          "ask": "Roughly how many products (and variants like sizes/colours) will you list at launch?",
+          "options": [
+            "Under 20 products",
+            "20-100 products",
+            "100+ products or multiple variants",
+            "Not sure, suggest one"
+          ]
+        },
+        {
+          "key": "shop_payment_methods",
+          "decision": "Payment methods",
+          "why": "Online payments require gateway KYC setup, while WhatsApp/COD orders launch much faster.",
+          "priority": "high",
+          "weight": 5,
+          "keywords": ["upi", "razorpay", "stripe", "card", "cod", "cash on delivery", "payment", "pay online"],
+          "ask": "How should customers pay for their orders?",
+          "options": [
+            "Online payments (UPI, cards, wallets)",
+            "Cash on Delivery (COD) only",
+            "Both online payments and COD",
+            "Order request on WhatsApp (no online checkout yet)",
+            "Not sure, suggest one"
+          ]
+        },
+        {
+          "key": "shop_shipping_gst",
+          "decision": "Delivery zones and GST invoices",
+          "why": "Shipping rates and GST tax rules must be wired into checkout before taking real orders.",
+          "priority": "high",
+          "weight": 4,
+          "keywords": ["shipping", "delivery", "courier", "shiprocket", "pickup", "gst", "invoice", "tax"],
+          "ask": "Where will you deliver, and do you need GST invoices generated automatically?",
+          "options": [
+            "Local delivery / store pickup only, no GST invoice",
+            "Pan-India shipping with flat delivery fee",
+            "Pan-India shipping + automatic GST invoices",
+            "Not sure, suggest one"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "login",
+      "label": "User Accounts & Login",
+      "triggerKeywords": ["login", "log in", "sign in", "signup", "sign up", "account", "accounts", "member", "members", "dashboard", "portal"],
+      "appliesTo": ["website", "mobile_app", "general"],
+      "items": [
+        {
+          "key": "login_user_roles",
+          "decision": "User roles and permissions",
+          "why": "One login type is simple; separate screens for customers, staff, and admins double the permissions work.",
+          "priority": "high",
+          "weight": 5,
+          "keywords": ["role", "roles", "admin", "staff", "trainer", "customer", "permissions"],
+          "ask": "What different types of users will log in, and what should each be allowed to see?",
+          "options": [
+            "Customers/members only",
+            "Customers + 1 admin login for me",
+            "Multiple roles (e.g., customers, staff, and admin)",
+            "Not sure, suggest one"
+          ]
+        },
+        {
+          "key": "login_method",
+          "decision": "Sign-in method",
+          "why": "Phone OTP needs a paid SMS/WhatsApp provider, while email or Google sign-in is usually free to start.",
+          "priority": "medium",
+          "weight": 3,
+          "keywords": ["otp", "phone login", "google login", "social login", "email and password"],
+          "ask": "How should users sign in to their accounts?",
+          "options": [
+            "Email and password",
+            "Continue with Google",
+            "Mobile number with OTP",
+            "Not sure, suggest one"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "booking",
+      "label": "Bookings & Appointments",
+      "triggerKeywords": ["booking", "bookings", "book", "appointment", "appointments", "slot", "slots", "schedule", "reservation", "table", "classes"],
+      "appliesTo": ["website", "mobile_app", "general"],
+      "items": [
+        {
+          "key": "booking_flow",
+          "decision": "Booking confirmation rules",
+          "why": "Instant slot locking needs calendar sync to avoid double-booking; manual requests are much simpler.",
+          "priority": "high",
+          "weight": 5,
+          "keywords": ["instant", "approve", "manual", "calendar", "google calendar", "double booking"],
+          "ask": "Should time slots confirm automatically, or do you want to approve each booking manually?",
+          "options": [
+            "Confirm automatically against available slots",
+            "Customer picks a time and I approve manually",
+            "Not sure, suggest one"
+          ]
+        },
+        {
+          "key": "booking_reminders_cancel",
+          "decision": "Reminders and cancellations",
+          "why": "Reduces no-shows and clarifies whether customers can reschedule themselves.",
+          "priority": "medium",
+          "weight": 3,
+          "keywords": ["reminder", "whatsapp reminder", "sms", "cancel", "reschedule", "refund", "no-show"],
+          "ask": "Do you need automatic booking reminders or self-service cancel/reschedule?",
+          "options": [
+            "Email reminders only",
+            "WhatsApp or SMS reminders",
+            "Reminders + self-service cancel/reschedule",
+            "No automated reminders needed yet",
+            "Not sure, suggest one"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "blog_content",
+      "label": "Blog & Regular Articles",
+      "triggerKeywords": ["blog", "articles", "news", "updates", "magazine"],
+      "appliesTo": ["website", "mobile_app", "general"],
+      "items": [
+        {
+          "key": "blog_writer_count",
+          "decision": "Initial posts and publishing flow",
+          "why": "An empty blog makes a new site look unfinished, so we should know who writes the first posts.",
+          "priority": "medium",
+          "weight": 3,
+          "keywords": ["articles", "writer", "posts at launch", "drafts"],
+          "ask": "Who will write the blog posts, and how many need to be live on launch day?",
+          "options": [
+            "I will write and upload 2-5 starter posts",
+            "Launch with placeholder layout only",
+            "I need help writing the initial posts",
+            "Not sure, suggest one"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "multilingual",
+      "label": "Multiple Languages",
+      "triggerKeywords": ["hindi", "marathi", "regional", "multilingual", "multi-language", "bilingual", "two languages", "languages", "translate"],
+      "appliesTo": ["website", "mobile_app", "social_media", "general"],
+      "items": [
+        {
+          "key": "languages_translation",
+          "decision": "Languages and translation owner",
+          "why": "Supporting a second script affects fonts, layouts, and who checks translation accuracy.",
+          "priority": "high",
+          "weight": 4,
+          "keywords": ["english", "hindi", "marathi", "translation", "translator"],
+          "ask": "Which exact languages are needed, and who will provide the translated text?",
+          "options": [
+            "English + Hindi (I will provide the translated text)",
+            "English + Marathi (I will provide the translated text)",
+            "Multiple languages — I need help with translation too",
+            "Not sure, suggest one"
+          ]
+        }
+      ]
+    }
+  ]
+}
