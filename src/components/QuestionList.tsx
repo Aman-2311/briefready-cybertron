@@ -6,6 +6,7 @@ import {
   ChevronDown,
   ChevronUp,
   Copy,
+  MessageCircle,
   Pencil,
   Plus,
   Save,
@@ -26,18 +27,15 @@ const PRIORITY_META: Record<
 > = {
   high: {
     label: "Ask first",
-    chipClass:
-      "border-missing-border bg-missing-bg text-missing-text",
+    chipClass: "border-missing-border bg-missing-bg text-missing-text",
   },
   medium: {
     label: "Should ask",
-    chipClass:
-      "border-unclear-border bg-unclear-bg text-unclear-text",
+    chipClass: "border-unclear-border bg-unclear-bg text-unclear-text",
   },
   low: {
     label: "Nice to have",
-    chipClass:
-      "border-context-border bg-context-bg text-context-text",
+    chipClass: "border-context-border bg-context-bg text-context-text",
   },
 };
 
@@ -54,11 +52,32 @@ function withNotSureOption(options: string[]): string[] {
   return hasNotSure ? options : [...options, "Not sure"];
 }
 
-export function formatQuestionsForClient(questions: AuditQuestion[]): string {
+export function formatQuestionsForClient(
+  questions: AuditQuestion[],
+  style: "plain" | "whatsapp" = "plain"
+): string {
+  if (style === "whatsapp") {
+    const lines = [
+      "Hi! Thanks for sharing the project details. Before locking the scope & timeline, could you quickly confirm these points?",
+      "",
+    ];
+    questions.forEach((q, idx) => {
+      const label = PRIORITY_META[q.priority].label;
+      lines.push(`*${idx + 1}. [${label}]* ${q.question}`);
+      const opts = withNotSureOption(q.options);
+      if (opts.length > 0) {
+        lines.push(`   _${opts.join(" • ")}_`);
+      }
+    });
+    lines.push("", "Feel free to reply with numbers (e.g., 1A, 2B)!");
+    return lines.join("\n");
+  }
+
   const lines = [
     "Hi! Thanks for sharing the project details. Before locking in the scope and timeline, could you confirm these points?",
     "",
   ];
+
   questions.forEach((q, idx) => {
     const label = PRIORITY_META[q.priority].label;
     lines.push(`${idx + 1}. [${label}] ${q.question}`);
@@ -67,12 +86,15 @@ export function formatQuestionsForClient(questions: AuditQuestion[]): string {
       lines.push(`   Options: ${opts.join(" / ")}`);
     }
   });
+
   return lines.join("\n");
 }
 
 export function QuestionList({ questions, onChange }: QuestionListProps) {
   const [showAll, setShowAll] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const [copiedMode, setCopiedMode] = useState<"plain" | "whatsapp" | null>(
+    null
+  );
   const [copyError, setCopyError] = useState(false);
 
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -91,14 +113,14 @@ export function QuestionList({ questions, onChange }: QuestionListProps) {
   const extraQuestions = sorted.slice(DEFAULT_VISIBLE_QUESTIONS);
   const visibleQuestions = showAll ? sorted : primaryQuestions;
 
-  async function handleCopy() {
+  async function handleCopy(style: "plain" | "whatsapp") {
     try {
       await navigator.clipboard.writeText(
-        formatQuestionsForClient(visibleQuestions)
+        formatQuestionsForClient(visibleQuestions, style)
       );
-      setCopied(true);
+      setCopiedMode(style);
       setCopyError(false);
-      setTimeout(() => setCopied(false), 2000);
+      setTimeout(() => setCopiedMode(null), 2000);
     } catch {
       setCopyError(true);
     }
@@ -168,10 +190,14 @@ export function QuestionList({ questions, onChange }: QuestionListProps) {
         <div>
           <h2 className="type-h3">
             Client questions ({visibleQuestions.length}
-            {extraQuestions.length > 0 && !showAll ? ` of ${sorted.length}` : ""})
+            {extraQuestions.length > 0 && !showAll
+              ? ` of ${sorted.length}`
+              : ""}
+            )
           </h2>
           <p className="type-small max-w-[72ch] text-secondary">
-            Edit, add, or remove questions before sending to the client.
+            Edit, add, or remove questions, then copy as plain text or a
+            WhatsApp message.
           </p>
         </div>
 
@@ -184,21 +210,47 @@ export function QuestionList({ questions, onChange }: QuestionListProps) {
             <Plus className="h-4 w-4" aria-hidden="true" />
             Add question
           </button>
+
           <button
             type="button"
-            onClick={handleCopy}
+            onClick={() => handleCopy("plain")}
             disabled={visibleQuestions.length === 0}
-            className="btn-secondary"
+            className="btn-secondary !min-h-[38px] !px-3 !text-[13px]"
           >
-            {copied ? (
+            {copiedMode === "plain" ? (
               <>
-                <Check className="h-4 w-4 text-confirmed-text" aria-hidden="true" />
-                Copied
+                <Check
+                  className="h-4 w-4 text-confirmed-text"
+                  aria-hidden="true"
+                />
+                Copied plain
               </>
             ) : (
               <>
                 <Copy className="h-4 w-4" aria-hidden="true" />
-                Copy questions
+                Copy plain
+              </>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleCopy("whatsapp")}
+            disabled={visibleQuestions.length === 0}
+            className="btn-secondary !min-h-[38px] !px-3 !text-[13px]"
+          >
+            {copiedMode === "whatsapp" ? (
+              <>
+                <Check
+                  className="h-4 w-4 text-confirmed-text"
+                  aria-hidden="true"
+                />
+                Copied WhatsApp
+              </>
+            ) : (
+              <>
+                <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                Copy WhatsApp
               </>
             )}
           </button>
@@ -207,7 +259,7 @@ export function QuestionList({ questions, onChange }: QuestionListProps) {
 
       {/* Add Question Form */}
       {isAdding && (
-        <div className="rounded-card border border-border bg-surface-subtle p-4 space-y-3">
+        <div className="space-y-3 rounded-card border border-border bg-surface-subtle p-4">
           <div className="grid gap-3 sm:grid-cols-12">
             <div className="sm:col-span-8">
               <label
@@ -222,7 +274,7 @@ export function QuestionList({ questions, onChange }: QuestionListProps) {
                 value={newQuestionText}
                 onChange={(e) => setNewQuestionText(e.target.value)}
                 placeholder="Write a plain-language question for the client..."
-                className="min-h-[44px] w-full rounded-control border border-border-strong bg-surface px-3 text-[15px] text-body"
+                className="min-h-[42px] w-full rounded-control border border-border-strong bg-surface px-3 text-[14px] text-body"
               />
             </div>
 
@@ -239,7 +291,7 @@ export function QuestionList({ questions, onChange }: QuestionListProps) {
                 onChange={(e) =>
                   setNewPriority(e.target.value as AuditQuestion["priority"])
                 }
-                className="min-h-[44px] w-full rounded-control border border-border-strong bg-surface px-3 text-[15px] text-body"
+                className="min-h-[42px] w-full rounded-control border border-border-strong bg-surface px-3 text-[14px] text-ink"
               >
                 <option value="high">Ask first</option>
                 <option value="medium">Should ask</option>
@@ -261,7 +313,7 @@ export function QuestionList({ questions, onChange }: QuestionListProps) {
               value={newOptionsRaw}
               onChange={(e) => setNewOptionsRaw(e.target.value)}
               placeholder="e.g. UPI, Card, Cash on delivery"
-              className="min-h-[44px] w-full rounded-control border border-border-strong bg-surface px-3 text-[15px] text-body"
+              className="min-h-[42px] w-full rounded-control border border-border-strong bg-surface px-3 text-[14px] text-body"
             />
           </div>
 
@@ -317,7 +369,7 @@ export function QuestionList({ questions, onChange }: QuestionListProps) {
                         aria-label="Edit question text"
                         value={editText}
                         onChange={(e) => setEditText(e.target.value)}
-                        className="min-h-[44px] rounded-control border border-border-strong bg-page px-3 text-[15px] text-body sm:col-span-8"
+                        className="min-h-[42px] rounded-control border border-border-strong bg-page px-3 text-[14px] text-body sm:col-span-9"
                       />
                       <select
                         aria-label="Edit question priority"
@@ -327,7 +379,7 @@ export function QuestionList({ questions, onChange }: QuestionListProps) {
                             e.target.value as AuditQuestion["priority"]
                           )
                         }
-                        className="min-h-[44px] rounded-control border border-border-strong bg-page px-3 text-[15px] text-body sm:col-span-4"
+                        className="min-h-[42px] rounded-control border border-border-strong bg-page px-3 text-[14px] text-ink sm:col-span-3"
                       >
                         <option value="high">Ask first</option>
                         <option value="medium">Should ask</option>
@@ -361,7 +413,6 @@ export function QuestionList({ questions, onChange }: QuestionListProps) {
                       >
                         {meta.label}
                       </span>
-
                       <div className="flex items-center gap-1">
                         <button
                           type="button"

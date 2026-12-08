@@ -7,11 +7,18 @@ import {
   Mic,
   MicOff,
   RefreshCw,
+  Sparkles,
   Upload,
+  User,
 } from "lucide-react";
 import { MAX_INPUT_CHARS } from "@/lib/constants";
 import type { OutputLanguage } from "@/lib/schema";
 import { consolidateChatTexts } from "@/lib/chatImport";
+import {
+  LIVE_GUIDE_MIN_CHARS,
+  runLiveGuide,
+  type LiveGuideSnapshot,
+} from "@/lib/liveGuide";
 import rawExamples from "../../data/examples.json";
 
 export type ExampleKey = keyof typeof rawExamples;
@@ -33,12 +40,10 @@ interface SpeechRecognitionResultLike {
   isFinal: boolean;
   0: { transcript: string };
 }
-
 interface SpeechRecognitionEventLike {
   resultIndex: number;
   results: ArrayLike<SpeechRecognitionResultLike>;
 }
-
 interface SpeechRecognitionInstance {
   continuous: boolean;
   interimResults: boolean;
@@ -49,7 +54,6 @@ interface SpeechRecognitionInstance {
   start: () => void;
   stop: () => void;
 }
-
 type SpeechRecognitionCtor = new () => SpeechRecognitionInstance;
 
 function getSpeechRecognitionCtor(): SpeechRecognitionCtor | null {
@@ -71,6 +75,33 @@ function formatExampleLabel(key: string): string {
   return key.replace(/[_-]+/g, " ");
 }
 
+function renderVaguePreview(text: string, snapshot: LiveGuideSnapshot) {
+  if (snapshot.vagueHits.length === 0) return null;
+
+  const segments: Array<{ text: string; isVague: boolean; reason?: string }> =
+    [];
+  let cursor = 0;
+
+  for (const hit of snapshot.vagueHits) {
+    if (hit.start < cursor || hit.end > text.length) continue;
+    if (hit.start > cursor) {
+      segments.push({ text: text.slice(cursor, hit.start), isVague: false });
+    }
+    segments.push({
+      text: text.slice(hit.start, hit.end),
+      isVague: true,
+      reason: hit.reason,
+    });
+    cursor = hit.end;
+  }
+
+  if (cursor < text.length) {
+    segments.push({ text: text.slice(cursor), isVague: false });
+  }
+
+  return segments;
+}
+
 interface PasteBoxProps {
   value: string;
   onChange: (next: string) => void;
@@ -82,6 +113,9 @@ interface PasteBoxProps {
   outputLanguage?: OutputLanguage;
   onOutputLanguageChange?: (lang: OutputLanguage) => void;
   onClear?: () => void;
+  clientName?: string;
+  onClientNameChange?: (name: string) => void;
+  isTourTarget?: boolean;
 }
 
 const PIPELINE_STAGES = [
@@ -101,10 +135,16 @@ export function PasteBox({
   outputLanguage = "English",
   onOutputLanguageChange,
   onClear,
+  clientName = "",
+  onClientNameChange,
+  isTourTarget = false,
 }: PasteBoxProps) {
   const [isListening, setIsListening] = useState(false);
   const [micLocale, setMicLocale] = useState("en-IN");
   const [helperNotice, setHelperNotice] = useState<string | null>(null);
+  const [debouncedGuide, setDebouncedGuide] =
+    useState<LiveGuideSnapshot | null>(null);
+
   const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
   const latestValueRef = useRef(value);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -119,12 +159,31 @@ export function PasteBox({
     };
   }, []);
 
+  // Offline 0-API Live Guide (debounced 300ms, only after 20+ chars)
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedGuide(runLiveGuide(value));
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [value]);
+
+  const liveGuide =
+    value.trim().length >= LIVE_GUIDE_MIN_CHARS ? debouncedGuide : null;
+  const vaguePreviewSegments = liveGuide
+    ? renderVaguePreview(value, liveGuide)
+    : null;
+
   const exampleKeys = Object.keys(rawExamples) as ExampleKey[];
   const charCount = value.length;
   const isOverLimit = charCount > MAX_INPUT_CHARS;
 
   function handleKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
-    if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && !isLoading && !isOverLimit) {
+    if (
+      (e.ctrlKey || e.metaKey) &&
+      e.key === "Enter" &&
+      !isLoading &&
+      !isOverLimit
+    ) {
       e.preventDefault();
       onAnalyze();
     }
@@ -132,6 +191,7 @@ export function PasteBox({
 
   function handleToggleMic() {
     setHelperNotice(null);
+
     if (isListening) {
       recognitionRef.current?.stop();
       setIsListening(false);
@@ -198,16 +258,20 @@ export function PasteBox({
     try {
       const texts = await Promise.all(Array.from(files).map((f) => f.text()));
       const result = consolidateChatTexts(texts);
+
       if (!result.consolidatedText.trim()) {
         setHelperNotice("Selected file(s) did not contain readable messages.");
         return;
       }
+
       const trimmed = result.consolidatedText.slice(0, MAX_INPUT_CHARS);
       onChange(trimmed);
       const wasClipped = result.consolidatedText.length > MAX_INPUT_CHARS;
       setHelperNotice(
         `Consolidated ${result.messageCount} message(s) from ${result.fileCount} file(s)${
-          wasClipped ? ` (trimmed to ${MAX_INPUT_CHARS.toLocaleString()} chars)` : ""
+          wasClipped
+            ? ` (trimmed to \${MAX_INPUT_CHARS.toLocaleString()} chars)`
+            : ""
         }.`
       );
     } catch {
@@ -230,7 +294,9 @@ export function PasteBox({
   return (
     <section
       aria-label="Client request input"
-      className="rounded-card border border-border bg-surface p-6"
+      className={`rounded-card border border-border bg-surface p-6 ${
+        isTourTarget ? "tour-spotlight" : ""
+      }`}
     >
       {/* Top row: Label + Sample links */}
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
@@ -257,6 +323,21 @@ export function PasteBox({
         </div>
       </div>
 
+      {/* Optional Client Label (tags local Saved Briefs) */}
+      {onClientNameChange && (
+        <div className="mb-3 flex items-center gap-2">
+          <User className="h-4 w-4 text-muted" aria-hidden="true" />
+          <input
+            type="text"
+            aria-label="Client or project label (optional)"
+            value={clientName}
+            onChange={(e) => onClientNameChange(e.target.value)}
+            placeholder="Client name or project tag (optional, e.g. Pune Bakery)"
+            className="h-9 w-full max-w-[340px] rounded-control border border-border bg-page px-3 text-[13px] text-body placeholder:text-muted"
+          />
+        </div>
+      )}
+
       {/* Textarea */}
       <textarea
         id="client-request-input"
@@ -264,13 +345,97 @@ export function PasteBox({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={handleKeyDown}
-        placeholder='Paste a WhatsApp message, email, or chat (English, Hinglish, Hindi, or Marathi). Example: "We need a simple website for our bakery with a menu page and contact form by 15 January."'
+        placeholder='Paste a WhatsApp message, email, or chat (English, Hinglish, Hindi, or Marathi). Example: "We need a modern website for our restaurant with menu and ordering before the festival."'
         aria-invalid={Boolean(errorMessage) || isOverLimit}
         aria-describedby="input-meta"
         className={`type-mono-quote w-full resize-y rounded-control border bg-page p-4 text-body placeholder:font-sans placeholder:text-muted ${
-          isOverLimit || errorMessage ? "border-missing-text" : "border-border-strong"
+          isOverLimit || errorMessage
+            ? "border-missing-text"
+            : "border-border-strong"
         }`}
       />
+
+      {/* Offline Live Guide (0 API calls) */}
+      {liveGuide && !isLoading && (
+        <div
+          aria-live="polite"
+          className="animate-panel mt-3 space-y-3 rounded-control border border-border bg-surface-subtle p-4"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wide text-ink">
+              <Sparkles className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
+              Live Guide — Quick hints, full review runs the AI
+            </span>
+            <span className="rounded-pill border border-border bg-surface px-2.5 py-0.5 text-[12px] font-semibold text-secondary">
+              Likely: {liveGuide.projectLabel}
+            </span>
+          </div>
+
+          {/* Vague wording preview with wavy underlines */}
+          {vaguePreviewSegments && (
+            <div className="rounded-control border border-border bg-surface p-3">
+              <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-unclear-text">
+                Vague phrases spotted ({liveGuide.vagueHits.length})
+              </p>
+              <p className="type-mono-quote max-h-[110px] overflow-y-auto whitespace-pre-wrap text-[13px] text-body">
+                {vaguePreviewSegments.map((seg, idx) =>
+                  seg.isVague ? (
+                    <span
+                      key={idx}
+                      title={seg.reason}
+                      className="vague-underline font-medium"
+                    >
+                      {seg.text}
+                    </span>
+                  ) : (
+                    <span key={idx}>{seg.text}</span>
+                  )
+                )}
+              </p>
+            </div>
+          )}
+
+          {/* Detected facts & coverage hints */}
+          <div className="flex flex-wrap items-center gap-2">
+            {liveGuide.factChips.map((chip, idx) => (
+              <span
+                key={`${chip.label}-${idx}`}
+                className="rounded-pill border border-confirmed-border bg-confirmed-bg px-2.5 py-0.5 text-[12px] font-semibold text-confirmed-text"
+              >
+                {chip.label}
+              </span>
+            ))}
+
+            {liveGuide.tensions.map((t) => (
+              <span
+                key={t.id}
+                className="rounded-pill border border-missing-border bg-missing-bg px-2.5 py-0.5 text-[12px] font-semibold text-missing-text"
+              >
+                Conflict: {t.summary}
+              </span>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2.5 text-[12px]">
+            <span className="font-semibold text-ink">
+              Mentions {liveGuide.mentionedCount} of{" "}
+              {liveGuide.totalKeyDecisions} key decisions
+            </span>
+            {liveGuide.uncoveredHints.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {liveGuide.uncoveredHints.map((hint) => (
+                  <span
+                    key={hint}
+                    className="rounded-pill border border-border bg-surface px-2.5 py-0.5 text-[11px] font-medium text-secondary"
+                  >
+                    {hint}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Capture utilities strip */}
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
@@ -328,7 +493,7 @@ export function PasteBox({
             type="button"
             onClick={() => fileInputRef.current?.click()}
             disabled={isLoading}
-            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-control border border-border-strong bg-surface px-3 text-[13px] font-medium text-ink transition-colors hover:bg-surface-subtle disabled:bg-disabled-bg disabled:text-disabled-text"
+            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-control border border-border-strong bg-surface px-3 text-[13px] font-medium text-ink transition-colors hover:bg-surface-subtle disabled:opacity-50"
           >
             <Upload className="h-4 w-4" aria-hidden="true" />
             Import chat (.txt)
@@ -377,7 +542,7 @@ export function PasteBox({
       {errorMessage && (
         <div
           role="alert"
-          className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-control border border-missing-border bg-missing-bg px-4 py-3 text-[13px] font-medium text-missing-text"
+          className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-control border border-missing-border bg-missing-bg px-3.5 py-2.5 text-[13px] font-medium text-missing-text"
         >
           <span className="inline-flex items-center gap-2">
             <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -388,7 +553,7 @@ export function PasteBox({
               type="button"
               onClick={onAnalyze}
               disabled={isLoading}
-              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-control border border-missing-border bg-surface px-3 text-[13px] font-semibold text-missing-text hover:bg-page"
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-control border border-missing-border bg-surface px-3 text-[13px] font-semibold text-missing-text hover:bg-surface-subtle"
             >
               <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
               Retry
@@ -402,7 +567,7 @@ export function PasteBox({
         <div
           role="status"
           aria-live="polite"
-          className="mt-4 flex flex-wrap items-center gap-2 rounded-control border border-border bg-surface-subtle px-4 py-3 text-[13px]"
+          className="mt-4 flex flex-wrap items-center gap-2 rounded-control border border-border bg-surface-subtle px-3.5 py-2.5 text-[13px]"
         >
           <Loader2
             className="h-4 w-4 shrink-0 animate-spin text-brand"
@@ -443,9 +608,10 @@ export function PasteBox({
         className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
       >
         <div className="flex flex-wrap items-center gap-4 text-[13px] text-muted">
-          <span>Not saved or logged</span>
+          <span>Zero server storage • Ctrl+Enter to review</span>
           <span className={isOverLimit ? "font-semibold text-missing-text" : ""}>
-            {charCount.toLocaleString()} / {MAX_INPUT_CHARS.toLocaleString()} chars
+            {charCount.toLocaleString()} / {MAX_INPUT_CHARS.toLocaleString()}{" "}
+            chars
           </span>
         </div>
 
@@ -460,6 +626,7 @@ export function PasteBox({
               Clear
             </button>
           )}
+
           <button
             type="button"
             onClick={onAnalyze}
@@ -469,7 +636,7 @@ export function PasteBox({
             {isLoading ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                Reviewing…
+                Reviewing...
               </>
             ) : (
               "Review request"
