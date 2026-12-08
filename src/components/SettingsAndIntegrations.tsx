@@ -7,6 +7,8 @@ import {
   Download,
   FileDown,
   FileText,
+  ImagePlus,
+  Loader2,
   Mic,
   Moon,
   Plug,
@@ -46,7 +48,9 @@ export function IntegrationsView({
   onExportCurrentMarkdown,
 }: IntegrationsViewProps) {
   const fileRef = useRef<HTMLInputElement | null>(null);
+  const imageRef = useRef<HTMLInputElement | null>(null);
   const [importStatus, setImportStatus] = useState<string | null>(null);
+  const [isReadingImage, setIsReadingImage] = useState(false);
   const [exportedJson, setExportedJson] = useState(false);
 
   async function handleChatImport(e: React.ChangeEvent<HTMLInputElement>) {
@@ -67,6 +71,53 @@ export function IntegrationsView({
       setImportStatus("Could not read the selected file.");
     } finally {
       if (fileRef.current) fileRef.current.value = "";
+    }
+  }
+
+  async function handleScreenshotImport(
+    e: React.ChangeEvent<HTMLInputElement>
+  ) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setIsReadingImage(true);
+    setImportStatus("Reading text from screenshot...");
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const res = await fetch("/api/extract-image", {
+        method: "POST",
+        body: formData,
+      });
+      const data: unknown = await res.json();
+      if (!res.ok) {
+        const msg =
+          typeof data === "object" &&
+          data !== null &&
+          "error" in data &&
+          typeof (data as { error: unknown }).error === "string"
+            ? (data as { error: string }).error
+            : "Could not read screenshot.";
+        setImportStatus(msg);
+        return;
+      }
+      const extracted =
+        typeof data === "object" &&
+        data !== null &&
+        "text" in data &&
+        typeof (data as { text: unknown }).text === "string"
+          ? (data as { text: string }).text
+          : "";
+      if (!extracted.trim()) {
+        setImportStatus("No readable text found in that screenshot.");
+        return;
+      }
+      setImportStatus("Screenshot text extracted. Opening Audit Workbench...");
+      onImportTextToWorkbench(extracted);
+    } catch {
+      setImportStatus("Network error while reading screenshot.");
+    } finally {
+      setIsReadingImage(false);
+      if (imageRef.current) imageRef.current.value = "";
     }
   }
 
@@ -95,8 +146,8 @@ export function IntegrationsView({
           Integrations &amp; Export Hub
         </h1>
         <p className="type-small mt-0.5 text-secondary">
-          Client-side intake importers, resilient AI failover status, and
-          document exporters—no external account logins required.
+          Import from WhatsApp, Gmail, Notepad, or screenshots—plus resilient AI
+          failover and document exports with zero login walls.
         </p>
       </div>
 
@@ -110,22 +161,23 @@ export function IntegrationsView({
       )}
 
       <div className="grid gap-4 md:grid-cols-2">
-        {/* WhatsApp & Email Thread Importer */}
+        {/* WhatsApp, Gmail & Notepad Importer */}
         <div className="flex flex-col justify-between gap-4 rounded-card border border-border bg-surface p-5">
           <div className="space-y-1.5">
             <div className="flex items-center justify-between gap-2">
               <h2 className="type-h3 flex items-center gap-2">
                 <Upload className="h-4 w-4 text-brand" aria-hidden="true" />
-                WhatsApp &amp; Email Thread Importer
+                WhatsApp, Gmail &amp; Notepad Importer
               </h2>
               <span className="rounded-pill border border-confirmed-border bg-confirmed-bg px-2.5 py-0.5 text-[11px] font-semibold text-confirmed-text">
                 Active
               </span>
             </div>
             <p className="type-small text-secondary">
-              Upload one or more exported WhatsApp `.txt` chats or `.eml` email
-              threads. BriefReady strips system noise, sorts chronologically,
-              and loads directly into the Audit Workbench.
+              Upload exported WhatsApp <code>.txt</code> chats, Gmail{" "}
+              <code>.eml</code> downloads, or Notepad <code>.txt</code> /{" "}
+              <code>.md</code> files. System noise is stripped and messages are
+              sorted chronologically.
             </p>
           </div>
 
@@ -133,7 +185,7 @@ export function IntegrationsView({
             <input
               ref={fileRef}
               type="file"
-              accept=".txt,.eml,text/plain"
+              accept=".txt,.eml,.md,text/plain,text/markdown"
               multiple
               onChange={handleChatImport}
               className="hidden"
@@ -144,7 +196,58 @@ export function IntegrationsView({
               className="btn-primary"
             >
               <Upload className="h-4 w-4" aria-hidden="true" />
-              Import chat or email (.txt / .eml)
+              Import WhatsApp / Gmail / Note
+            </button>
+          </div>
+        </div>
+
+        {/* Screenshot AI Reader */}
+        <div className="flex flex-col justify-between gap-4 rounded-card border border-border bg-surface p-5">
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="type-h3 flex items-center gap-2">
+                <ImagePlus className="h-4 w-4 text-brand" aria-hidden="true" />
+                Screenshot Reader (Gemini Vision)
+              </h2>
+              <span className="rounded-pill border border-confirmed-border bg-confirmed-bg px-2.5 py-0.5 text-[11px] font-semibold text-confirmed-text">
+                PNG • JPG • WEBP
+              </span>
+            </div>
+            <p className="type-small text-secondary">
+              Upload a WhatsApp, Instagram DM, or email screenshot (or press{" "}
+              <code>Ctrl+V</code> inside the workbench). Gemini transcribes the
+              client&apos;s exact words so you can edit and audit them.
+            </p>
+          </div>
+
+          <div>
+            <input
+              ref={imageRef}
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              onChange={handleScreenshotImport}
+              className="hidden"
+            />
+            <button
+              type="button"
+              onClick={() => imageRef.current?.click()}
+              disabled={isReadingImage}
+              className="btn-secondary"
+            >
+              {isReadingImage ? (
+                <>
+                  <Loader2
+                    className="h-4 w-4 animate-spin text-brand"
+                    aria-hidden="true"
+                  />
+                  Reading screenshot...
+                </>
+              ) : (
+                <>
+                  <ImagePlus className="h-4 w-4" aria-hidden="true" />
+                  Upload screenshot
+                </>
+              )}
             </button>
           </div>
         </div>
