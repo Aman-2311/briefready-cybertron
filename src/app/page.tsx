@@ -42,7 +42,7 @@ export default function HomePage() {
     setAuditVersion((v) => v + 1);
   }
 
-  async function handleAnalyze() {
+async function handleAnalyze() {
     const trimmed = inputText.trim();
     setInfoBanner(null);
 
@@ -62,13 +62,40 @@ export default function HomePage() {
     setErrorMessage(null);
     setIsLoading(true);
 
-    // Step 3-4 will connect this button to POST /api/analyze
-    setTimeout(() => {
+    try {
+      const response = await fetch("/api/analyze", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: trimmed }),
+      });
+
+      const data: unknown = await response.json();
+
+      if (!response.ok) {
+        const apiError =
+          typeof data === "object" &&
+          data !== null &&
+          "error" in data &&
+          typeof (data as { error: unknown }).error === "string"
+            ? (data as { error: string }).error
+            : "Audit failed. Please try again.";
+        setErrorMessage(apiError);
+        return;
+      }
+
+      const parsed = AuditResultSchema.safeParse(data);
+      if (!parsed.success) {
+        setErrorMessage("Received an unexpected response format from the server.");
+        return;
+      }
+
+      setResult(parsed.data);
+      setAuditVersion((v) => v + 1);
+    } catch {
+      setErrorMessage("Network error — could not reach the audit server. Please try again.");
+    } finally {
       setIsLoading(false);
-      setInfoBanner(
-        "Live AI analysis endpoint (/api/analyze) is being wired in Step 3. Click 'Bakery Website' or 'Cafe Logo' above to test the full audit UI now."
-      );
-    }, 250);
+    }
   }
 
   return (
