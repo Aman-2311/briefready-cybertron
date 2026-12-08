@@ -1,7 +1,14 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { CheckCircle2, AlertTriangle, HelpCircle, Tag } from "lucide-react";
+import { useState } from "react";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  FileSearch,
+  HelpCircle,
+  ShieldAlert,
+  ShieldCheck,
+} from "lucide-react";
 import type { AuditItem } from "@/lib/schema";
 
 interface ReviewPanelProps {
@@ -9,256 +16,286 @@ interface ReviewPanelProps {
   items: AuditItem[];
 }
 
-export function ReviewPanel({ originalText, items }: ReviewPanelProps) {
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  // Map of item.id -> DOM element inside the original message for smooth scroll
-  const quoteRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+interface TextSegment {
+  text: string;
+  item: AuditItem | null;
+}
 
-  function selectAndScroll(id: string) {
-    setSelectedId((prev) => (prev === id ? null : id));
-    const el = quoteRefs.current[id];
-    if (el) {
-      el.scrollIntoView({ behavior: "smooth", block: "center" });
+function buildHighlightedSegments(
+  originalText: string,
+  items: AuditItem[]
+): TextSegment[] {
+  const validSpans = items
+    .filter(
+      (item): item is AuditItem & { start: number; end: number } =>
+        item.start !== null &&
+        item.end !== null &&
+        item.start >= 0 &&
+        item.end <= originalText.length &&
+        item.start < item.end
+    )
+    .sort((a, b) => a.start - b.start || b.end - a.end);
+
+  const segments: TextSegment[] = [];
+  let cursor = 0;
+
+  for (const span of validSpans) {
+    if (span.start < cursor) continue; // Prevent duplicate text on overlapping spans
+    if (span.start > cursor) {
+      segments.push({
+        text: originalText.slice(cursor, span.start),
+        item: null,
+      });
     }
+    segments.push({
+      text: originalText.slice(span.start, span.end),
+      item: span,
+    });
+    cursor = span.end;
   }
 
-  // Separate Context chips from actual Confirmed requirements
-  const contextItems = items.filter((i) => i.category === "context");
-  const confirmedItems = items.filter(
-    (i) => i.status === "Confirmed" && i.category !== "context"
-  );
-  const unclearItems = items.filter((i) => i.status === "Unclear");
-  const missingItems = items.filter((i) => i.status === "Missing");
+  if (cursor < originalText.length) {
+    segments.push({ text: originalText.slice(cursor), item: null });
+  }
 
-  function renderHighlightedText() {
-    const quoted = items
-      .filter(
-        (i): i is AuditItem & { start: number; end: number } =>
-          i.start !== null &&
-          i.end !== null &&
-          i.start >= 0 &&
-          i.end <= originalText.length &&
-          i.start < i.end
-      )
-      .sort((a, b) => a.start - b.start);
+  return segments;
+}
 
-    const parts: React.ReactNode[] = [];
-    let cursor = 0;
+function getHighlightStyle(item: AuditItem, isActive: boolean): string {
+  const activeRing = isActive
+    ? "ring-2 ring-[#203D63] ring-offset-1 font-semibold"
+    : "";
 
-    for (const item of quoted) {
-      if (item.start < cursor) continue; // Defensive: skip overlapping offsets
-      if (item.start > cursor) {
-        parts.push(
-          <span key={`t-${cursor}`}>
-            {originalText.slice(cursor, item.start)}
-          </span>
-        );
-      }
+  if (item.category === "context") {
+    return `bg-[#E5EDF5] text-[#203D63] border-b border-[#203D63]/40 ${activeRing}`;
+  }
+  if (item.status === "Confirmed") {
+    return `bg-emerald-100 text-emerald-950 border-b border-emerald-500 ${activeRing}`;
+  }
+  return `bg-[#E9A06A]/35 text-[#203D63] border-b border-[#D47D3B] ${activeRing}`;
+}
 
-      const isSelected = selectedId === item.id;
-      const colorClass =
-        item.status === "Unclear"
-          ? "bg-amber-200 text-amber-950"
-          : item.category === "context"
-            ? "bg-slate-200 text-slate-900"
-            : "bg-emerald-200 text-emerald-950";
+function EvidenceBadge({ item }: { item: AuditItem }) {
+  const isVerified =
+    item.quote !== null && item.start !== null && item.end !== null;
 
-      // Semantic <button> instead of clickable <mark> for full keyboard accessibility
-      parts.push(
-        <button
-          key={item.id}
-          type="button"
-          ref={(node) => {
-            quoteRefs.current[item.id] = node;
-          }}
-          onClick={() => setSelectedId(item.id)}
-          aria-pressed={isSelected}
-          title={`${item.status}: ${item.label}`}
-          className={`inline cursor-pointer rounded px-0.5 text-left transition focus-visible:outline-2 focus-visible:outline-slate-900 ${colorClass} ${
-            isSelected ? "ring-2 ring-slate-900 font-semibold" : ""
-          }`}
-        >
-          {originalText.slice(item.start, item.end)}
-        </button>
-      );
-      cursor = item.end;
-    }
-
-    if (cursor < originalText.length) {
-      parts.push(<span key="t-end">{originalText.slice(cursor)}</span>);
-    }
-    return parts;
+  if (isVerified) {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">
+        <ShieldCheck className="h-3 w-3" aria-hidden="true" />
+        Verified quote
+      </span>
+    );
   }
 
   return (
+    <span className="inline-flex items-center gap-1 rounded-full border border-[#E9A06A] bg-[#E9A06A]/20 px-2 py-0.5 text-[10px] font-semibold text-[#7A3E12]">
+      <ShieldAlert className="h-3 w-3" aria-hidden="true" />
+      Needs review
+    </span>
+  );
+}
+
+export function ReviewPanel({ originalText, items }: ReviewPanelProps) {
+  const [activeId, setActiveId] = useState<string | null>(null);
+
+  const confirmed = items.filter((i) => i.status === "Confirmed");
+  const unclear = items.filter((i) => i.status === "Unclear");
+  const missing = items.filter((i) => i.status === "Missing");
+  const segments = buildHighlightedSegments(originalText, items);
+
+  return (
     <section
-      aria-label="Audit review"
-      className="grid gap-4 lg:grid-cols-12"
+      aria-label="Original request and verified audit breakdown"
+      className="grid gap-6 lg:grid-cols-12"
     >
-      {/* LEFT: Original client request with verified quote highlights */}
-      <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-5">
-        <div className="mb-3 flex items-center justify-between">
-          <div>
-            <h2 className="text-sm font-bold text-slate-900">
-              Original Client Message
+      {/* Left: Unmodified Original Request with Verified Evidence Spans */}
+      <div className="lg:col-span-5">
+        <div className="sticky top-4 rounded-xl border border-[#203D63]/15 bg-white p-5 shadow-sm">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h2 className="flex items-center gap-2 text-sm font-bold text-[#203D63]">
+              <FileSearch className="h-4 w-4 text-[#203D63]" aria-hidden="true" />
+              Original Client Request
             </h2>
-            <p className="text-xs text-slate-500">
-              Click any item on the right to spotlight its verified quote.
-            </p>
+            <span className="rounded bg-[#E5EDF5] px-2 py-0.5 text-[11px] font-semibold text-[#203D63]">
+              Preserved verbatim
+            </span>
           </div>
-        </div>
 
-        {/* Color legend so judges immediately understand the highlights */}
-        <div className="mb-3 flex flex-wrap gap-2 text-[11px] font-medium">
-          <span className="rounded bg-emerald-200 px-1.5 py-0.5 text-emerald-950">
-            Confirmed
-          </span>
-          <span className="rounded bg-amber-200 px-1.5 py-0.5 text-amber-950">
-            Unclear
-          </span>
-          <span className="rounded bg-slate-200 px-1.5 py-0.5 text-slate-900">
-            Context
-          </span>
-        </div>
+          <p className="mb-3 text-xs text-slate-600">
+            Click any Confirmed or Unclear card on the right to spotlight its exact supporting phrase.
+          </p>
 
-        <div className="max-h-96 overflow-y-auto rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm leading-relaxed text-slate-800 whitespace-pre-wrap">
-          {renderHighlightedText()}
-        </div>
+          {/* Accessible Legend (Icon + Text + Color) */}
+          <div className="mb-3 flex flex-wrap gap-2 text-[11px] font-semibold">
+            <span className="inline-flex items-center gap-1 rounded bg-emerald-100 px-2 py-0.5 text-emerald-900">
+              <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+              Confirmed
+            </span>
+            <span className="inline-flex items-center gap-1 rounded bg-[#E9A06A]/35 px-2 py-0.5 text-[#203D63]">
+              <AlertTriangle className="h-3 w-3" aria-hidden="true" />
+              Unclear
+            </span>
+            <span className="inline-flex items-center gap-1 rounded bg-[#E5EDF5] px-2 py-0.5 text-[#203D63]">
+              Context
+            </span>
+          </div>
 
-        {/* Context chips (never mixed into Confirmed deliverables) */}
-        {contextItems.length > 0 && (
-          <div className="mt-4">
-            <h3 className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
-              <Tag className="h-3.5 w-3.5" aria-hidden="true" />
-              Context (Not a deliverable)
-            </h3>
-            <div className="flex flex-wrap gap-2">
-              {contextItems.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  aria-pressed={selectedId === item.id}
-                  onClick={() => selectAndScroll(item.id)}
-                  className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
-                    selectedId === item.id
-                      ? "border-slate-900 bg-slate-900 text-white"
-                      : "border-slate-300 bg-slate-100 text-slate-700 hover:bg-slate-200"
-                  }`}
+          <div className="max-h-[460px] overflow-y-auto whitespace-pre-wrap rounded-lg border border-[#203D63]/15 bg-[#F7F5F0]/70 p-4 text-sm leading-7 text-slate-900">
+            {segments.map((seg, idx) =>
+              seg.item ? (
+                <mark
+                  key={`${seg.item.id}-${idx}`}
+                  onClick={() =>
+                    setActiveId((prev) =>
+                      prev === seg.item?.id ? null : seg.item?.id ?? null
+                    )
+                  }
+                  className={`cursor-pointer rounded px-1 py-0.5 transition ${getHighlightStyle(
+                    seg.item,
+                    activeId === seg.item.id
+                  )}`}
+                  title={`${seg.item.status}: ${seg.item.label}`}
                 >
-                  {item.label}
-                </button>
-              ))}
-            </div>
+                  {seg.text}
+                </mark>
+              ) : (
+                <span key={idx}>{seg.text}</span>
+              )
+            )}
           </div>
-        )}
+        </div>
       </div>
 
-      {/* RIGHT: Confirmed / Unclear / Missing lists */}
+      {/* Right: Confirmed / Unclear / Missing Breakdown */}
       <div className="space-y-4 lg:col-span-7">
         {/* Confirmed */}
         <div className="rounded-xl border border-emerald-200 bg-white p-4 shadow-sm">
-          <h3 className="mb-2 flex items-center gap-2 text-sm font-bold text-emerald-900">
-            <CheckCircle2 className="h-4 w-4 text-emerald-600" aria-hidden="true" />
-            Confirmed ({confirmedItems.length})
+          <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-emerald-900">
+            <CheckCircle2 className="h-4 w-4 text-emerald-700" aria-hidden="true" />
+            Confirmed Requirements ({confirmed.length})
           </h3>
-          {confirmedItems.length === 0 ? (
-            <p className="text-xs text-slate-500">
-              No concrete requirements confirmed yet.
+          {confirmed.length === 0 ? (
+            <p className="rounded-lg border border-dashed border-slate-200 p-3 text-xs text-slate-500">
+              No explicitly confirmed requirements yet — clarify open decisions before quoting.
             </p>
           ) : (
             <ul className="space-y-2">
-              {confirmedItems.map((item) => (
-                <li key={item.id}>
-                  <button
-                    type="button"
-                    aria-pressed={selectedId === item.id}
-                    onClick={() => selectAndScroll(item.id)}
-                    className={`w-full rounded-lg border p-2.5 text-left text-sm transition focus-visible:outline-2 focus-visible:outline-slate-900 ${
-                      selectedId === item.id
-                        ? "border-emerald-600 bg-emerald-50"
-                        : "border-slate-200 hover:bg-slate-50"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-medium text-slate-900">
-                        {item.label}
-                      </span>
-                      <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[11px] font-medium text-emerald-800">
-                        {item.confidence} confidence
-                      </span>
-                    </div>
-                    {item.quote && (
-                      <div className="mt-1 text-xs text-emerald-800">
-                        Quote: &ldquo;{item.quote}&rdquo;
+              {confirmed.map((item) => {
+                const isActive = activeId === item.id;
+                return (
+                  <li key={item.id}>
+                    <button
+                      type="button"
+                      onClick={() => setActiveId(isActive ? null : item.id)}
+                      className={`w-full rounded-lg border p-3 text-left transition ${
+                        isActive
+                          ? "border-[#203D63] bg-[#E5EDF5]/60"
+                          : "border-slate-200 bg-slate-50/50 hover:border-emerald-300"
+                      }`}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-sm font-semibold text-slate-900">
+                          {item.label}
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium uppercase text-slate-600">
+                            {item.category}
+                          </span>
+                          <EvidenceBadge item={item} />
+                        </div>
                       </div>
-                    )}
-                    <div className="mt-0.5 text-xs text-slate-500">{item.why}</div>
-                  </button>
-                </li>
-              ))}
+                      {item.quote && (
+                        <p className="mt-1 text-xs font-medium text-emerald-800">
+                          Evidence: &ldquo;{item.quote}&rdquo;
+                        </p>
+                      )}
+                      <p className="mt-1 text-xs text-slate-600">{item.why}</p>
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
           )}
         </div>
 
         {/* Unclear */}
-        <div className="rounded-xl border border-amber-200 bg-white p-4 shadow-sm">
-          <h3 className="mb-2 flex items-center gap-2 text-sm font-bold text-amber-900">
-            <AlertTriangle className="h-4 w-4 text-amber-600" aria-hidden="true" />
-            Unclear Wording ({unclearItems.length})
+        <div className="rounded-xl border border-[#E9A06A] bg-white p-4 shadow-sm">
+          <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-[#7A3E12]">
+            <AlertTriangle className="h-4 w-4 text-[#C26A2B]" aria-hidden="true" />
+            Unclear Wording &amp; Risks ({unclear.length})
           </h3>
-          {unclearItems.length === 0 ? (
-            <p className="text-xs text-slate-500">No vague wording flagged.</p>
+          {unclear.length === 0 ? (
+            <p className="rounded-lg border border-dashed border-slate-200 p-3 text-xs text-slate-500">
+              No vague wording or scope contradictions detected.
+            </p>
           ) : (
             <ul className="space-y-2">
-              {unclearItems.map((item) => (
-                <li key={item.id}>
-                  <button
-                    type="button"
-                    aria-pressed={selectedId === item.id}
-                    onClick={() => selectAndScroll(item.id)}
-                    className={`w-full rounded-lg border p-2.5 text-left text-sm transition focus-visible:outline-2 focus-visible:outline-slate-900 ${
-                      selectedId === item.id
-                        ? "border-amber-600 bg-amber-50"
-                        : "border-slate-200 hover:bg-slate-50"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-medium text-slate-900">
-                        {item.label}
-                      </span>
-                      <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-medium text-amber-900">
-                        {item.confidence} confidence
-                      </span>
-                    </div>
-                    {item.quote && (
-                      <div className="mt-1 text-xs text-amber-900">
-                        Quote: &ldquo;{item.quote}&rdquo; — {item.note}
+              {unclear.map((item) => {
+                const isActive = activeId === item.id;
+                return (
+                  <li key={item.id}>
+                    <button
+                      type="button"
+                      onClick={() => setActiveId(isActive ? null : item.id)}
+                      className={`w-full rounded-lg border p-3 text-left transition ${
+                        isActive
+                          ? "border-[#203D63] bg-[#E5EDF5]/60"
+                          : "border-[#E9A06A]/50 bg-[#F7F5F0]/60 hover:border-[#C26A2B]"
+                      }`}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-sm font-semibold text-slate-900">
+                          {item.label}
+                        </span>
+                        <EvidenceBadge item={item} />
                       </div>
-                    )}
-                  </button>
-                </li>
-              ))}
+                      {item.quote && (
+                        <p className="mt-1 text-xs font-medium text-[#8C4615]">
+                          Phrase: &ldquo;{item.quote}&rdquo;
+                        </p>
+                      )}
+                      <p className="mt-1 text-xs text-slate-700">
+                        {item.note ?? item.why}
+                      </p>
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
           )}
         </div>
 
         {/* Missing */}
-        <div className="rounded-xl border border-rose-200 bg-white p-4 shadow-sm">
-          <h3 className="mb-2 flex items-center gap-2 text-sm font-bold text-rose-900">
-            <HelpCircle className="h-4 w-4 text-rose-600" aria-hidden="true" />
-            Missing Decisions ({missingItems.length})
+        <div className="rounded-xl border border-[#203D63]/20 bg-white p-4 shadow-sm">
+          <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-[#203D63]">
+            <HelpCircle className="h-4 w-4 text-[#203D63]" aria-hidden="true" />
+            Missing Decisions ({missing.length})
           </h3>
-          <ul className="space-y-2">
-            {missingItems.map((item) => (
-              <li
-                key={item.id}
-                className="rounded-lg border border-slate-200 p-2.5 text-sm"
-              >
-                <div className="font-medium text-slate-900">{item.label}</div>
-                <div className="mt-0.5 text-xs text-slate-600">{item.why}</div>
-              </li>
-            ))}
-          </ul>
+          {missing.length === 0 ? (
+            <p className="rounded-lg border border-dashed border-slate-200 p-3 text-xs text-slate-500">
+              All core checklist decisions were addressed.
+            </p>
+          ) : (
+            <ul className="grid gap-2 sm:grid-cols-2">
+              {missing.map((item) => (
+                <li
+                  key={item.id}
+                  className="rounded-lg border border-[#203D63]/15 bg-[#E5EDF5]/40 p-3"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="text-xs font-bold text-[#203D63]">
+                      {item.label}
+                    </span>
+                    <span className="shrink-0 rounded bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
+                      Not stated
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs text-slate-600">{item.why}</p>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       </div>
     </section>
