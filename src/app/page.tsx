@@ -23,15 +23,22 @@ import {
   DEFAULT_SETTINGS,
   loadContacts,
   loadSavedBriefs,
+  loadScopeVersions,
   loadStoredTheme,
   loadWorkspaceSettings,
+  clearScopeVersions,
   saveBriefToHistory,
+  saveScopeVersions,
   saveStoredTheme,
   type ClientContact,
   type SavedBriefEntry,
   type ThemeMode,
   type WorkspaceSettings,
 } from "@/lib/workspaceStore";
+import {
+  createNextSnapshot,
+  type BriefSnapshot,
+} from "@/lib/scopeVersioning";
 import { AppShell, type AppPageId } from "@/components/AppShell";
 import {
   AuditProgressCard,
@@ -42,6 +49,7 @@ import { OriginalRequestPane, ReviewPanel } from "@/components/ReviewPanel";
 import { QuestionList } from "@/components/QuestionList";
 import { BriefEditor, formatBriefAsText } from "@/components/BriefEditor";
 import { ItemDetailsDrawer } from "@/components/ItemDetailsDrawer";
+import { ScopeVersionPanel } from "@/components/ScopeVersionPanel";
 import { SpotlightTour, TOUR_STEPS } from "@/components/SpotlightTour";
 import {
   ClientContactsView,
@@ -80,6 +88,7 @@ export default function HomePage() {
   const [savedBriefs, setSavedBriefs] = useState<SavedBriefEntry[]>([]);
   const [contacts, setContacts] = useState<ClientContact[]>([]);
   const [settings, setSettings] = useState<WorkspaceSettings>(DEFAULT_SETTINGS);
+  const [scopeVersions, setScopeVersions] = useState<BriefSnapshot[]>([]);
 
   // Workbench input & active audit state
   const [inputText, setInputText] = useState("");
@@ -117,11 +126,13 @@ export default function HomePage() {
       const storedBriefs = loadSavedBriefs();
       const storedContacts = loadContacts();
       const storedSettings = loadWorkspaceSettings();
+      const storedScopeVersions = loadScopeVersions();
       const storedTheme = loadStoredTheme();
 
       setSavedBriefs(storedBriefs);
       setContacts(storedContacts);
       setSettings(storedSettings);
+      setScopeVersions(storedScopeVersions);
       setOutputLanguage(storedSettings.defaultOutputLanguage);
 
       if (!storedSettings.showSplashOnBoot) {
@@ -166,7 +177,11 @@ export default function HomePage() {
     saveStoredTheme(next);
   }
 
-  function hydrateResult(next: AuditResult, shouldPersist = false) {
+  function hydrateResult(
+    next: AuditResult,
+    shouldPersist = false,
+    versionBase?: BriefSnapshot[]
+  ) {
     setIsEditingInput(false);
     setSelectedAnswers({});
     setResult(next);
@@ -186,6 +201,19 @@ export default function HomePage() {
     setMobileTab("review");
 
     if (shouldPersist) {
+      const nextVersions = createNextSnapshot(versionBase ?? scopeVersions, {
+        label: clientName.trim() || PROJECT_LABELS[next.projectType],
+        sourceText: next.originalText,
+        brief: next.brief,
+        deliverables: next.brief.confirmedDeliverables.map((text) => ({
+          text,
+          completed: false,
+        })),
+        items: next.items,
+        exclusions: "",
+        notes: "",
+      });
+      setScopeVersions(saveScopeVersions(nextVersions));
       const updated = saveBriefToHistory(
         next,
         clientName.trim() || "Walk-in Client"
@@ -201,12 +229,16 @@ export default function HomePage() {
       return;
     }
     setErrorMessage(null);
+    clearScopeVersions();
+    setScopeVersions([]);
     setInputText(parsed.data.originalText);
-    hydrateResult(parsed.data, true);
+    hydrateResult(parsed.data, true, []);
   }
 
   function handleNewRequest() {
     setActivePage("workbench");
+    clearScopeVersions();
+    setScopeVersions([]);
     setInputText("");
     setIsEditingInput(false);
     setSelectedAnswers({});
@@ -415,6 +447,8 @@ export default function HomePage() {
   }
 
   function handleOpenSavedBrief(entry: SavedBriefEntry) {
+    clearScopeVersions();
+    setScopeVersions([]);
     setClientName(entry.clientName);
     setInputText(entry.result.originalText);
     setOutputLanguage(entry.result.outputLanguage);
@@ -811,14 +845,26 @@ export default function HomePage() {
 
         {/* PAGE 4: TEAM WORKSPACE (SCOPE-CHANGE DIFF) */}
         {activePage === "team" && (
-          <TeamWorkspaceView
-            baselineText={result?.originalText ?? inputText}
-            onSendRevisedToWorkbench={(revised) => {
-              setInputText(revised);
-              setResult(null);
-              setActivePage("workbench");
-            }}
-          />
+          <div className="space-y-6">
+            <ScopeVersionPanel
+              key={scopeVersions.length}
+              versions={scopeVersions}
+              onRestoreVersion={(snapshot) => {
+                setInputText(snapshot.sourceText);
+                setResult(null);
+                setDraft(null);
+                setActivePage("workbench");
+              }}
+            />
+            <TeamWorkspaceView
+              baselineText={result?.originalText ?? inputText}
+              onSendRevisedToWorkbench={(revised) => {
+                setInputText(revised);
+                setResult(null);
+                setActivePage("workbench");
+              }}
+            />
+          </div>
         )}
 
         {/* PAGE 5: INTEGRATIONS & EXPORT HUB */}

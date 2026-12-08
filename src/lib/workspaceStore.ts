@@ -1,9 +1,12 @@
 import {
+  AuditItemSchema,
+  BriefDraftSchema,
   AuditResultSchema,
   OutputLanguageSchema,
   type AuditResult,
   type OutputLanguage,
 } from "./schema";
+import type { BriefSnapshot } from "./scopeVersioning";
 
 export type ThemeMode = "editorial" | "minimal" | "dark";
 
@@ -42,7 +45,76 @@ const HISTORY_KEY = "briefready_saved_briefs_v1";
 const CONTACTS_KEY = "briefready_contacts_v1";
 const SETTINGS_KEY = "briefready_settings_v1";
 const THEME_KEY = "briefready_theme_v1";
+const SCOPE_VERSIONS_KEY = "briefready_scope_versions_v1";
 const MAX_SAVED_BRIEFS = 25;
+
+function isBriefSnapshot(value: unknown): value is BriefSnapshot {
+  if (typeof value !== "object" || value === null) return false;
+  const record = value as Record<string, unknown>;
+  if (
+    typeof record.version !== "number" ||
+    typeof record.createdAt !== "string" ||
+    typeof record.label !== "string" ||
+    typeof record.sourceText !== "string" ||
+    !Array.isArray(record.deliverables) ||
+    !Array.isArray(record.items) ||
+    !BriefDraftSchema.safeParse(record.brief).success
+  ) {
+    return false;
+  }
+
+  return (
+    record.deliverables.every(
+      (item) =>
+        typeof item === "object" &&
+        item !== null &&
+        typeof (item as { text?: unknown }).text === "string" &&
+        typeof (item as { completed?: unknown }).completed === "boolean"
+    ) && record.items.every((item) => AuditItemSchema.safeParse(item).success)
+  );
+}
+
+export function loadScopeVersions(
+  storage: StorageLike | null = getDefaultStorage()
+): BriefSnapshot[] {
+  if (!storage) return [];
+  try {
+    const raw = storage.getItem(SCOPE_VERSIONS_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(isBriefSnapshot).sort((a, b) => a.version - b.version);
+  } catch {
+    return [];
+  }
+}
+
+export function saveScopeVersions(
+  versions: BriefSnapshot[],
+  storage: StorageLike | null = getDefaultStorage()
+): BriefSnapshot[] {
+  const next = versions.slice(-25);
+  if (storage) {
+    try {
+      storage.setItem(SCOPE_VERSIONS_KEY, JSON.stringify(next));
+    } catch {
+      // Ignore storage quota or private-mode restrictions
+    }
+  }
+  return next;
+}
+
+export function clearScopeVersions(
+  storage: StorageLike | null = getDefaultStorage()
+): void {
+  if (storage) {
+    try {
+      storage.removeItem(SCOPE_VERSIONS_KEY);
+    } catch {
+      // Ignore storage errors
+    }
+  }
+}
 
 export const DEFAULT_SETTINGS: WorkspaceSettings = {
   displayName: "Aman Singh",

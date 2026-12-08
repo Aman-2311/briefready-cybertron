@@ -108,7 +108,7 @@ export function ScopeVersionPanel({
 
       {/* Version Timeline List */}
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-        {versions.map((ver, idx) => (
+        {versions.map((ver) => (
           <div
             key={`${ver.version}-${ver.createdAt}`}
             className="flex items-center justify-between gap-2 rounded-control border border-border bg-page px-3 py-2.5"
