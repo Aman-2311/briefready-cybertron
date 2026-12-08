@@ -69,7 +69,7 @@ export async function POST(request: Request) {
     const normalizedMime =
       file.type === "image/jpg" ? "image/jpeg" : file.type;
     const modelName =
-      process.env.GEMINI_VISION_MODEL ?? "gemini-2.5-flash";
+      process.env.GEMINI_VISION_MODEL ?? "gemini-3.5-flash-lite";
 
     const { text } = await generateText({
       model: google(modelName),
