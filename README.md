@@ -1,36 +1,39 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# BriefReady — Client Request Auditor
 
-## Getting Started
+> **From vague requests to verified project scope.**  
+> Built by **Team Cybertron** for **HackWithPune Round 2**.
 
-First, run the development server:
+**Live Demo:** https://briefready-cybertron.vercel.app  
+**Repository:** https://github.com/Aman-2311/briefready-cybertron
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+---
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Problem
+Freelancers and small studios routinely receive unstructured client messages across WhatsApp, email, and voice calls (*"make a modern site like Swiggy, simple, before the festival, low budget"*). Jumping straight into quoting or building from ambiguous requests causes scope creep, missed expectations, and unpaid rework.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## What BriefReady Does
+BriefReady audits messy client requests into **Confirmed Requirements**, **Unclear Wording & Contradictions**, **Missing Decisions**, **Prioritized Client Questions**, and an **Editable Project Brief + PDF** — without inventing requirements.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+### Shipped Features
+* **Quote-Verified Evidence Engine (`verify.ts`):** Every AI-extracted claim is checked against the exact original client text. Unverified or fabricated quotes are automatically demoted to `Missing` (`Needs review`).
+* **3-Tier Resilient Backend (`llm.ts`):** Google Gemini (`gemini-3.5-flash-lite`) → automatic Groq failover (`openai/gpt-oss-20b`) → deterministic **Rule-Only** fallback so the app stays usable even if external AI APIs are down.
+* **Multilingual & Code-Mixed Analysis:** Accepts English, Hinglish, Hindi, and Marathi requests, preserves exact verbatim quotes in their original script, and outputs structured briefs/questions in the user's chosen language.
+* **Voice Input & Chat Import:** Dictate requests directly via browser microphone (Web Speech API: EN/Hinglish, Hindi, Marathi) or import & chronologically consolidate exported WhatsApp/email `.txt` threads.
+* **Interactive Scope Workbench:** Scope Readiness Meter, inline Add/Edit/Delete for prioritized questions, checkable Confirmed Deliverables (kept visibly separate from unconfirmed suggestions), Exclusions & Notes, one-click Copy, and **Start New Analysis** without refresh.
+* **Live Edited PDF Export (`pdfExport.ts`):** Generates a branded PDF directly from the user's *current* edited brief, checked deliverables, and edited questions.
+* **Privacy & Guardrails (`guard.ts`):** Stateless (no database logging of client text), per-IP rate limiting, prompt-injection delimiters (`<client_request>`), and automatic email/phone redaction before external LLM calls.
 
-## Learn More
+---
 
-To learn more about Next.js, take a look at the following resources:
+## Architecture Pipeline
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```text
+Input (Paste / Mic / WhatsApp .txt)
+  └─> guard.ts (normalize, length cap, rate limit, PII redaction)
+        ├─> vague.ts (English/Hinglish/Hindi/Marathi vague lexicon)
+        ├─> prescan.ts (dates, budgets, scope contradictions)
+        ├─> detectType.ts (Zod-validated checklists.json + feature triggers)
+        └─> llm.ts (Gemini -> Groq -> Rule-Only, Zod Output.object)
+              └─> verify.ts (exact substring & Indic-safe quote verification)
+                    └─> gaps.ts -> questions.ts -> brief.ts (pure TS template)
+                          └─> UI Workbench + Live Edited PDF Export
