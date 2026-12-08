@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { AlertCircle, Check, Copy, FileDown } from "lucide-react";
 import {
   AuditResultSchema,
@@ -11,10 +11,39 @@ import {
 } from "@/lib/schema";
 import { MAX_INPUT_CHARS, MIN_INPUT_CHARS } from "@/lib/constants";
 import { exportBriefToPdf, type DeliverableEntry } from "@/lib/pdfExport";
+import {
+  DEFAULT_SETTINGS,
+  loadContacts,
+  loadSavedBriefs,
+  loadStoredTheme,
+  loadWorkspaceSettings,
+  saveBriefToHistory,
+  saveStoredTheme,
+  type ClientContact,
+  type SavedBriefEntry,
+  type ThemeMode,
+  type WorkspaceSettings,
+} from "@/lib/workspaceStore";
+import { AppShell, type AppPageId } from "@/components/AppShell";
+import {
+  AuditProgressCard,
+  WorkspaceBootSplash,
+} from "@/components/WorkspaceLoader";
 import { PasteBox, type ExampleKey } from "@/components/PasteBox";
 import { OriginalRequestPane, ReviewPanel } from "@/components/ReviewPanel";
 import { QuestionList } from "@/components/QuestionList";
 import { BriefEditor, formatBriefAsText } from "@/components/BriefEditor";
+import { ItemDetailsDrawer } from "@/components/ItemDetailsDrawer";
+import { SpotlightTour, TOUR_STEPS } from "@/components/SpotlightTour";
+import {
+  ClientContactsView,
+  SavedBriefsView,
+  TeamWorkspaceView,
+} from "@/components/WorkspacePages";
+import {
+  IntegrationsView,
+  SettingsView,
+} from "@/components/SettingsAndIntegrations";
 import rawExamples from "../../data/examples.json";
 
 const EXAMPLES: Record<ExampleKey, unknown> = rawExamples;
@@ -31,23 +60,38 @@ type WorkbenchTab = "review" | "brief" | "questions";
 type MobileTab = "original" | WorkbenchTab;
 
 export default function HomePage() {
+  // Multi-page navigation & shell state
+  const [activePage, setActivePage] = useState<AppPageId>("workbench");
+  const [showSplash, setShowSplash] = useState(true);
+  const [theme, setTheme] = useState<ThemeMode>("editorial");
+  const [focusMode, setFocusMode] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [tourStep, setTourStep] = useState<number | null>(null);
+
+  // Persisted browser-only workspace data
+  const [savedBriefs, setSavedBriefs] = useState<SavedBriefEntry[]>([]);
+  const [contacts, setContacts] = useState<ClientContact[]>([]);
+  const [settings, setSettings] = useState<WorkspaceSettings>(DEFAULT_SETTINGS);
+
+  // Workbench input & active audit state
   const [inputText, setInputText] = useState("");
+  const [clientName, setClientName] = useState("");
   const [outputLanguage, setOutputLanguage] =
     useState<OutputLanguage>("English");
-
   const [result, setResult] = useState<AuditResult | null>(null);
   const [liveQuestions, setLiveQuestions] = useState<AuditQuestion[]>([]);
 
-  // Lifted brief state so switching tabs preserves edits and sticky bar exports live edits
+  // Lifted brief editor state so switching tabs preserves edits
   const [draft, setDraft] = useState<BriefDraft | null>(null);
   const [deliverables, setDeliverables] = useState<DeliverableEntry[]>([]);
   const [exclusions, setExclusions] = useState("");
   const [notes, setNotes] = useState("");
 
-  // Active tabs & quote spotlighting
+  // Active tabs, quote spotlighting & keyboard details drawer
   const [activeTab, setActiveTab] = useState<WorkbenchTab>("review");
   const [mobileTab, setMobileTab] = useState<MobileTab>("review");
   const [activeQuoteId, setActiveQuoteId] = useState<string | null>(null);
+  const [drawerItemId, setDrawerItemId] = useState<string | null>(null);
   const [pulseTick, setPulseTick] = useState(0);
 
   // Request lifecycle
@@ -57,7 +101,42 @@ export default function HomePage() {
   const [copiedBrief, setCopiedBrief] = useState(false);
   const [pdfSaved, setPdfSaved] = useState(false);
 
-  // Advance pipeline stage labels while waiting on /api/analyze
+  // Hydrate browser-only localStorage preferences after mount (no SSR mismatch)
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const storedBriefs = loadSavedBriefs();
+      const storedContacts = loadContacts();
+      const storedSettings = loadWorkspaceSettings();
+      const storedTheme = loadStoredTheme();
+
+      setSavedBriefs(storedBriefs);
+      setContacts(storedContacts);
+      setSettings(storedSettings);
+      setOutputLanguage(storedSettings.defaultOutputLanguage);
+
+      if (!storedSettings.showSplashOnBoot) {
+        setShowSplash(false);
+      }
+
+      if (storedTheme) {
+        setTheme(storedTheme);
+      } else if (
+        typeof window !== "undefined" &&
+        window.matchMedia?.("(prefers-color-scheme: dark)").matches
+      ) {
+        setTheme("dark");
+      }
+    }, 0);
+
+    return () => clearTimeout(timer);
+  }, []);
+
+  // Apply data-theme attribute to <html> whenever theme changes
+  useEffect(() => {
+    document.documentElement.setAttribute("data-theme", theme);
+  }, [theme]);
+
+  // Advance 3-stage pipeline loader while waiting on /api/analyze
   useEffect(() => {
     if (!isLoading) return;
     const t1 = setTimeout(() => setLoadingStage(1), 650);
@@ -68,7 +147,16 @@ export default function HomePage() {
     };
   }, [isLoading]);
 
-  function hydrateResult(next: AuditResult) {
+  const handleSplashComplete = useCallback(() => {
+    setShowSplash(false);
+  }, []);
+
+  function handleThemeChange(next: ThemeMode) {
+    setTheme(next);
+    saveStoredTheme(next);
+  }
+
+  function hydrateResult(next: AuditResult, shouldPersist = false) {
     setResult(next);
     setLiveQuestions(next.questions);
     setDraft(next.brief);
@@ -81,8 +169,17 @@ export default function HomePage() {
     setExclusions("");
     setNotes("");
     setActiveQuoteId(null);
+    setDrawerItemId(null);
     setActiveTab("review");
     setMobileTab("review");
+
+    if (shouldPersist) {
+      const updated = saveBriefToHistory(
+        next,
+        clientName.trim() || "Walk-in Client"
+      );
+      setSavedBriefs(updated);
+    }
   }
 
   function handleLoadExample(key: ExampleKey) {
@@ -93,10 +190,11 @@ export default function HomePage() {
     }
     setErrorMessage(null);
     setInputText(parsed.data.originalText);
-    hydrateResult(parsed.data);
+    hydrateResult(parsed.data, true);
   }
 
   function handleNewRequest() {
+    setActivePage("workbench");
     setInputText("");
     setResult(null);
     setLiveQuestions([]);
@@ -105,6 +203,7 @@ export default function HomePage() {
     setExclusions("");
     setNotes("");
     setActiveQuoteId(null);
+    setDrawerItemId(null);
     setErrorMessage(null);
     setActiveTab("review");
     setMobileTab("review");
@@ -125,9 +224,38 @@ export default function HomePage() {
 
   function handleSelectQuote(id: string | null) {
     setActiveQuoteId(id);
+    setDrawerItemId(id);
     if (id) {
       setPulseTick((t) => t + 1);
     }
+  }
+
+  function handleUpdateAuditItem(
+    id: string,
+    patch: { label: string; why: string }
+  ) {
+    setResult((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        items: prev.items.map((item) =>
+          item.id === id
+            ? { ...item, label: patch.label, why: patch.why, note: patch.why }
+            : item
+        ),
+      };
+    });
+  }
+
+  function handleRemoveAuditItem(id: string) {
+    setResult((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        items: prev.items.filter((item) => item.id !== id),
+      };
+    });
+    if (activeQuoteId === id) setActiveQuoteId(null);
   }
 
   async function handleAnalyze() {
@@ -179,13 +307,17 @@ export default function HomePage() {
 
       const parsed = AuditResultSchema.safeParse(data);
       if (!parsed.success) {
-        setErrorMessage("Received an unexpected response format from the server.");
+        setErrorMessage(
+          "Received an unexpected response format from the server."
+        );
         return;
       }
 
-      hydrateResult(parsed.data);
+      hydrateResult(parsed.data, true);
     } catch {
-      setErrorMessage("Network error. Could not reach the server. Please retry.");
+      setErrorMessage(
+        "Network error. Could not reach the server. Please retry."
+      );
     } finally {
       setIsLoading(false);
       setLoadingStage(0);
@@ -236,6 +368,36 @@ export default function HomePage() {
     setTimeout(() => setPdfSaved(false), 2500);
   }
 
+  function handleExportMarkdown() {
+    if (!draft) return;
+    const syncedBrief: BriefDraft = {
+      ...draft,
+      confirmedDeliverables: deliverables.map((d) => d.text),
+    };
+    const md = formatBriefAsText(
+      syncedBrief,
+      deliverables,
+      exclusions,
+      notes,
+      liveQuestions
+    );
+    const blob = new Blob([md], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "briefready-project-brief.md";
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function handleOpenSavedBrief(entry: SavedBriefEntry) {
+    setClientName(entry.clientName);
+    setInputText(entry.result.originalText);
+    setOutputLanguage(entry.result.outputLanguage);
+    hydrateResult(entry.result, false);
+    setActivePage("workbench");
+  }
+
   const confirmedCount = result
     ? result.items.filter(
         (i) => i.status === "Confirmed" && i.category !== "context"
@@ -248,173 +410,137 @@ export default function HomePage() {
     ? result.items.filter((i) => i.status === "Missing").length
     : 0;
 
+  const activeTourTarget =
+    tourStep !== null && TOUR_STEPS[tourStep]
+      ? TOUR_STEPS[tourStep].target
+      : null;
+
   return (
-    <div className="min-h-screen bg-page text-body">
-      {/* Top Bar: 56px tall, logo left, "New request" right, nothing else */}
-      <header className="h-14 border-b border-border bg-surface">
-        <div className="mx-auto flex h-full max-w-[1200px] items-center justify-between px-6">
-          <a
-            href="#"
-            onClick={(e) => {
-              e.preventDefault();
-              handleNewRequest();
-            }}
-            className="text-[18px] font-bold tracking-tight text-ink hover:text-brand"
-          >
-            BriefReady
-          </a>
+    <>
+      {showSplash && (
+        <WorkspaceBootSplash onComplete={handleSplashComplete} />
+      )}
 
-          <button
-            type="button"
-            onClick={handleNewRequest}
-            className="btn-ghost"
-          >
-            New request
-          </button>
-        </div>
-      </header>
-
-      <main className="mx-auto max-w-[1200px] px-6 py-8">
-        {/* Landing / Input View */}
-        {!result && (
+      <AppShell
+        activePage={activePage}
+        onNavigate={setActivePage}
+        savedCount={savedBriefs.length}
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        theme={theme}
+        onThemeChange={handleThemeChange}
+        focusMode={focusMode}
+        onToggleFocusMode={() => setFocusMode((f) => !f)}
+        settings={settings}
+        onNewRequest={handleNewRequest}
+        onStartTour={() => {
+          setActivePage("workbench");
+          setFocusMode(false);
+          setTourStep(0);
+        }}
+        tourTarget={activeTourTarget}
+      >
+        {/* PAGE 1: AUDIT WORKBENCH */}
+        {activePage === "workbench" && (
           <div className="space-y-6">
-            <div className="max-w-[72ch] space-y-2">
-              <h1 className="type-display">
-                Turn vague requests into verified project briefs.
-              </h1>
-              <p className="type-body text-secondary">
-                Paste a client message to separate confirmed facts, unclear wording,
-                and decisions not mentioned — with verbatim quotes and zero invented details.
-              </p>
-            </div>
-
-            <PasteBox
-              value={inputText}
-              onChange={setInputText}
-              onAnalyze={handleAnalyze}
-              onLoadExample={handleLoadExample}
-              isLoading={isLoading}
-              loadingStage={loadingStage}
-              errorMessage={errorMessage}
-              outputLanguage={outputLanguage}
-              onOutputLanguageChange={setOutputLanguage}
-              onClear={handleNewRequest}
-            />
-          </div>
-        )}
-
-        {/* Results Workbench */}
-        <div aria-live="polite">
-          {result && draft && (
-            <div className="animate-panel space-y-6">
-              {/* Summary Bar (plain text counts, no gauge) */}
-              <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-border pb-4">
-                <div className="space-y-1">
-                  <h1 className="type-h1">
-                    {PROJECT_LABELS[result.projectType]} brief
+            {/* Landing / Input View */}
+            {!result && !isLoading && (
+              <div className="space-y-6">
+                <div className="max-w-[72ch] space-y-2">
+                  <h1 className="type-display">
+                    Turn vague requests into verified project briefs.
                   </h1>
                   <p className="type-body text-secondary">
-                    <span className="font-semibold text-confirmed-text">
-                      {confirmedCount} confirmed
-                    </span>
-                    <span className="mx-2 text-muted">·</span>
-                    <span className="font-semibold text-unclear-text">
-                      {unclearCount} unclear
-                    </span>
-                    <span className="mx-2 text-muted">·</span>
-                    <span className="font-semibold text-missing-text">
-                      {missingCount} not mentioned
-                    </span>
+                    Paste, speak, or import a client message to separate
+                    confirmed facts, unclear wording, and decisions not
+                    mentioned—with verbatim quotes and zero invented details.
                   </p>
                 </div>
 
-                <p className="type-small text-muted">
-                  {result.detectedLanguage} → {result.outputLanguage} ·{" "}
-                  <span className="uppercase">{result.mode}</span>
-                </p>
+                <PasteBox
+                  value={inputText}
+                  onChange={setInputText}
+                  onAnalyze={handleAnalyze}
+                  onLoadExample={handleLoadExample}
+                  isLoading={isLoading}
+                  loadingStage={loadingStage}
+                  errorMessage={errorMessage}
+                  outputLanguage={outputLanguage}
+                  onOutputLanguageChange={setOutputLanguage}
+                  onClear={handleNewRequest}
+                  clientName={clientName}
+                  onClientNameChange={setClientName}
+                  isTourTarget={activeTourTarget === "pastebox"}
+                />
               </div>
+            )}
 
-              {/* Provider failover warning if Groq or Rule-Only ran */}
-              {result.warning && (
+            {/* 3-Stage Live Audit Progress Card */}
+            {isLoading && (
+              <div className="py-10">
+                <AuditProgressCard stage={loadingStage} />
+              </div>
+            )}
+
+            {/* Results Workbench */}
+            <div aria-live="polite">
+              {result && draft && !isLoading && (
                 <div
-                  role="alert"
-                  className="flex items-center gap-2 rounded-control border border-unclear-border bg-unclear-bg px-4 py-3 text-[13px] font-medium text-unclear-text"
+                  className={`animate-panel space-y-6 ${
+                    activeTourTarget === "workbench" ? "tour-spotlight p-2" : ""
+                  }`}
                 >
-                  <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>{result.warning}</span>
-                </div>
-              )}
+                  {/* Summary Bar */}
+                  <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-border pb-4">
+                    <div className="space-y-1">
+                      <h1 className="type-h1">
+                        {PROJECT_LABELS[result.projectType]} brief
+                        {clientName.trim() ? ` — ${clientName.trim()}` : ""}
+                      </h1>
+                      <p className="type-body text-secondary">
+                        <span className="font-semibold text-confirmed-text">
+                          {confirmedCount} confirmed
+                        </span>
+                        <span className="mx-2 text-muted">•</span>
+                        <span className="font-semibold text-unclear-text">
+                          {unclearCount} unclear
+                        </span>
+                        <span className="mx-2 text-muted">•</span>
+                        <span className="font-semibold text-missing-text">
+                          {missingCount} not mentioned
+                        </span>
+                      </p>
+                    </div>
 
-              {/* Mobile Tab Switcher (<768px) */}
-              <div
-                role="tablist"
-                aria-label="Mobile workbench views"
-                className="flex gap-1 overflow-x-auto border-b border-border md:hidden"
-              >
-                {(
-                  [
-                    { id: "original", label: "Original" },
-                    { id: "review", label: "Review" },
-                    { id: "brief", label: "Brief" },
-                    { id: "questions", label: `Questions (${liveQuestions.length})` },
-                  ] as const
-                ).map((tab) => {
-                  const isSelected = mobileTab === tab.id;
-                  return (
-                    <button
-                      key={tab.id}
-                      role="tab"
-                      type="button"
-                      aria-selected={isSelected}
-                      onClick={() => {
-                        setMobileTab(tab.id);
-                        if (tab.id !== "original") {
-                          setActiveTab(tab.id);
-                        }
-                      }}
-                      className={`min-h-[44px] shrink-0 border-b-2 px-3 text-[14px] font-semibold transition-colors ${
-                        isSelected
-                          ? "border-brand text-brand"
-                          : "border-transparent text-secondary hover:text-ink"
-                      }`}
+                    <p className="type-small text-muted">
+                      {result.detectedLanguage} → {result.outputLanguage} •{" "}
+                      <span className="uppercase">{result.mode}</span>
+                    </p>
+                  </div>
+
+                  {/* Provider failover warning */}
+                  {result.warning && (
+                    <div
+                      role="alert"
+                      className="flex items-center gap-2 rounded-control border border-unclear-border bg-unclear-bg px-4 py-2.5 text-[13px] font-medium text-unclear-text"
                     >
-                      {tab.label}
-                    </button>
-                  );
-                })}
-              </div>
+                      <AlertCircle
+                        className="h-4 w-4 shrink-0"
+                        aria-hidden="true"
+                      />
+                      <span>{result.warning}</span>
+                    </div>
+                  )}
 
-              {/* Two-Pane Workbench (Desktop >=768px) / Single Column (Mobile) */}
-              <div className="grid gap-6 md:grid-cols-12 md:items-start">
-                {/* Left Pane: Original Request (Mono, highlighted) */}
-                <div
-                  className={`md:sticky md:top-6 md:col-span-5 ${
-                    mobileTab === "original" ? "block" : "hidden md:block"
-                  }`}
-                >
-                  <OriginalRequestPane
-                    originalText={result.originalText}
-                    items={result.items}
-                    activeId={activeQuoteId}
-                    pulseTick={pulseTick}
-                    onSelectItem={handleSelectQuote}
-                  />
-                </div>
-
-                {/* Right Pane: Tabs [Review | Brief | Questions] + Sticky Bottom Bar */}
-                <div
-                  className={`flex flex-col md:col-span-7 ${
-                    mobileTab === "original" ? "hidden md:flex" : "flex"
-                  }`}
-                >
-                  {/* Desktop Tabs */}
+                  {/* Mobile Tab Switcher (<768px) */}
                   <div
                     role="tablist"
-                    aria-label="Audit workbench sections"
-                    className="mb-6 hidden gap-2 border-b border-border md:flex"
+                    aria-label="Mobile workbench views"
+                    className="flex gap-1 overflow-x-auto border-b border-border md:hidden"
                   >
                     {(
                       [
+                        { id: "original", label: "Original" },
                         { id: "review", label: "Review" },
                         { id: "brief", label: "Brief" },
                         {
@@ -423,7 +549,7 @@ export default function HomePage() {
                         },
                       ] as const
                     ).map((tab) => {
-                      const isSelected = activeTab === tab.id;
+                      const isSelected = mobileTab === tab.id;
                       return (
                         <button
                           key={tab.id}
@@ -431,10 +557,12 @@ export default function HomePage() {
                           type="button"
                           aria-selected={isSelected}
                           onClick={() => {
-                            setActiveTab(tab.id);
                             setMobileTab(tab.id);
+                            if (tab.id !== "original") {
+                              setActiveTab(tab.id);
+                            }
                           }}
-                          className={`min-h-[44px] border-b-2 px-4 text-[15px] font-semibold transition-colors ${
+                          className={`min-h-[44px] shrink-0 border-b-2 px-3 text-[14px] font-semibold transition-colors ${
                             isSelected
                               ? "border-brand text-brand"
                               : "border-transparent text-secondary hover:text-ink"
@@ -446,86 +574,239 @@ export default function HomePage() {
                     })}
                   </div>
 
-                  {/* Active Panel Content */}
-                  <div className="pb-24">
-                    {activeTab === "review" && (
-                      <ReviewPanel
+                  {/* Two-Pane Workbench */}
+                  <div className="grid gap-6 md:grid-cols-12 md:items-start">
+                    {/* Left Pane: Original Request */}
+                    <div
+                      className={`md:sticky md:top-20 md:col-span-5 ${
+                        mobileTab === "original" ? "block" : "hidden md:block"
+                      }`}
+                    >
+                      <OriginalRequestPane
+                        originalText={result.originalText}
                         items={result.items}
                         activeId={activeQuoteId}
-                        onSelectItem={(id) => handleSelectQuote(id)}
+                        pulseTick={pulseTick}
+                        onSelectItem={handleSelectQuote}
                       />
-                    )}
+                    </div>
 
-                    {activeTab === "brief" && (
-                      <BriefEditor
-                        draft={draft}
-                        onDraftChange={setDraft}
-                        deliverables={deliverables}
-                        onDeliverablesChange={setDeliverables}
-                        exclusions={exclusions}
-                        onExclusionsChange={setExclusions}
-                        notes={notes}
-                        onNotesChange={setNotes}
-                        items={result.items}
-                        onReset={handleResetBrief}
-                      />
-                    )}
-
-                    {activeTab === "questions" && (
-                      <QuestionList
-                        questions={liveQuestions}
-                        onChange={setLiveQuestions}
-                      />
-                    )}
-                  </div>
-
-                  {/* Sticky Bottom Action Bar (Copy + Export PDF) */}
-                  <div className="sticky bottom-0 z-10 mt-auto flex flex-col gap-2 rounded-card border border-border bg-surface p-3 sm:flex-row sm:items-center sm:justify-end">
-                    <button
-                      type="button"
-                      onClick={handleCopyCurrentBrief}
-                      className="btn-secondary w-full sm:w-auto"
+                    {/* Right Pane: Tabs + Sticky Action Bar */}
+                    <div
+                      className={`flex flex-col md:col-span-7 ${
+                        mobileTab === "original" ? "hidden md:flex" : "flex"
+                      }`}
                     >
-                      {copiedBrief ? (
-                        <>
-                          <Check
-                            className="h-4 w-4 text-confirmed-text"
-                            aria-hidden="true"
+                      <div
+                        role="tablist"
+                        aria-label="Audit workbench sections"
+                        className="mb-6 hidden gap-2 border-b border-border md:flex"
+                      >
+                        {(
+                          [
+                            { id: "review", label: "Review" },
+                            { id: "brief", label: "Brief" },
+                            {
+                              id: "questions",
+                              label: `Questions (${liveQuestions.length})`,
+                            },
+                          ] as const
+                        ).map((tab) => {
+                          const isSelected = activeTab === tab.id;
+                          return (
+                            <button
+                              key={tab.id}
+                              role="tab"
+                              type="button"
+                              aria-selected={isSelected}
+                              onClick={() => {
+                                setActiveTab(tab.id);
+                                setMobileTab(tab.id);
+                              }}
+                              className={`min-h-[44px] border-b-2 px-4 text-[15px] font-semibold transition-colors ${
+                                isSelected
+                                  ? "border-brand text-brand"
+                                  : "border-transparent text-secondary hover:text-ink"
+                              }`}
+                            >
+                              {tab.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <div className="pb-24">
+                        {activeTab === "review" && (
+                          <ReviewPanel
+                            items={result.items}
+                            activeId={activeQuoteId}
+                            onSelectItem={(id) => handleSelectQuote(id)}
                           />
-                          Brief copied
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="h-4 w-4" aria-hidden="true" />
-                          Copy brief
-                        </>
-                      )}
-                    </button>
+                        )}
 
-                    <button
-                      type="button"
-                      onClick={handleExportPdf}
-                      className="btn-primary w-full sm:w-auto"
-                    >
-                      {pdfSaved ? (
-                        <>
-                          <Check className="h-4 w-4" aria-hidden="true" />
-                          PDF downloaded
-                        </>
-                      ) : (
-                        <>
-                          <FileDown className="h-4 w-4" aria-hidden="true" />
-                          Export PDF
-                        </>
-                      )}
-                    </button>
+                        {activeTab === "brief" && (
+                          <BriefEditor
+                            draft={draft}
+                            onDraftChange={setDraft}
+                            deliverables={deliverables}
+                            onDeliverablesChange={setDeliverables}
+                            exclusions={exclusions}
+                            onExclusionsChange={setExclusions}
+                            notes={notes}
+                            onNotesChange={setNotes}
+                            items={result.items}
+                            onReset={handleResetBrief}
+                          />
+                        )}
+
+                        {activeTab === "questions" && (
+                          <QuestionList
+                            questions={liveQuestions}
+                            onChange={setLiveQuestions}
+                          />
+                        )}
+                      </div>
+
+                      {/* Sticky Bottom Action Bar */}
+                      <div className="sticky bottom-3 z-10 mt-auto flex flex-col gap-2 rounded-card border border-border bg-surface p-3 shadow-[var(--shadow-popover)] sm:flex-row sm:items-center sm:justify-end">
+                        <button
+                          type="button"
+                          onClick={handleCopyCurrentBrief}
+                          className="btn-secondary w-full sm:w-auto"
+                        >
+                          {copiedBrief ? (
+                            <>
+                              <Check
+                                className="h-4 w-4 text-confirmed-text"
+                                aria-hidden="true"
+                              />
+                              Brief copied
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="h-4 w-4" aria-hidden="true" />
+                              Copy brief
+                            </>
+                          )}
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={handleExportPdf}
+                          className="btn-primary w-full sm:w-auto"
+                        >
+                          {pdfSaved ? (
+                            <>
+                              <Check className="h-4 w-4" aria-hidden="true" />
+                              PDF downloaded
+                            </>
+                          ) : (
+                            <>
+                              <FileDown
+                                className="h-4 w-4"
+                                aria-hidden="true"
+                              />
+                              Export PDF
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    </div>
                   </div>
                 </div>
-              </div>
+              )}
             </div>
-          )}
-        </div>
-      </main>
-    </div>
+          </div>
+        )}
+
+        {/* PAGE 2: SAVED BRIEFS */}
+        {activePage === "saved" && (
+          <SavedBriefsView
+            entries={savedBriefs}
+            onEntriesChange={setSavedBriefs}
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+            onOpenBrief={handleOpenSavedBrief}
+            onGoToWorkbench={handleNewRequest}
+          />
+        )}
+
+        {/* PAGE 3: CLIENT CONTACTS */}
+        {activePage === "contacts" && (
+          <ClientContactsView
+            contacts={contacts}
+            onContactsChange={setContacts}
+            onStartAuditForClient={(label) => {
+              handleNewRequest();
+              setClientName(label);
+            }}
+          />
+        )}
+
+        {/* PAGE 4: TEAM WORKSPACE (SCOPE-CHANGE DIFF) */}
+        {activePage === "team" && (
+          <TeamWorkspaceView
+            baselineText={result?.originalText ?? inputText}
+            onSendRevisedToWorkbench={(revised) => {
+              setInputText(revised);
+              setResult(null);
+              setActivePage("workbench");
+            }}
+          />
+        )}
+
+        {/* PAGE 5: INTEGRATIONS & EXPORT HUB */}
+        {activePage === "integrations" && (
+          <IntegrationsView
+            savedBriefs={savedBriefs}
+            hasActiveBrief={Boolean(result && draft)}
+            onImportTextToWorkbench={(text) => {
+              setInputText(text.slice(0, MAX_INPUT_CHARS));
+              setResult(null);
+              setActivePage("workbench");
+            }}
+            onExportCurrentPdf={handleExportPdf}
+            onExportCurrentMarkdown={handleExportMarkdown}
+          />
+        )}
+
+        {/* PAGE 6: SETTINGS & ACCOUNT */}
+        {activePage === "settings" && (
+          <SettingsView
+            settings={settings}
+            onSettingsChange={(next) => {
+              setSettings(next);
+              setOutputLanguage(next.defaultOutputLanguage);
+            }}
+            theme={theme}
+            onThemeChange={handleThemeChange}
+            savedCount={savedBriefs.length}
+            onClearHistory={() => setSavedBriefs([])}
+            onPreviewSplash={() => setShowSplash(true)}
+          />
+        )}
+      </AppShell>
+
+      {/* Keyboard-Accessible Item Details Side Panel */}
+      {result && (
+        <ItemDetailsDrawer
+          items={result.items}
+          activeId={drawerItemId}
+          questions={liveQuestions}
+          onSelectId={(id) => {
+            setDrawerItemId(id);
+            if (id) {
+              setActiveQuoteId(id);
+              setPulseTick((t) => t + 1);
+            }
+          }}
+          onUpdateItem={handleUpdateAuditItem}
+          onRemoveItem={handleRemoveAuditItem}
+        />
+      )}
+
+      {/* Opt-in Interactive Spotlight Tour */}
+      <SpotlightTour stepIndex={tourStep} onStepChange={setTourStep} />
+    </>
   );
 }
