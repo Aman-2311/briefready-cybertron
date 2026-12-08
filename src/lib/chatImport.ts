@@ -12,27 +12,27 @@ interface ParsedMessage {
   body: string;
 }
 
-// Matches Android ("12/08/26, 4:10 pm - Name: msg") and iOS ("[12/08/26, 4:10:12 PM] Name: msg") WhatsApp exports
+// Matches Android ("12/08/26, 4:10 pm - Name: msg") and iOS ("[12/08/26, 4:10:12 PM] Name: msg") exports
 const WHATSAPP_LINE_REGEX =
-  /^\[?(\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4}),?\s+(\d{1,2}:\d{2}(?::\d{2})?(?:\s*[apAP][mM])?)\]?\s*(?:-\s*)?([^:]+?):\s*(.*)\$/;
+  /^\[?(\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4}),?\s+(\d{1,2}:\d{2}(?::\d{2})?(?:\s*[apAP][mM])?)\]?\s*(?:[-–—]\s*)?([^:]+?):\s*(.*)$/;
 
 const SYSTEM_NOISE_PATTERNS = [
   /messages and calls are end-to-end encrypted/i,
-  /^<media omitted>\$/i,
-  /^image omitted\$/i,
-  /^video omitted\$/i,
-  /^audio omitted\$/i,
-  /^document omitted\$/i,
-  /^this message was deleted\$/i,
-  /^you deleted this message\$/i,
-  /^null\$/i,
+  /^<media omitted>$/i,
+  /^image omitted$/i,
+  /^video omitted$/i,
+  /^audio omitted$/i,
+  /^document omitted$/i,
+  /^this message was deleted$/i,
+  /^you deleted this message$/i,
+  /^null$/i,
 ];
 
 function parseWhatsAppDate(datePart: string, timePart: string): number | null {
   const parts = datePart.split(/[\/.-]/).map((n) => Number.parseInt(n, 10));
   if (parts.length !== 3 || parts.some(Number.isNaN)) return null;
 
-  // WhatsApp in India defaults to DD/MM/YY(YY); fallback cleanly if middle value > 12
+  // WhatsApp in India defaults to DD/MM/YY(YY); fallback if middle value > 12
   let [day, month, year] = parts;
   if (month > 12 && day <= 12) {
     [day, month] = [month, day];
@@ -40,7 +40,7 @@ function parseWhatsAppDate(datePart: string, timePart: string): number | null {
   if (year < 100) year += 2000;
 
   const timeMatch = timePart.match(
-    /^(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([ap]m)?\$/i
+    /^(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([ap]m)?$/i
   );
   if (!timeMatch) return null;
 
@@ -66,9 +66,10 @@ function parseSingleFile(
   rawContent: string,
   orderOffset: number
 ): { messages: ParsedMessage[]; skipped: number } {
-  const normalized = rawContent.replace(/\r\n/g, "\n").replace(/\u200e|\u200f/g, "");
+  const normalized = rawContent
+    .replace(/\r\n/g, "\n")
+    .replace(/[\u200e\u200f]/g, "");
   const lines = normalized.split("\n");
-
   const messages: ParsedMessage[] = [];
   let skipped = 0;
   let current: ParsedMessage | null = null;
@@ -106,13 +107,16 @@ function parseSingleFile(
 
   // Fallback for exported emails or plain-text chats
   if (!matchedWhatsApp) {
-    const dateHeader = normalized.match(/^Date:\s*(.+)\$/im);
+    const dateHeader = normalized.match(/^Date:\s*(.+)$/im);
     const parsedEmailDate = dateHeader ? Date.parse(dateHeader[1].trim()) : NaN;
     const fromHeader = normalized.match(/^From:\s*([^<\n]+)/im);
 
     // Strip standard email transport headers, keep Subject + body
     const cleanedBody = normalized
-      .replace(/^(?:From|To|Cc|Bcc|Date|Message-ID|MIME-Version|Content-Type):.*\$/gim, "")
+      .replace(
+        /^(?:From|To|Cc|Bcc|Date|Message-ID|MIME-Version|Content-Type):.*$/gim,
+        ""
+      )
       .replace(/\n{3,}/g, "\n\n")
       .trim();
 
@@ -145,7 +149,11 @@ export function consolidateChatTexts(rawFiles: string[]): ImportedChatResult {
 
   // Sort chronologically when timestamps exist; preserve original order otherwise
   allMessages.sort((a, b) => {
-    if (a.timestamp !== null && b.timestamp !== null && a.timestamp !== b.timestamp) {
+    if (
+      a.timestamp !== null &&
+      b.timestamp !== null &&
+      a.timestamp !== b.timestamp
+    ) {
       return a.timestamp - b.timestamp;
     }
     return a.order - b.order;

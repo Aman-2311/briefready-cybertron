@@ -1,20 +1,8 @@
 "use client";
 
-import { useState } from "react";
-import {
-  AlertTriangle,
-  CheckCircle2,
-  FileSearch,
-  HelpCircle,
-  ShieldAlert,
-  ShieldCheck,
-} from "lucide-react";
+import { useEffect, useRef } from "react";
+import { Check, HelpCircle, Info, X } from "lucide-react";
 import type { AuditItem } from "@/lib/schema";
-
-interface ReviewPanelProps {
-  originalText: string;
-  items: AuditItem[];
-}
 
 interface TextSegment {
   text: string;
@@ -40,7 +28,7 @@ function buildHighlightedSegments(
   let cursor = 0;
 
   for (const span of validSpans) {
-    if (span.start < cursor) continue; // Prevent duplicate text on overlapping spans
+    if (span.start < cursor) continue;
     if (span.start > cursor) {
       segments.push({
         text: originalText.slice(cursor, span.start),
@@ -61,243 +49,272 @@ function buildHighlightedSegments(
   return segments;
 }
 
-function getHighlightStyle(item: AuditItem, isActive: boolean): string {
-  const activeRing = isActive
-    ? "ring-2 ring-[#203D63] ring-offset-1 font-semibold"
-    : "";
-
-  if (item.category === "context") {
-    return `bg-[#E5EDF5] text-[#203D63] border-b border-[#203D63]/40 ${activeRing}`;
-  }
-  if (item.status === "Confirmed") {
-    return `bg-emerald-100 text-emerald-950 border-b border-emerald-500 ${activeRing}`;
-  }
-  return `bg-[#E9A06A]/35 text-[#203D63] border-b border-[#D47D3B] ${activeRing}`;
+function getHighlightClass(item: AuditItem): string {
+  if (item.category === "context") return "quote-highlight-context";
+  if (item.status === "Confirmed") return "quote-highlight-confirmed";
+  return "quote-highlight-unclear";
 }
 
-function EvidenceBadge({ item }: { item: AuditItem }) {
-  const isVerified =
-    item.quote !== null && item.start !== null && item.end !== null;
-
-  if (isVerified) {
+function StatusChip({ item }: { item: AuditItem }) {
+  if (item.category === "context") {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">
-        <ShieldCheck className="h-3 w-3" aria-hidden="true" />
-        Verified quote
+      <span className="inline-flex h-6 items-center gap-1 rounded-pill border border-context-border bg-context-bg px-2.5 text-[12px] font-semibold text-context-text">
+        <Info className="h-3.5 w-3.5" aria-hidden="true" />
+        Context
       </span>
     );
   }
-
+  if (item.status === "Confirmed") {
+    return (
+      <span className="inline-flex h-6 items-center gap-1 rounded-pill border border-confirmed-border bg-confirmed-bg px-2.5 text-[12px] font-semibold text-confirmed-text">
+        <Check className="h-3.5 w-3.5" aria-hidden="true" />
+        Confirmed
+      </span>
+    );
+  }
+  if (item.status === "Unclear") {
+    return (
+      <span className="inline-flex h-6 items-center gap-1 rounded-pill border border-unclear-border bg-unclear-bg px-2.5 text-[12px] font-semibold text-unclear-text">
+        <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" />
+        Unclear
+      </span>
+    );
+  }
   return (
-    <span className="inline-flex items-center gap-1 rounded-full border border-[#E9A06A] bg-[#E9A06A]/20 px-2 py-0.5 text-[10px] font-semibold text-[#7A3E12]">
-      <ShieldAlert className="h-3 w-3" aria-hidden="true" />
-      Needs review
+    <span className="inline-flex h-6 items-center gap-1 rounded-pill border border-missing-border bg-missing-bg px-2.5 text-[12px] font-semibold text-missing-text">
+      <X className="h-3.5 w-3.5" aria-hidden="true" />
+      Not mentioned
     </span>
   );
 }
 
-export function ReviewPanel({ originalText, items }: ReviewPanelProps) {
-  const [activeId, setActiveId] = useState<string | null>(null);
+function getQuoteBorderClass(item: AuditItem): string {
+  if (item.category === "context") return "border-l-context-border";
+  if (item.status === "Confirmed") return "border-l-confirmed-text";
+  if (item.status === "Unclear") return "border-l-unclear-text";
+  return "border-l-missing-text";
+}
 
-  const confirmed = items.filter((i) => i.status === "Confirmed");
-  const unclear = items.filter((i) => i.status === "Unclear");
-  const missing = items.filter((i) => i.status === "Missing");
+interface OriginalRequestPaneProps {
+  originalText: string;
+  items: AuditItem[];
+  activeId: string | null;
+  pulseTick: number;
+  onSelectItem: (id: string | null) => void;
+}
+
+export function OriginalRequestPane({
+  originalText,
+  items,
+  activeId,
+  pulseTick,
+  onSelectItem,
+}: OriginalRequestPaneProps) {
+  const quoteRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const segments = buildHighlightedSegments(originalText, items);
+
+  useEffect(() => {
+    if (!activeId) return;
+    const node = quoteRefs.current[activeId];
+    if (node) {
+      node.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }, [activeId, pulseTick]);
 
   return (
     <section
-      aria-label="Original request and verified audit breakdown"
-      className="grid gap-6 lg:grid-cols-12"
+      aria-label="Original client request"
+      className="rounded-card border border-border bg-surface p-6"
     >
-      {/* Left: Unmodified Original Request with Verified Evidence Spans */}
-      <div className="lg:col-span-5">
-        <div className="sticky top-4 rounded-xl border border-[#203D63]/15 bg-white p-5 shadow-sm">
-          <div className="mb-3 flex items-center justify-between gap-2">
-            <h2 className="flex items-center gap-2 text-sm font-bold text-[#203D63]">
-              <FileSearch className="h-4 w-4 text-[#203D63]" aria-hidden="true" />
-              Original Client Request
-            </h2>
-            <span className="rounded bg-[#E5EDF5] px-2 py-0.5 text-[11px] font-semibold text-[#203D63]">
-              Preserved verbatim
-            </span>
-          </div>
-
-          <p className="mb-3 text-xs text-slate-600">
-            Click any Confirmed or Unclear card on the right to spotlight its exact supporting phrase.
-          </p>
-
-          {/* Accessible Legend (Icon + Text + Color) */}
-          <div className="mb-3 flex flex-wrap gap-2 text-[11px] font-semibold">
-            <span className="inline-flex items-center gap-1 rounded bg-emerald-100 px-2 py-0.5 text-emerald-900">
-              <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
-              Confirmed
-            </span>
-            <span className="inline-flex items-center gap-1 rounded bg-[#E9A06A]/35 px-2 py-0.5 text-[#203D63]">
-              <AlertTriangle className="h-3 w-3" aria-hidden="true" />
-              Unclear
-            </span>
-            <span className="inline-flex items-center gap-1 rounded bg-[#E5EDF5] px-2 py-0.5 text-[#203D63]">
-              Context
-            </span>
-          </div>
-
-          <div className="max-h-[460px] overflow-y-auto whitespace-pre-wrap rounded-lg border border-[#203D63]/15 bg-[#F7F5F0]/70 p-4 text-sm leading-7 text-slate-900">
-            {segments.map((seg, idx) =>
-              seg.item ? (
-                <mark
-                  key={`${seg.item.id}-${idx}`}
-                  onClick={() =>
-                    setActiveId((prev) =>
-                      prev === seg.item?.id ? null : seg.item?.id ?? null
-                    )
-                  }
-                  className={`cursor-pointer rounded px-1 py-0.5 transition ${getHighlightStyle(
-                    seg.item,
-                    activeId === seg.item.id
-                  )}`}
-                  title={`${seg.item.status}: ${seg.item.label}`}
-                >
-                  {seg.text}
-                </mark>
-              ) : (
-                <span key={idx}>{seg.text}</span>
-              )
-            )}
-          </div>
-        </div>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h2 className="type-h3">Original request</h2>
+        <span className="type-small text-muted">Verbatim</span>
       </div>
 
-      {/* Right: Confirmed / Unclear / Missing Breakdown */}
-      <div className="space-y-4 lg:col-span-7">
-        {/* Confirmed */}
-        <div className="rounded-xl border border-emerald-200 bg-white p-4 shadow-sm">
-          <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-emerald-900">
-            <CheckCircle2 className="h-4 w-4 text-emerald-700" aria-hidden="true" />
-            Confirmed Requirements ({confirmed.length})
-          </h3>
-          {confirmed.length === 0 ? (
-            <p className="rounded-lg border border-dashed border-slate-200 p-3 text-xs text-slate-500">
-              No explicitly confirmed requirements yet — clarify open decisions before quoting.
-            </p>
-          ) : (
-            <ul className="space-y-2">
-              {confirmed.map((item) => {
-                const isActive = activeId === item.id;
-                return (
-                  <li key={item.id}>
-                    <button
-                      type="button"
-                      onClick={() => setActiveId(isActive ? null : item.id)}
-                      className={`w-full rounded-lg border p-3 text-left transition ${
-                        isActive
-                          ? "border-[#203D63] bg-[#E5EDF5]/60"
-                          : "border-slate-200 bg-slate-50/50 hover:border-emerald-300"
-                      }`}
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-sm font-semibold text-slate-900">
-                          {item.label}
-                        </span>
-                        <div className="flex items-center gap-1.5">
-                          <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium uppercase text-slate-600">
-                            {item.category}
-                          </span>
-                          <EvidenceBadge item={item} />
-                        </div>
-                      </div>
-                      {item.quote && (
-                        <p className="mt-1 text-xs font-medium text-emerald-800">
-                          Evidence: &ldquo;{item.quote}&rdquo;
-                        </p>
-                      )}
-                      <p className="mt-1 text-xs text-slate-600">{item.why}</p>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </div>
-
-        {/* Unclear */}
-        <div className="rounded-xl border border-[#E9A06A] bg-white p-4 shadow-sm">
-          <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-[#7A3E12]">
-            <AlertTriangle className="h-4 w-4 text-[#C26A2B]" aria-hidden="true" />
-            Unclear Wording &amp; Risks ({unclear.length})
-          </h3>
-          {unclear.length === 0 ? (
-            <p className="rounded-lg border border-dashed border-slate-200 p-3 text-xs text-slate-500">
-              No vague wording or scope contradictions detected.
-            </p>
-          ) : (
-            <ul className="space-y-2">
-              {unclear.map((item) => {
-                const isActive = activeId === item.id;
-                return (
-                  <li key={item.id}>
-                    <button
-                      type="button"
-                      onClick={() => setActiveId(isActive ? null : item.id)}
-                      className={`w-full rounded-lg border p-3 text-left transition ${
-                        isActive
-                          ? "border-[#203D63] bg-[#E5EDF5]/60"
-                          : "border-[#E9A06A]/50 bg-[#F7F5F0]/60 hover:border-[#C26A2B]"
-                      }`}
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-sm font-semibold text-slate-900">
-                          {item.label}
-                        </span>
-                        <EvidenceBadge item={item} />
-                      </div>
-                      {item.quote && (
-                        <p className="mt-1 text-xs font-medium text-[#8C4615]">
-                          Phrase: &ldquo;{item.quote}&rdquo;
-                        </p>
-                      )}
-                      <p className="mt-1 text-xs text-slate-700">
-                        {item.note ?? item.why}
-                      </p>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </div>
-
-        {/* Missing */}
-        <div className="rounded-xl border border-[#203D63]/20 bg-white p-4 shadow-sm">
-          <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-[#203D63]">
-            <HelpCircle className="h-4 w-4 text-[#203D63]" aria-hidden="true" />
-            Missing Decisions ({missing.length})
-          </h3>
-          {missing.length === 0 ? (
-            <p className="rounded-lg border border-dashed border-slate-200 p-3 text-xs text-slate-500">
-              All core checklist decisions were addressed.
-            </p>
-          ) : (
-            <ul className="grid gap-2 sm:grid-cols-2">
-              {missing.map((item) => (
-                <li
-                  key={item.id}
-                  className="rounded-lg border border-[#203D63]/15 bg-[#E5EDF5]/40 p-3"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <span className="text-xs font-bold text-[#203D63]">
-                      {item.label}
-                    </span>
-                    <span className="shrink-0 rounded bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
-                      Not stated
-                    </span>
-                  </div>
-                  <p className="mt-1 text-xs text-slate-600">{item.why}</p>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
+      {/* Legend (icon + text + colour) */}
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <span className="inline-flex h-6 items-center gap-1 rounded-pill border border-confirmed-border bg-confirmed-bg px-2.5 text-[12px] font-semibold text-confirmed-text">
+          <Check className="h-3.5 w-3.5" aria-hidden="true" />
+          Confirmed
+        </span>
+        <span className="inline-flex h-6 items-center gap-1 rounded-pill border border-unclear-border bg-unclear-bg px-2.5 text-[12px] font-semibold text-unclear-text">
+          <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" />
+          Unclear
+        </span>
+        <span className="inline-flex h-6 items-center gap-1 rounded-pill border border-context-border bg-context-bg px-2.5 text-[12px] font-semibold text-context-text">
+          <Info className="h-3.5 w-3.5" aria-hidden="true" />
+          Context
+        </span>
       </div>
+
+      <div className="type-mono-quote max-h-[560px] overflow-y-auto whitespace-pre-wrap rounded-control border border-border bg-page p-4 text-body">
+        {segments.map((seg, idx) =>
+          seg.item ? (
+            <button
+              key={`${seg.item.id}-${idx}-${activeId === seg.item.id ? pulseTick : 0}`}
+              type="button"
+              ref={(node) => {
+                if (seg.item && !quoteRefs.current[seg.item.id]) {
+                  quoteRefs.current[seg.item.id] = node;
+                } else if (seg.item) {
+                  quoteRefs.current[seg.item.id] = node;
+                }
+              }}
+              onClick={() =>
+                onSelectItem(activeId === seg.item?.id ? null : seg.item?.id ?? null)
+              }
+              aria-pressed={activeId === seg.item.id}
+              title={`${seg.item.status}: ${seg.item.label}`}
+              className={`inline cursor-pointer rounded-[3px] px-0.5 text-left ${getHighlightClass(
+                seg.item
+              )} ${activeId === seg.item.id ? "quote-pulse" : ""}`}
+            >
+              {seg.text}
+            </button>
+          ) : (
+            <span key={idx}>{seg.text}</span>
+          )
+        )}
+      </div>
+
+      <p className="type-small mt-3 text-muted">
+        Select any confirmed or unclear item to locate its exact quote.
+      </p>
     </section>
+  );
+}
+
+interface ReviewPanelProps {
+  items: AuditItem[];
+  activeId: string | null;
+  onSelectItem: (id: string) => void;
+}
+
+export function ReviewPanel({
+  items,
+  activeId,
+  onSelectItem,
+}: ReviewPanelProps) {
+  const confirmed = items.filter(
+    (i) => i.status === "Confirmed" && i.category !== "context"
+  );
+  const unclear = items.filter((i) => i.status === "Unclear");
+  const missing = items.filter((i) => i.status === "Missing");
+  const contextItems = items.filter((i) => i.category === "context");
+
+  function renderEvidenceCard(item: AuditItem) {
+    const isActive = activeId === item.id;
+    const isClickable = item.start !== null && item.end !== null;
+
+    const cardContent = (
+      <div className="space-y-2 text-left">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <StatusChip item={item} />
+          <span className="type-label text-muted">{item.category}</span>
+        </div>
+
+        <p className="type-body max-w-[72ch] font-medium text-ink">
+          {item.label}
+        </p>
+
+        {item.quote && (
+          <blockquote
+            className={`type-mono-quote max-w-[72ch] border-l-[3px] bg-surface-subtle py-1.5 pl-3 pr-2 text-body ${getQuoteBorderClass(
+              item
+            )}`}
+          >
+            &ldquo;{item.quote}&rdquo;
+          </blockquote>
+        )}
+
+        <p className="type-small max-w-[72ch] text-muted">
+          {item.note ?? item.why}
+        </p>
+      </div>
+    );
+
+    if (isClickable) {
+      return (
+        <li key={item.id}>
+          <button
+            type="button"
+            onClick={() => onSelectItem(item.id)}
+            aria-pressed={isActive}
+            className={`w-full rounded-card border p-4 text-left transition-colors ${
+              isActive
+                ? "border-brand bg-brand-tint"
+                : "border-border bg-surface hover:bg-surface-subtle"
+            }`}
+          >
+            {cardContent}
+          </button>
+        </li>
+      );
+    }
+
+    return (
+      <li
+        key={item.id}
+        className="rounded-card border border-border bg-surface p-4"
+      >
+        {cardContent}
+      </li>
+    );
+  }
+
+  return (
+    <div className="animate-panel space-y-6">
+      {/* Confirmed */}
+      <section aria-label="Confirmed requirements" className="space-y-3">
+        <h3 className="type-label text-secondary">
+          Confirmed ({confirmed.length})
+        </h3>
+        {confirmed.length === 0 ? (
+          <p className="type-small rounded-card border border-border bg-surface-subtle p-4 text-secondary">
+            No explicit requirements confirmed yet. Clarify open decisions before quoting.
+          </p>
+        ) : (
+          <ul className="space-y-3">{confirmed.map(renderEvidenceCard)}</ul>
+        )}
+      </section>
+
+      {/* Unclear */}
+      <section aria-label="Unclear wording" className="space-y-3">
+        <h3 className="type-label text-secondary">
+          Unclear ({unclear.length})
+        </h3>
+        {unclear.length === 0 ? (
+          <p className="type-small rounded-card border border-border bg-surface-subtle p-4 text-secondary">
+            No vague wording or scope contradictions detected.
+          </p>
+        ) : (
+          <ul className="space-y-3">{unclear.map(renderEvidenceCard)}</ul>
+        )}
+      </section>
+
+      {/* Not mentioned (Missing) */}
+      <section aria-label="Not mentioned decisions" className="space-y-3">
+        <h3 className="type-label text-secondary">
+          Not mentioned ({missing.length})
+        </h3>
+        {missing.length === 0 ? (
+          <p className="type-small rounded-card border border-border bg-surface-subtle p-4 text-secondary">
+            All core checklist decisions were addressed.
+          </p>
+        ) : (
+          <ul className="space-y-3">{missing.map(renderEvidenceCard)}</ul>
+        )}
+      </section>
+
+      {/* Context */}
+      {contextItems.length > 0 && (
+        <section aria-label="Background context" className="space-y-3">
+          <h3 className="type-label text-secondary">
+            Context ({contextItems.length})
+          </h3>
+          <ul className="space-y-3">{contextItems.map(renderEvidenceCard)}</ul>
+        </section>
+      )}
+    </div>
   );
 }

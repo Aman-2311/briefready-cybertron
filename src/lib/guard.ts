@@ -18,8 +18,10 @@ export type GuardResult =
 
 // Matches standard email addresses
 const EMAIL_REGEX = /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi;
-// Matches Indian & international phone numbers (10-13 digits with optional +91 / spaces / dashes)
-const PHONE_REGEX = /(?:\+?\d{1,3}[\s.-]?)?(?:\(?\d{3,5}\)?[\s.-]?)\d{3,5}[\s.-]?\d{3,5}\b/g;
+
+// Matches Indian (+91 98765 43210, 9876543210) & international phone numbers (10-13 digits)
+const PHONE_REGEX =
+  /(?<!\d)(?:\+?\d{1,3}[\s.-]?)?(?:\(?\d{2,5}\)?)(?:[\s.-]?\d{2,5}){1,3}\b/g;
 
 export function guardInput(raw: unknown): GuardResult {
   if (typeof raw !== "string") {
@@ -74,14 +76,17 @@ export function guardInput(raw: unknown): GuardResult {
   return { ok: true, cleanText, llmSafeText, redactedCount };
 }
 
-// --- Lightweight in-memory sliding-window rate limiter (per server instance) ---
+// Lightweight in-memory sliding-window rate limiter (per server instance)
 const RATE_LIMIT_WINDOW_MS = 60_000; // 1 minute
-const RATE_LIMIT_MAX_REQUESTS = 15;  // 15 audits/min per IP
-const MAX_TRACKED_IPS = 500;         // Prevents unbounded memory growth
+const RATE_LIMIT_MAX_REQUESTS = 15; // 15 audits/min per IP
+const MAX_TRACKED_IPS = 500; // Prevents unbounded memory growth
 
 const ipTimestamps = new Map<string, number[]>();
 
-export function checkRateLimit(ip: string): { allowed: boolean; retryAfterSec: number } {
+export function checkRateLimit(ip: string): {
+  allowed: boolean;
+  retryAfterSec: number;
+} {
   const now = Date.now();
   const windowStart = now - RATE_LIMIT_WINDOW_MS;
 
@@ -95,10 +100,12 @@ export function checkRateLimit(ip: string): { allowed: boolean; retryAfterSec: n
   }
 
   const recent = (ipTimestamps.get(ip) ?? []).filter((t) => t > windowStart);
-
   if (recent.length >= RATE_LIMIT_MAX_REQUESTS) {
     const oldest = recent[0];
-    const retryAfterSec = Math.max(1, Math.ceil((oldest + RATE_LIMIT_WINDOW_MS - now) / 1000));
+    const retryAfterSec = Math.max(
+      1,
+      Math.ceil((oldest + RATE_LIMIT_WINDOW_MS - now) / 1000)
+    );
     ipTimestamps.set(ip, recent);
     return { allowed: false, retryAfterSec };
   }
