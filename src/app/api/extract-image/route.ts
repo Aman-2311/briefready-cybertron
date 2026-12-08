@@ -66,6 +66,8 @@ export async function POST(request: Request) {
     }
 
     const bytes = new Uint8Array(await file.arrayBuffer());
+    const normalizedMime =
+      file.type === "image/jpg" ? "image/jpeg" : file.type;
     const modelName =
       process.env.GEMINI_VISION_MODEL ?? "gemini-2.5-flash";
 
@@ -78,7 +80,7 @@ export async function POST(request: Request) {
             {
               type: "image",
               image: bytes,
-              mediaType: file.type,
+              mediaType: normalizedMime,
             },
             {
               type: "text",
@@ -109,12 +111,10 @@ export async function POST(request: Request) {
       text: cleaned.slice(0, MAX_INPUT_CHARS),
       truncated,
     });
-  } catch {
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : "Unknown error";
     return NextResponse.json(
-      {
-        error:
-          "Could not read the screenshot right now. Please retry or paste the text directly.",
-      },
+      { error: `Screenshot error: ${detail}` },
       { status: 500 }
     );
   }
