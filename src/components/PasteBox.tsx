@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
+  ImagePlus,
   Loader2,
   Mic,
   MicOff,
@@ -35,6 +36,8 @@ const MIC_LOCALES: Array<{ label: string; code: string }> = [
   { label: "Hindi", code: "hi-IN" },
   { label: "Marathi", code: "mr-IN" },
 ];
+
+const MAX_SCREENSHOT_BYTES = 5 * 1024 * 1024;
 
 interface SpeechRecognitionResultLike {
   isFinal: boolean;
@@ -140,6 +143,7 @@ export function PasteBox({
   isTourTarget = false,
 }: PasteBoxProps) {
   const [isListening, setIsListening] = useState(false);
+  const [isExtractingImage, setIsExtractingImage] = useState(false);
   const [micLocale, setMicLocale] = useState("en-IN");
   const [helperNotice, setHelperNotice] = useState<string | null>(null);
   const [debouncedGuide, setDebouncedGuide] =
@@ -148,6 +152,7 @@ export function PasteBox({
   const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
   const latestValueRef = useRef(value);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const imageInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     latestValueRef.current = value;
@@ -176,16 +181,103 @@ export function PasteBox({
   const exampleKeys = Object.keys(rawExamples) as ExampleKey[];
   const charCount = value.length;
   const isOverLimit = charCount > MAX_INPUT_CHARS;
+  const isBusy = isLoading || isExtractingImage;
 
   function handleKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
     if (
       (e.ctrlKey || e.metaKey) &&
       e.key === "Enter" &&
-      !isLoading &&
+      !isBusy &&
       !isOverLimit
     ) {
       e.preventDefault();
       onAnalyze();
+    }
+  }
+
+  async function extractFromImageFile(file: File) {
+    if (!file.type.startsWith("image/")) {
+      setHelperNotice("Please choose a PNG, JPG, or WEBP screenshot.");
+      return;
+    }
+    if (file.size > MAX_SCREENSHOT_BYTES) {
+      setHelperNotice("Screenshot is larger than 5 MB. Please crop or compress it.");
+      return;
+    }
+
+    setIsExtractingImage(true);
+    setHelperNotice("Reading text from screenshot...");
+
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+
+      const response = await fetch("/api/extract-image", {
+        method: "POST",
+        body: formData,
+      });
+
+      const data: unknown = await response.json();
+      if (!response.ok) {
+        const msg =
+          typeof data === "object" &&
+          data !== null &&
+          "error" in data &&
+          typeof (data as { error: unknown }).error === "string"
+            ? (data as { error: string }).error
+            : "Could not read text from screenshot.";
+        setHelperNotice(msg);
+        return;
+      }
+
+      const extracted =
+        typeof data === "object" &&
+        data !== null &&
+        "text" in data &&
+        typeof (data as { text: unknown }).text === "string"
+          ? (data as { text: string }).text
+          : "";
+
+      if (!extracted.trim()) {
+        setHelperNotice("No readable text found in that screenshot.");
+        return;
+      }
+
+      const existing = latestValueRef.current.trim();
+      const combined = existing ? `${existing}\n\n${extracted}` : extracted;
+      const clipped = combined.slice(0, MAX_INPUT_CHARS);
+      onChange(clipped);
+      setHelperNotice(
+        "Extracted text from screenshot — check or edit below, then click Review request."
+      );
+    } catch {
+      setHelperNotice("Network error while reading screenshot. Please retry.");
+    } finally {
+      setIsExtractingImage(false);
+    }
+  }
+
+  async function handleImageUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (file) {
+      await extractFromImageFile(file);
+    }
+    if (imageInputRef.current) imageInputRef.current.value = "";
+  }
+
+  function handlePaste(e: React.ClipboardEvent<HTMLTextAreaElement>) {
+    const items = e.clipboardData?.items;
+    if (!items) return;
+
+    for (const item of Array.from(items)) {
+      if (item.type.startsWith("image/")) {
+        const file = item.getAsFile();
+        if (file) {
+          e.preventDefault();
+          void extractFromImageFile(file);
+          return;
+        }
+      }
     }
   }
 
@@ -270,7 +362,7 @@ export function PasteBox({
       setHelperNotice(
         `Consolidated ${result.messageCount} message(s) from ${result.fileCount} file(s)${
           wasClipped
-            ? ` (trimmed to \${MAX_INPUT_CHARS.toLocaleString()} chars)`
+            ? ` (trimmed to ${MAX_INPUT_CHARS.toLocaleString()} chars)`
             : ""
         }.`
       );
@@ -314,7 +406,7 @@ export function PasteBox({
                 setHelperNotice(null);
                 onLoadExample(key);
               }}
-              disabled={isLoading}
+              disabled={isBusy}
               className="btn-ghost"
             >
               {formatExampleLabel(key)}
@@ -338,14 +430,15 @@ export function PasteBox({
         </div>
       )}
 
-      {/* Textarea */}
+      {/* Textarea (also accepts Ctrl+V screenshot paste) */}
       <textarea
         id="client-request-input"
         rows={6}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={handleKeyDown}
-        placeholder='Paste a WhatsApp message, email, or chat (English, Hinglish, Hindi, or Marathi). Example: "We need a modern website for our restaurant with menu and ordering before the festival."'
+        onPaste={handlePaste}
+        placeholder='Paste text or a screenshot (Ctrl+V) of a WhatsApp chat, Gmail thread, or note (English, Hinglish, Hindi, or Marathi).'
         aria-invalid={Boolean(errorMessage) || isOverLimit}
         aria-describedby="input-meta"
         className={`type-mono-quote w-full resize-y rounded-control border bg-page p-4 text-body placeholder:font-sans placeholder:text-muted ${
@@ -356,7 +449,7 @@ export function PasteBox({
       />
 
       {/* Offline Live Guide (0 API calls) */}
-      {liveGuide && !isLoading && (
+      {liveGuide && !isBusy && (
         <div
           aria-live="polite"
           className="animate-panel mt-3 space-y-3 rounded-control border border-border bg-surface-subtle p-4"
@@ -371,7 +464,6 @@ export function PasteBox({
             </span>
           </div>
 
-          {/* Vague wording preview with wavy underlines */}
           {vaguePreviewSegments && (
             <div className="rounded-control border border-border bg-surface p-3">
               <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-unclear-text">
@@ -395,7 +487,6 @@ export function PasteBox({
             </div>
           )}
 
-          {/* Detected facts & coverage hints */}
           <div className="flex flex-wrap items-center gap-2">
             {liveGuide.factChips.map((chip, idx) => (
               <span
@@ -445,7 +536,7 @@ export function PasteBox({
             <button
               type="button"
               onClick={handleToggleMic}
-              disabled={isLoading}
+              disabled={isBusy}
               aria-pressed={isListening}
               className={`inline-flex min-h-[36px] items-center gap-1.5 px-3 text-[13px] font-medium transition-colors ${
                 isListening
@@ -469,7 +560,7 @@ export function PasteBox({
               aria-label="Microphone language"
               value={micLocale}
               onChange={(e) => setMicLocale(e.target.value)}
-              disabled={isListening}
+              disabled={isListening || isBusy}
               className="min-h-[36px] border-l border-border bg-surface px-2.5 text-[13px] text-secondary"
             >
               {MIC_LOCALES.map((loc) => (
@@ -480,11 +571,41 @@ export function PasteBox({
             </select>
           </div>
 
-          {/* WhatsApp / Email .txt import */}
+          {/* Screenshot Upload (AI Vision Reader) */}
+          <input
+            ref={imageInputRef}
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            onChange={handleImageUpload}
+            className="hidden"
+          />
+          <button
+            type="button"
+            onClick={() => imageInputRef.current?.click()}
+            disabled={isBusy}
+            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-control border border-border-strong bg-surface px-3 text-[13px] font-medium text-ink transition-colors hover:bg-surface-subtle disabled:opacity-50"
+          >
+            {isExtractingImage ? (
+              <>
+                <Loader2
+                  className="h-4 w-4 animate-spin text-brand"
+                  aria-hidden="true"
+                />
+                Reading screenshot...
+              </>
+            ) : (
+              <>
+                <ImagePlus className="h-4 w-4" aria-hidden="true" />
+                Upload screenshot
+              </>
+            )}
+          </button>
+
+          {/* WhatsApp / Email / Notepad .txt import */}
           <input
             ref={fileInputRef}
             type="file"
-            accept=".txt,.eml,text/plain"
+            accept=".txt,.eml,.md,text/plain,text/markdown"
             multiple
             onChange={handleFileUpload}
             className="hidden"
@@ -492,11 +613,11 @@ export function PasteBox({
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            disabled={isLoading}
+            disabled={isBusy}
             className="inline-flex min-h-[36px] items-center gap-1.5 rounded-control border border-border-strong bg-surface px-3 text-[13px] font-medium text-ink transition-colors hover:bg-surface-subtle disabled:opacity-50"
           >
             <Upload className="h-4 w-4" aria-hidden="true" />
-            Import chat (.txt)
+            Import chat / note
           </button>
         </div>
 
@@ -515,7 +636,7 @@ export function PasteBox({
               onChange={(e) =>
                 onOutputLanguageChange(e.target.value as OutputLanguage)
               }
-              disabled={isLoading}
+              disabled={isBusy}
               className="min-h-[36px] rounded-control border border-border-strong bg-surface px-3 text-[13px] font-medium text-ink"
             >
               {OUTPUT_LANGUAGES.map((lang) => (
@@ -552,7 +673,7 @@ export function PasteBox({
             <button
               type="button"
               onClick={onAnalyze}
-              disabled={isLoading}
+              disabled={isBusy}
               className="inline-flex min-h-[36px] items-center gap-1.5 rounded-control border border-missing-border bg-surface px-3 text-[13px] font-semibold text-missing-text hover:bg-surface-subtle"
             >
               <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
@@ -608,7 +729,7 @@ export function PasteBox({
         className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
       >
         <div className="flex flex-wrap items-center gap-4 text-[13px] text-muted">
-          <span>Zero server storage • Ctrl+Enter to review</span>
+          <span>Zero server storage • Ctrl+V for screenshot • Ctrl+Enter to review</span>
           <span className={isOverLimit ? "font-semibold text-missing-text" : ""}>
             {charCount.toLocaleString()} / {MAX_INPUT_CHARS.toLocaleString()}{" "}
             chars
@@ -620,7 +741,7 @@ export function PasteBox({
             <button
               type="button"
               onClick={handleClearClick}
-              disabled={isLoading}
+              disabled={isBusy}
               className="btn-secondary w-full sm:w-auto"
             >
               Clear
@@ -630,7 +751,7 @@ export function PasteBox({
           <button
             type="button"
             onClick={onAnalyze}
-            disabled={isLoading || isOverLimit}
+            disabled={isBusy || isOverLimit}
             className="btn-primary w-full sm:w-auto"
           >
             {isLoading ? (
