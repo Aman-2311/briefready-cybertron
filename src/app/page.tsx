@@ -89,6 +89,7 @@ export default function HomePage() {
     useState<OutputLanguage>("English");
   const [result, setResult] = useState<AuditResult | null>(null);
   const [liveQuestions, setLiveQuestions] = useState<AuditQuestion[]>([]);
+  const [selectedAnswers, setSelectedAnswers] = useState<Record<string, string>>({});
 
   // Lifted brief editor state so switching tabs preserves edits
   const [draft, setDraft] = useState<BriefDraft | null>(null);
@@ -167,6 +168,7 @@ export default function HomePage() {
 
   function hydrateResult(next: AuditResult, shouldPersist = false) {
     setIsEditingInput(false);
+    setSelectedAnswers({});
     setResult(next);
     setLiveQuestions(next.questions);
     setDraft(next.brief);
@@ -207,6 +209,7 @@ export default function HomePage() {
     setActivePage("workbench");
     setInputText("");
     setIsEditingInput(false);
+    setSelectedAnswers({});
     setResult(null);
     setLiveQuestions([]);
     setDraft(null);
@@ -382,6 +385,8 @@ export default function HomePage() {
       notes,
       detectedLanguage: result.detectedLanguage,
       outputLanguage: result.outputLanguage,
+      selectedAnswers,
+      clientName,
     });
     setPdfSaved(true);
     setTimeout(() => setPdfSaved(false), 2500);
@@ -722,6 +727,8 @@ export default function HomePage() {
                           <QuestionList
                             questions={liveQuestions}
                             onChange={setLiveQuestions}
+                            selectedAnswers={selectedAnswers}
+                            onSelectedAnswersChange={setSelectedAnswers}
                           />
                         )}
                       </div>

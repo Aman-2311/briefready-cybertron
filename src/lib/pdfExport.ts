@@ -16,6 +16,8 @@ export interface PdfExportPayload {
   notes: string;
   detectedLanguage: string;
   outputLanguage: string;
+  selectedAnswers?: Record<string, string>;
+  clientName?: string;
 }
 
 // Brand RGB colors (Navy #203D63, Orange #E9A06A, Light Blue #E5EDF5)
@@ -102,8 +104,11 @@ export function exportBriefToPdf(payload: PdfExportPayload): void {
     month: "short",
     year: "numeric",
   });
+  const clientLabel = payload.clientName?.trim()
+    ? `  |  Client: ${payload.clientName.trim()}`
+    : "";
   doc.text(
-    `Project Type: ${payload.brief.projectType}  |  Input: ${payload.detectedLanguage}  |  Output: ${payload.outputLanguage}  |  Generated: ${dateStamp}`,
+    `Project Type: ${payload.brief.projectType}  |  Input: ${payload.detectedLanguage}  |  Output: ${payload.outputLanguage}  |  Generated: ${dateStamp}${clientLabel}`,
     margin,
     54
   );
@@ -168,12 +173,20 @@ export function exportBriefToPdf(payload: PdfExportPayload): void {
   if (payload.questions.length === 0) {
     addWrappedText("No open questions remaining.", { color: MUTED_TEXT });
   } else {
+    const answers = payload.selectedAnswers ?? {};
     payload.questions.forEach((q, idx) => {
       addWrappedText(
         `${idx + 1}. [${q.priority.toUpperCase()}] ${q.question}`,
         { bold: true }
       );
-      if (q.options.length > 0) {
+      const chosen = answers[q.id];
+      if (chosen) {
+        addWrappedText(`Selected answer: ${chosen}`, {
+          size: 8.5,
+          color: NAVY,
+          indent: 14,
+        });
+      } else if (q.options.length > 0) {
         addWrappedText(`Options: ${q.options.join(" / ")}`, {
           size: 8.5,
           color: MUTED_TEXT,

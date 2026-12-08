@@ -19,6 +19,8 @@ import { DEFAULT_VISIBLE_QUESTIONS } from "@/lib/constants";
 interface QuestionListProps {
   questions: AuditQuestion[];
   onChange: (next: AuditQuestion[]) => void;
+  selectedAnswers?: Record<string, string>;
+  onSelectedAnswersChange?: (next: Record<string, string>) => void;
 }
 
 const PRIORITY_META: Record<
@@ -99,15 +101,31 @@ export function formatQuestionsForClient(
   return lines.join("\n");
 }
 
-export function QuestionList({ questions, onChange }: QuestionListProps) {
+export function QuestionList({
+  questions,
+  onChange,
+  selectedAnswers,
+  onSelectedAnswersChange,
+}: QuestionListProps) {
   const [showAll, setShowAll] = useState(false);
   const [copiedMode, setCopiedMode] = useState<"plain" | "whatsapp" | null>(
     null
   );
   const [copyError, setCopyError] = useState(false);
-  const [selectedAnswers, setSelectedAnswers] = useState<
+  const [internalAnswers, setInternalAnswers] = useState<
     Record<string, string>
   >({});
+  const answers = selectedAnswers ?? internalAnswers;
+
+  function setAnswers(
+    updater: (prev: Record<string, string>) => Record<string, string>
+  ) {
+    if (onSelectedAnswersChange) {
+      onSelectedAnswersChange(updater(answers));
+    } else {
+      setInternalAnswers(updater);
+    }
+  }
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editText, setEditText] = useState("");
@@ -128,7 +146,7 @@ export function QuestionList({ questions, onChange }: QuestionListProps) {
   async function handleCopy(style: "plain" | "whatsapp") {
     try {
       await navigator.clipboard.writeText(
-        formatQuestionsForClient(visibleQuestions, style, selectedAnswers)
+        formatQuestionsForClient(visibleQuestions, style, answers)
       );
       setCopiedMode(style);
       setCopyError(false);
@@ -168,7 +186,7 @@ export function QuestionList({ questions, onChange }: QuestionListProps) {
   }
 
   function toggleOption(questionId: string, option: string) {
-    setSelectedAnswers((prev) => {
+    setAnswers((prev) => {
       if (prev[questionId] === option) {
         const next = { ...prev };
         delete next[questionId];
@@ -471,7 +489,7 @@ export function QuestionList({ questions, onChange }: QuestionListProps) {
 
                     <div className="flex flex-wrap gap-2 pt-1">
                       {displayOptions.map((opt) => {
-                        const isSelected = selectedAnswers[q.id] === opt;
+                        const isSelected = answers[q.id] === opt;
                         return (
                           <button
                             key={opt}
