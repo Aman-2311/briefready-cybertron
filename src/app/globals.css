@@ -1,7 +1,6 @@
 @import "tailwindcss";
 
-:root,
-[data-theme="editorial"] {
+:root {
   --color-page: #faf7f2;
   --color-surface: #ffffff;
   --color-surface-subtle: #f4efe8;
@@ -50,6 +49,26 @@
   --body-line: 24px;
   --motion-duration: 180ms;
   --motion-ease: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+[data-theme="editorial"] {
+  --color-page: #f7f2ea;
+  --color-surface: #faf6f0;
+  --color-surface-subtle: #f2ece1;
+  --color-border: #d9e2ea;
+  --color-border-strong: #bdcdd9;
+  --color-ink: #0f2c4c;
+  --color-body: #183b5a;
+  --color-secondary: #49677d;
+  --color-muted: #71869a;
+  --color-brand: #1b4f72;
+  --color-brand-hover: #153d59;
+  --color-brand-pressed: #0f2c4c;
+  --color-brand-tint: #e7f0f5;
+  --color-focus: #1b4f72;
+  --color-disabled-bg: #e5e8e8;
+  --color-disabled-text: #94a3ad;
+  --shadow-popover: 0 10px 28px rgba(15, 44, 76, 0.12);
 }
 
 [data-theme="minimal"] {
