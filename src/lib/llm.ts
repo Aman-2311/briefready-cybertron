@@ -1,12 +1,10 @@
 import { generateText, Output } from "ai";
-import { google } from "@ai-sdk/google";
-import { groq } from "@ai-sdk/groq";
+import { createGoogleGenerativeAI } from "@ai-sdk/google";
+import { createGroq } from "@ai-sdk/groq";
 import { z } from "zod";
 import type { ProjectType } from "./detectType";
 import type { RawCandidateItem } from "./verify";
 
-// Strict schema compatible with both Gemini and Groq strict JSON decoding
-// (uses .nullable() instead of .optional() so every key is explicitly required)
 export const LlmExtractionSchema = z.object({
   projectType: z.enum([
     "website",
@@ -45,7 +43,6 @@ export interface LlmRunResult {
   extraction: LlmExtraction | null;
 }
 
-// Configurable via env vars so model updates never require code rewrites
 const GEMINI_MODEL = process.env.GEMINI_MODEL ?? "gemini-3.5-flash-lite";
 const GROQ_MODEL = process.env.GROQ_MODEL ?? "openai/gpt-oss-20b";
 
@@ -79,6 +76,11 @@ function buildUserPrompt(
   ].join("\n");
 }
 
+function safeErrorReason(err: unknown): string {
+  if (err instanceof Error) return `${err.name}: ${err.message}`;
+  return String(err);
+}
+
 export async function extractWithFailover(
   llmSafeText: string,
   hintedType: ProjectType,
@@ -87,11 +89,16 @@ export async function extractWithFailover(
   const system = buildSystemPrompt(validDecisionKeys);
   const prompt = buildUserPrompt(llmSafeText, hintedType);
 
-  // Tier 1: Primary — Google Gemini (free tier)
-  if (process.env.GOOGLE_GENERATIVE_AI_API_KEY) {
+  // Accept either standard Gemini env var name
+  const geminiKey =
+    process.env.GOOGLE_GENERATIVE_AI_API_KEY ?? process.env.GEMINI_API_KEY;
+
+  // Tier 1: Primary — Google Gemini
+  if (geminiKey) {
     try {
+      const googleProvider = createGoogleGenerativeAI({ apiKey: geminiKey });
       const { output } = await generateText({
-        model: google(GEMINI_MODEL),
+        model: googleProvider(GEMINI_MODEL),
         output: Output.object({ schema: LlmExtractionSchema }),
         system,
         prompt,
@@ -102,16 +109,21 @@ export async function extractWithFailover(
       if (output) {
         return { mode: "gemini", warning: null, extraction: output };
       }
-    } catch {
-      // Fail over silently to Tier 2 without logging private client text
+    } catch (err) {
+      // Log provider failure reason only (never log client text)
+      console.error("[BriefReady] Gemini tier failed:", safeErrorReason(err));
     }
+  } else {
+    console.error("[BriefReady] Gemini skipped: missing API key env var");
   }
 
-  // Tier 2: Backup — Groq (free tier, strict JSON schema)
-  if (process.env.GROQ_API_KEY) {
+  // Tier 2: Backup — Groq
+  const groqKey = process.env.GROQ_API_KEY;
+  if (groqKey) {
     try {
+      const groqProvider = createGroq({ apiKey: groqKey });
       const { output } = await generateText({
-        model: groq(GROQ_MODEL),
+        model: groqProvider(GROQ_MODEL),
         output: Output.object({ schema: LlmExtractionSchema }),
         system,
         prompt,
@@ -122,16 +134,19 @@ export async function extractWithFailover(
       if (output) {
         return {
           mode: "groq",
-          warning: "Primary AI busy — automatically switched to backup provider (Groq).",
+          warning:
+            "Primary AI busy — automatically switched to backup provider (Groq).",
           extraction: output,
         };
       }
-    } catch {
-      // Fail over to Tier 3 deterministic rule engine
+    } catch (err) {
+      console.error("[BriefReady] Groq tier failed:", safeErrorReason(err));
     }
+  } else {
+    console.error("[BriefReady] Groq skipped: missing GROQ_API_KEY");
   }
 
-  // Tier 3: Last Resort — Deterministic Rule-Only Mode (100% uptime)
+  // Tier 3: Deterministic Rule-Only Mode
   return {
     mode: "rule-only",
     warning:
