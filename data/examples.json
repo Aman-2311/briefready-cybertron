@@ -1,0 +1,363 @@
+{
+  "bakery": {
+    "originalText": "We need a simple website for our bakery. It should have a menu page, a contact form, and be ready by 15 January. Make it look modern and clean. I'll send the photos.",
+    "projectType": "website",
+    "mode": "gemini",
+    "warning": null,
+    "items": [
+      {
+        "id": "b1",
+        "category": "context",
+        "status": "Confirmed",
+        "label": "Client business is a bakery",
+        "quote": "for our bakery",
+        "start": 25,
+        "end": 39,
+        "note": null,
+        "confidence": "high",
+        "why": "Background context only — not a deliverable."
+      },
+      {
+        "id": "b2",
+        "category": "deliverable",
+        "status": "Confirmed",
+        "label": "Menu page",
+        "quote": "menu page",
+        "start": 58,
+        "end": 67,
+        "note": null,
+        "confidence": "high",
+        "why": "Explicitly requested page."
+      },
+      {
+        "id": "b3",
+        "category": "feature",
+        "status": "Confirmed",
+        "label": "Contact form",
+        "quote": "contact form",
+        "start": 71,
+        "end": 83,
+        "note": null,
+        "confidence": "high",
+        "why": "Explicitly requested visitor contact feature."
+      },
+      {
+        "id": "b4",
+        "category": "date",
+        "status": "Confirmed",
+        "label": "Target launch date: 15 January",
+        "quote": "15 January",
+        "start": 101,
+        "end": 111,
+        "note": null,
+        "confidence": "high",
+        "why": "Sets the delivery schedule."
+      },
+      {
+        "id": "b5",
+        "category": "responsibility",
+        "status": "Confirmed",
+        "label": "Client provides photos",
+        "quote": "I'll send the photos",
+        "start": 144,
+        "end": 164,
+        "note": null,
+        "confidence": "high",
+        "why": "Clarifies who supplies visual assets."
+      },
+      {
+        "id": "b6",
+        "category": "constraint",
+        "status": "Unclear",
+        "label": "Vague scope word: 'simple'",
+        "quote": "simple",
+        "start": 10,
+        "end": 16,
+        "note": "'Simple' does not define how many pages or features are needed.",
+        "confidence": "high",
+        "why": "Clients and developers define 'simple' differently."
+      },
+      {
+        "id": "b7",
+        "category": "constraint",
+        "status": "Unclear",
+        "label": "Subjective style: 'modern'",
+        "quote": "modern",
+        "start": 126,
+        "end": 132,
+        "note": "Needs 2-3 visual examples so design isn't guessed.",
+        "confidence": "high",
+        "why": "Prevents redesigns after first draft."
+      },
+      {
+        "id": "b8",
+        "category": "constraint",
+        "status": "Unclear",
+        "label": "Subjective style: 'clean'",
+        "quote": "clean",
+        "start": 137,
+        "end": 142,
+        "note": "Needs reference links to agree on layout density.",
+        "confidence": "high",
+        "why": "Aligns visual taste before building."
+      },
+      {
+        "id": "b9",
+        "category": "constraint",
+        "status": "Missing",
+        "label": "Budget range",
+        "quote": null,
+        "start": null,
+        "end": null,
+        "note": null,
+        "confidence": "high",
+        "why": "Helps match design depth and features to spend."
+      },
+      {
+        "id": "b10",
+        "category": "responsibility",
+        "status": "Missing",
+        "label": "Who writes the menu & page text",
+        "quote": null,
+        "start": null,
+        "end": null,
+        "note": null,
+        "confidence": "high",
+        "why": "Client promised photos, not written copy."
+      },
+      {
+        "id": "b11",
+        "category": "constraint",
+        "status": "Missing",
+        "label": "Domain and hosting setup",
+        "quote": null,
+        "start": null,
+        "end": null,
+        "note": null,
+        "confidence": "high",
+        "why": "Site cannot go live without a domain and host."
+      }
+    ],
+    "questions": [
+      {
+        "id": "q1",
+        "decisionKey": "page_list",
+        "priority": "high",
+        "weight": 5,
+        "question": "Besides the menu page, which other pages do you need (e.g., Home, About, Contact)?",
+        "why": "Page count directly drives time and cost.",
+        "options": [
+          "Single scrolling page with menu + contact",
+          "3-4 pages (Home, Menu, About, Contact)",
+          "Not sure, suggest one"
+        ],
+        "relatedQuote": "simple"
+      },
+      {
+        "id": "q2",
+        "decisionKey": "budget_range",
+        "priority": "high",
+        "weight": 4,
+        "question": "Do you have a rough budget range set aside for this bakery website?",
+        "why": "Matches design depth to what you want to spend.",
+        "options": [
+          "Starter / tight budget",
+          "Mid-range custom site",
+          "Not sure, suggest one"
+        ],
+        "relatedQuote": null
+      },
+      {
+        "id": "q3",
+        "decisionKey": "content_owner",
+        "priority": "high",
+        "weight": 4,
+        "question": "You mentioned sending photos — will you also send the written menu items and text?",
+        "why": "Waiting on text is the #1 reason launches slip.",
+        "options": [
+          "Yes, I will send all text and prices",
+          "I need help writing the website text",
+          "Not sure, suggest one"
+        ],
+        "relatedQuote": "I'll send the photos"
+      },
+      {
+        "id": "q4",
+        "decisionKey": "reference_examples",
+        "priority": "medium",
+        "weight": 3,
+        "question": "Can you share 2 websites that feel 'modern and clean' to you?",
+        "why": "Replaces subjective words with clear visual targets.",
+        "options": [
+          "Yes, I will send links",
+          "No references yet, show me 2 directions"
+        ],
+        "relatedQuote": "modern"
+      },
+      {
+        "id": "q5",
+        "decisionKey": "domain_hosting",
+        "priority": "medium",
+        "weight": 3,
+        "question": "Do you already own a website address (like yourbakery.com) and hosting?",
+        "why": "Needed to launch the site by 15 January.",
+        "options": [
+          "Yes, I have both ready",
+          "No, I need help setting them up",
+          "Not sure, suggest one"
+        ],
+        "relatedQuote": null
+      }
+    ],
+    "brief": {
+      "projectType": "Website",
+      "summary": "Website for a bakery (scope details pending confirmation).",
+      "confirmedDeliverables": ["Menu page", "Contact form"],
+      "timeline": "15 January",
+      "budget": "To be confirmed",
+      "clientResponsibilities": ["Client will send the photos"],
+      "openQuestions": [
+        "Total pages required beyond Menu",
+        "Budget range",
+        "Who provides written menu text",
+        "Domain and hosting ownership"
+      ]
+    }
+  },
+  "cafeLogo": {
+    "originalText": "I need a logo for my cafe, something fun, soon.",
+    "projectType": "logo_branding",
+    "mode": "gemini",
+    "warning": null,
+    "items": [
+      {
+        "id": "c1",
+        "category": "deliverable",
+        "status": "Confirmed",
+        "label": "Logo design",
+        "quote": "logo",
+        "start": 9,
+        "end": 13,
+        "note": null,
+        "confidence": "high",
+        "why": "Core deliverable requested."
+      },
+      {
+        "id": "c2",
+        "category": "context",
+        "status": "Confirmed",
+        "label": "Client business is a cafe",
+        "quote": "for my cafe",
+        "start": 14,
+        "end": 25,
+        "note": null,
+        "confidence": "high",
+        "why": "Background context only."
+      },
+      {
+        "id": "c3",
+        "category": "constraint",
+        "status": "Unclear",
+        "label": "Subjective style: 'fun'",
+        "quote": "fun",
+        "start": 37,
+        "end": 40,
+        "note": "'Fun' can mean playful, cartoonish, or bright and cozy.",
+        "confidence": "high",
+        "why": "Needs examples to avoid wrong design direction."
+      },
+      {
+        "id": "c4",
+        "category": "date",
+        "status": "Unclear",
+        "label": "Vague deadline: 'soon'",
+        "quote": "soon",
+        "start": 42,
+        "end": 46,
+        "note": "No exact calendar date given.",
+        "confidence": "high",
+        "why": "Urgency affects schedule and availability."
+      },
+      {
+        "id": "c5",
+        "category": "deliverable",
+        "status": "Missing",
+        "label": "Exact cafe name & tagline",
+        "quote": null,
+        "start": null,
+        "end": null,
+        "note": null,
+        "confidence": "high",
+        "why": "Cannot design typography without the exact text."
+      },
+      {
+        "id": "c6",
+        "category": "constraint",
+        "status": "Missing",
+        "label": "Where the logo will be used",
+        "quote": null,
+        "start": null,
+        "end": null,
+        "note": null,
+        "confidence": "high",
+        "why": "Cups/signboards need simpler logos than Instagram."
+      }
+    ],
+    "questions": [
+      {
+        "id": "cq1",
+        "decisionKey": "brand_text",
+        "priority": "high",
+        "weight": 5,
+        "question": "What exact cafe name (and tagline, if any) should appear in the logo?",
+        "why": "Exact text shapes the entire logo layout.",
+        "options": ["Cafe name only", "Cafe name + short tagline", "Icon only"],
+        "relatedQuote": null
+      },
+      {
+        "id": "cq2",
+        "decisionKey": "deadline",
+        "priority": "high",
+        "weight": 5,
+        "question": "You mentioned needing it 'soon' — what exact date do you need the final logo by?",
+        "why": "Sets the work plan and revision schedule.",
+        "options": ["Within 1 week", "Within 2-3 weeks", "Flexible"],
+        "relatedQuote": "soon"
+      },
+      {
+        "id": "cq3",
+        "decisionKey": "brand_feel",
+        "priority": "high",
+        "weight": 4,
+        "question": "For a 'fun' style, can you share 2 logos you like or pick a vibe?",
+        "why": "Clarifies visual direction before sketching.",
+        "options": ["Playful and colourful", "Warm and cozy", "Clean and modern", "Not sure, suggest one"],
+        "relatedQuote": "fun"
+      },
+      {
+        "id": "cq4",
+        "decisionKey": "usage_places",
+        "priority": "high",
+        "weight": 4,
+        "question": "Where will this logo appear most often?",
+        "why": "Print on cups or signboards needs clean, scalable shapes.",
+        "options": ["Social media only", "Shop signboard, cups & menu", "Both digital and print"],
+        "relatedQuote": null
+      }
+    ],
+    "brief": {
+      "projectType": "Logo & Branding",
+      "summary": "Logo design for a cafe (name, style, and exact deadline pending).",
+      "confirmedDeliverables": ["Logo design"],
+      "timeline": "To be confirmed",
+      "budget": "To be confirmed",
+      "clientResponsibilities": ["To be confirmed"],
+      "openQuestions": [
+        "Exact cafe name and tagline",
+        "Exact delivery date",
+        "Visual references for 'fun' style",
+        "Print vs digital usage"
+      ]
+    }
+  }
+}
