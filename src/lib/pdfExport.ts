@@ -16,229 +16,735 @@ export interface PdfExportPayload {
   notes: string;
   detectedLanguage: string;
   outputLanguage: string;
+  projectType?: AuditResultProjectType;
   selectedAnswers?: Record<string, string>;
   clientName?: string;
 }
 
-// Brand RGB colors (Navy #203D63, Orange #E9A06A, Light Blue #E5EDF5)
-const NAVY: [number, number, number] = [32, 61, 99];
-const ORANGE: [number, number, number] = [233, 160, 106];
-const LIGHT_BLUE: [number, number, number] = [229, 237, 245];
-const DARK_TEXT: [number, number, number] = [28, 37, 50];
-const MUTED_TEXT: [number, number, number] = [95, 108, 125];
+type AuditResultProjectType =
+  | "website"
+  | "mobile_app"
+  | "logo_branding"
+  | "social_media"
+  | "general";
 
-/**
- * Generates and downloads a formatted PDF directly from the user's CURRENT edited brief,
- * checked deliverables, and edited questions (never the stale initial draft).
- */
+const PROJECT_TYPE_LABEL: Record<AuditResultProjectType, string> = {
+  website: "Website",
+  mobile_app: "Mobile Application",
+  logo_branding: "Logo & Branding",
+  social_media: "Social Media Campaign",
+  general: "General Project",
+};
+
+const PRIORITY_LABEL: Record<AuditQuestion["priority"], string> = {
+  high: "HIGH PRIORITY",
+  medium: "MEDIUM PRIORITY",
+  low: "LOW PRIORITY",
+};
+
+const OPTION_LETTERS = ["A", "B", "C", "D", "E", "F"] as const;
+
+type RGB = [number, number, number];
+
+const PALETTE: {
+  navy: RGB;
+  blue: RGB;
+  saffron: RGB;
+  ink: RGB;
+  secondary: RGB;
+  muted: RGB;
+  white: RGB;
+  pageTint: RGB;
+  blueTint: RGB;
+  selectedBg: RGB;
+  border: RGB;
+  confirmedText: RGB;
+  unclearText: RGB;
+  missingText: RGB;
+} = {
+  navy: [10, 22, 40],
+  blue: [30, 144, 255],
+  saffron: [255, 102, 0],
+  ink: [17, 24, 39],
+  secondary: [55, 65, 81],
+  muted: [107, 114, 128],
+  white: [255, 255, 255],
+  pageTint: [248, 250, 252],
+  blueTint: [240, 247, 255],
+  selectedBg: [235, 245, 255],
+  border: [219, 226, 234],
+  confirmedText: [21, 128, 61],
+  unclearText: [146, 64, 14],
+  missingText: [153, 27, 27],
+};
+
+function formatQuestionNumber(index: number): string {
+  const num = index + 1;
+  return num < 10 ? `0${num}` : `${num}`;
+}
+
 export function exportBriefToPdf(payload: PdfExportPayload): void {
-  const doc = new jsPDF({ unit: "pt", format: "a4" });
+  const doc = new jsPDF({ unit: "pt", format: "a4", orientation: "portrait" });
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
-  const margin = 44;
-  const contentWidth = pageWidth - margin * 2;
-  let y = margin;
 
-  function ensureSpace(neededHeight: number) {
-    if (y + neededHeight > pageHeight - margin) {
-      doc.addPage();
-      y = margin;
-    }
-  }
+  // ~18mm margins (1pt = 1/72in, 25.4mm/in => 18mm ≈ 51pt)
+  const marginX = 51;
+  const headerBottomY = 86;
+  const contentTopY = headerBottomY + 14;
+  const footerTopY = pageHeight - 48;
+  const contentWidth = pageWidth - marginX * 2;
 
-  function addSectionHeader(title: string) {
-    ensureSpace(34);
-    y += 8;
-    doc.setFillColor(...LIGHT_BLUE);
-    doc.roundedRect(margin, y, contentWidth, 22, 3, 3, "F");
-    doc.setFillColor(...NAVY);
-    doc.rect(margin, y, 4, 22, "F");
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(10.5);
-    doc.setTextColor(...NAVY);
-    doc.text(title.toUpperCase(), margin + 12, y + 14.5);
-    y += 30;
-  }
-
-  function addWrappedText(
-    text: string,
-    options?: {
-      bold?: boolean;
-      size?: number;
-      color?: [number, number, number];
-      indent?: number;
-    }
-  ) {
-    const size = options?.size ?? 9.5;
-    const indent = options?.indent ?? 0;
-    doc.setFont("helvetica", options?.bold ? "bold" : "normal");
-    doc.setFontSize(size);
-    doc.setTextColor(...(options?.color ?? DARK_TEXT));
-
-    const lines = doc.splitTextToSize(text, contentWidth - indent) as string[];
-    const lineHeight = size * 1.4;
-
-    for (const line of lines) {
-      ensureSpace(lineHeight + 4);
-      doc.text(line, margin + indent, y);
-      y += lineHeight;
-    }
-  }
-
-  // --- Header Banner ---
-  doc.setFillColor(...NAVY);
-  doc.rect(0, 0, pageWidth, 74, "F");
-  doc.setFillColor(...ORANGE);
-  doc.rect(0, 74, pageWidth, 4, "F");
-
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(18);
-  doc.setTextColor(255, 255, 255);
-  doc.text("BriefReady — Verified Project Brief", margin, 34);
-
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(9.5);
-  doc.setTextColor(229, 237, 245);
-  const dateStamp = new Date().toLocaleDateString("en-IN", {
+  const generatedDate = new Date().toLocaleDateString("en-IN", {
     day: "2-digit",
     month: "short",
     year: "numeric",
   });
-  const clientLabel = payload.clientName?.trim()
-    ? `  |  Client: ${payload.clientName.trim()}`
-    : "";
-  doc.text(
-    `Project Type: ${payload.brief.projectType}  |  Input: ${payload.detectedLanguage}  |  Output: ${payload.outputLanguage}  |  Generated: ${dateStamp}${clientLabel}`,
-    margin,
-    54
-  );
 
-  y = 98;
+  const projectTypeLabel = payload.projectType
+    ? PROJECT_TYPE_LABEL[payload.projectType]
+    : "Project Brief";
 
-  // --- 1. Overview, Timeline & Budget ---
-  addSectionHeader("1. Project Overview");
-  addWrappedText(payload.brief.summary || "To be confirmed");
-  y += 6;
-  addWrappedText(`Timeline: ${payload.brief.timeline || "To be confirmed"}`, {
-    bold: true,
-    color: NAVY,
-  });
-  addWrappedText(`Budget: ${payload.brief.budget || "To be confirmed"}`, {
-    bold: true,
-    color: NAVY,
-  });
+  let y = contentTopY;
 
-  // --- 2. Confirmed Deliverables Checklist ---
-  const doneCount = payload.deliverables.filter((d) => d.completed).length;
-  addSectionHeader(
-    `2. Confirmed Deliverables Checklist (${doneCount}/${payload.deliverables.length} Complete)`
-  );
-  if (payload.deliverables.length === 0) {
-    addWrappedText("To be confirmed — no explicit deliverables confirmed yet.", {
-      color: MUTED_TEXT,
+  function drawRunningHeader() {
+    doc.setFillColor(...PALETTE.white);
+    doc.rect(0, 0, pageWidth, headerBottomY, "F");
+
+    // Brand mark + wordmark on left
+    doc.setFillColor(...PALETTE.navy);
+    doc.roundedRect(marginX, 24, 22, 22, 4, 4, "F");
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(10);
+    doc.setTextColor(...PALETTE.white);
+    doc.text("BR", marginX + 5.5, 38.5);
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(13);
+    doc.setTextColor(...PALETTE.navy);
+    doc.text("BriefReady", marginX + 29, 39.5);
+
+    // Document title on right/aligned cleanly
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(15);
+    doc.setTextColor(...PALETTE.navy);
+    doc.text("Verified Project Brief", pageWidth - marginX, 39.5, {
+      align: "right",
     });
-  } else {
-    payload.deliverables.forEach((item) => {
-      const box = item.completed ? "[x]" : "[ ]";
-      addWrappedText(`${box} ${item.text}`, { indent: 6 });
-      y += 2;
-    });
+
+    // Subtle metadata line under header
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8.5);
+    doc.setTextColor(...PALETTE.muted);
+    const leftMeta = payload.clientName?.trim()
+      ? `Client: ${payload.clientName.trim()}  •  ${projectTypeLabel}`
+      : `${projectTypeLabel} Brief`;
+    doc.text(leftMeta, marginX, 61);
+
+    const rightMeta = `${payload.detectedLanguage} -> ${payload.outputLanguage}  •  ${generatedDate}`;
+    doc.text(rightMeta, pageWidth - marginX, 61, { align: "right" });
+
+    // Thin accent separator below header
+    doc.setDrawColor(...PALETTE.border);
+    doc.setLineWidth(0.75);
+    doc.line(marginX, 72, pageWidth - marginX, 72);
+
+    doc.setDrawColor(...PALETTE.saffron);
+    doc.setLineWidth(1.5);
+    doc.line(marginX, 72, marginX + 64, 72);
   }
 
-  // --- 3. Client Responsibilities, Exclusions & Notes ---
-  addSectionHeader("3. Responsibilities, Exclusions & Notes");
-  addWrappedText("Client Responsibilities:", { bold: true, color: NAVY });
-  if (payload.brief.clientResponsibilities.length === 0) {
-    addWrappedText("- To be confirmed", { indent: 8, color: MUTED_TEXT });
-  } else {
-    payload.brief.clientResponsibilities.forEach((resp) => {
-      addWrappedText(`- ${resp}`, { indent: 8 });
-    });
-  }
+  function drawRunningFooter(pageNum: number, pageCount: number) {
+    doc.setDrawColor(...PALETTE.border);
+    doc.setLineWidth(0.75);
+    doc.line(marginX, footerTopY, pageWidth - marginX, footerTopY);
 
-  if (payload.exclusions.trim()) {
-    y += 6;
-    addWrappedText("Out of Scope / Exclusions:", { bold: true, color: NAVY });
-    addWrappedText(payload.exclusions.trim(), { indent: 8 });
-  }
-
-  if (payload.notes.trim()) {
-    y += 6;
-    addWrappedText("Freelancer Notes:", { bold: true, color: NAVY });
-    addWrappedText(payload.notes.trim(), { indent: 8 });
-  }
-
-  // --- 4. Prioritized Questions for the Client ---
-  addSectionHeader(`4. Prioritized Client Questions (${payload.questions.length})`);
-  if (payload.questions.length === 0) {
-    addWrappedText("No open questions remaining.", { color: MUTED_TEXT });
-  } else {
-    const answers = payload.selectedAnswers ?? {};
-    payload.questions.forEach((q, idx) => {
-      addWrappedText(
-        `${idx + 1}. [${q.priority.toUpperCase()}] ${q.question}`,
-        { bold: true }
-      );
-      const chosen = answers[q.id];
-      if (chosen) {
-        addWrappedText(`Selected answer: ${chosen}`, {
-          size: 8.5,
-          color: NAVY,
-          indent: 14,
-        });
-      } else if (q.options.length > 0) {
-        addWrappedText(`Options: ${q.options.join(" / ")}`, {
-          size: 8.5,
-          color: MUTED_TEXT,
-          indent: 14,
-        });
-      }
-      y += 4;
-    });
-  }
-
-  // --- 5. Verified Evidence & Audit Breakdown ---
-  const confirmedCount = payload.items.filter((i) => i.status === "Confirmed").length;
-  const unclearCount = payload.items.filter((i) => i.status === "Unclear").length;
-  const missingCount = payload.items.filter((i) => i.status === "Missing").length;
-
-  addSectionHeader(
-    `5. Audit Summary (${confirmedCount} Confirmed | ${unclearCount} Unclear | ${missingCount} Missing)`
-  );
-  const evidencedItems = payload.items.filter((i) => i.quote !== null);
-  if (evidencedItems.length === 0) {
-    addWrappedText("No verified quotes recorded.", { color: MUTED_TEXT });
-  } else {
-    evidencedItems.forEach((item) => {
-      addWrappedText(
-        `[${item.status.toUpperCase()}] ${item.label} — Evidence: "${item.quote}"`,
-        { size: 8.5, indent: 6 }
-      );
-      y += 2;
-    });
-  }
-
-  // --- 6. Original Client Request ---
-  addSectionHeader("6. Original Client Request (Unmodified)");
-  addWrappedText(payload.originalText, { size: 8.5, color: MUTED_TEXT });
-
-  // Footer on every page
-  const totalPages = doc.getNumberOfPages();
-  for (let p = 1; p <= totalPages; p++) {
-    doc.setPage(p);
     doc.setFont("helvetica", "normal");
     doc.setFontSize(8);
-    doc.setTextColor(...MUTED_TEXT);
+    doc.setTextColor(...PALETTE.muted);
     doc.text(
-      `BriefReady — Quote-Verified Scope Audit  |  Page ${p} of ${totalPages}`,
-      margin,
-      pageHeight - 20
+      "BriefReady  •  Verified Project Brief",
+      marginX,
+      footerTopY + 15
+    );
+    doc.text(
+      `Page ${pageNum} of ${pageCount}`,
+      pageWidth - marginX,
+      footerTopY + 15,
+      { align: "right" }
     );
   }
 
-  const slug = payload.brief.projectType
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "");
-  doc.save(`briefready-${slug || "project"}-brief.pdf`);
+  function startNewPage() {
+    doc.addPage();
+    drawRunningHeader();
+    y = contentTopY;
+  }
+
+  function ensureSpace(heightNeeded: number) {
+    if (y + heightNeeded > footerTopY - 8) {
+      startNewPage();
+    }
+  }
+
+  function measureWrapped(
+    text: string,
+    maxWidth: number,
+    fontSize: number,
+    style: "normal" | "bold" | "italic",
+    lineHeight: number
+  ): { lines: string[]; height: number } {
+    doc.setFont("helvetica", style);
+    doc.setFontSize(fontSize);
+    const lines = doc.splitTextToSize(text, maxWidth) as string[];
+    return {
+      lines,
+      height: Math.max(lineHeight, lines.length * lineHeight),
+    };
+  }
+
+  function writeWrapped(
+    text: string,
+    opts: {
+      x?: number;
+      maxWidth?: number;
+      fontSize?: number;
+      style?: "normal" | "bold" | "italic";
+      color?: RGB;
+      lineHeight?: number;
+      gapAfter?: number;
+    } = {}
+  ) {
+    const x = opts.x ?? marginX;
+    const maxW = opts.maxWidth ?? contentWidth;
+    const fontSize = opts.fontSize ?? 10;
+    const style = opts.style ?? "normal";
+    const color = opts.color ?? PALETTE.ink;
+    const lineH = opts.lineHeight ?? fontSize * 1.42;
+    const gap = opts.gapAfter ?? 8;
+
+    const { lines, height } = measureWrapped(text, maxW, fontSize, style, lineH);
+    ensureSpace(height + gap);
+
+    doc.setFont("helvetica", style);
+    doc.setFontSize(fontSize);
+    doc.setTextColor(...color);
+
+    let cursorY = y;
+    for (const line of lines) {
+      doc.text(line, x, cursorY);
+      cursorY += lineH;
+    }
+    y = cursorY + gap;
+  }
+
+  function writeSectionHeading(title: string, badge?: string) {
+    // Keep heading attached to at least ~36pt of following content
+    ensureSpace(46);
+    y += 10;
+
+    doc.setFillColor(...PALETTE.blueTint);
+    doc.roundedRect(marginX, y - 13, contentWidth, 24, 3, 3, "F");
+
+    doc.setDrawColor(...PALETTE.blue);
+    doc.setLineWidth(2);
+    doc.line(marginX, y - 13, marginX, y + 11);
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(11);
+    doc.setTextColor(...PALETTE.navy);
+    doc.text(title, marginX + 10, y + 3);
+
+    if (badge) {
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(8.5);
+      doc.setTextColor(...PALETTE.secondary);
+      doc.text(badge, pageWidth - marginX - 10, y + 3, { align: "right" });
+    }
+
+    y += 20;
+  }
+
+  // Initialize Page 1 header
+  drawRunningHeader();
+
+  // A. PROJECT OVERVIEW
+  writeSectionHeading("Project Overview", projectTypeLabel);
+
+  writeWrapped(payload.brief.summary || "Summary pending client confirmation.", {
+    fontSize: 10,
+    color: PALETTE.ink,
+    gapAfter: 10,
+  });
+
+  const overviewRows: Array<[string, string]> = [
+    ["Brief Title", `${projectTypeLabel} Brief`],
+    ["Project Type", projectTypeLabel],
+    ["Timeline", payload.brief.timeline || "To be confirmed"],
+    ["Budget", payload.brief.budget || "To be confirmed"],
+  ];
+
+  for (const [label, val] of overviewRows) {
+    ensureSpace(20);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(9.5);
+    doc.setTextColor(...PALETTE.secondary);
+    doc.text(`${label}:`, marginX + 4, y);
+
+    const valBox = measureWrapped(
+      val,
+      contentWidth - 104,
+      9.5,
+      "normal",
+      13.5
+    );
+    ensureSpace(valBox.height + 6);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(...PALETTE.ink);
+    let vy = y;
+    for (const line of valBox.lines) {
+      doc.text(line, marginX + 100, vy);
+      vy += 13.5;
+    }
+    y = vy + 5;
+  }
+  y += 6;
+
+  // B. CONFIRMED DELIVERABLES
+  const completedCount = payload.deliverables.filter((d) => d.completed).length;
+  writeSectionHeading(
+    "Confirmed Deliverables",
+    `${completedCount} of ${payload.deliverables.length} completed`
+  );
+
+  if (payload.deliverables.length === 0) {
+    writeWrapped("No confirmed deliverables listed yet.", {
+      fontSize: 9.5,
+      color: PALETTE.muted,
+      gapAfter: 8,
+    });
+  } else {
+    for (const item of payload.deliverables) {
+      const m = measureWrapped(item.text, contentWidth - 28, 9.8, "normal", 14);
+      const rowHeight = Math.max(20, m.height + 4);
+      ensureSpace(rowHeight + 6);
+
+      // Clean square checkbox
+      doc.setDrawColor(...(item.completed ? PALETTE.blue : PALETTE.secondary));
+      doc.setLineWidth(1);
+      if (item.completed) {
+        doc.setFillColor(...PALETTE.blue);
+        doc.roundedRect(marginX + 4, y - 9, 11, 11, 2, 2, "FD");
+        doc.setDrawColor(...PALETTE.white);
+        doc.setLineWidth(1.4);
+        doc.line(marginX + 6.8, y - 3.5, marginX + 9, y - 1.3);
+        doc.line(marginX + 9, y - 1.3, marginX + 12.6, y - 6.2);
+      } else {
+        doc.setFillColor(...PALETTE.white);
+        doc.roundedRect(marginX + 4, y - 9, 11, 11, 2, 2, "FD");
+      }
+
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(9.8);
+      doc.setTextColor(...(item.completed ? PALETTE.muted : PALETTE.ink));
+      let dy = y;
+      for (const line of m.lines) {
+        doc.text(line, marginX + 22, dy);
+        dy += 14;
+      }
+
+      if (item.completed) {
+        doc.setFont("helvetica", "italic");
+        doc.setFontSize(8);
+        doc.setTextColor(...PALETTE.confirmedText);
+        doc.text("(Completed)", pageWidth - marginX - 4, y, {
+          align: "right",
+        });
+      }
+
+      y = Math.max(dy, y + 14) + 6;
+    }
+    y += 4;
+  }
+
+  // C. RESPONSIBILITIES, EXCLUSIONS AND NOTES
+  const responsibilities =
+    payload.brief.clientResponsibilities &&
+    payload.brief.clientResponsibilities.length > 0
+      ? payload.brief.clientResponsibilities
+      : ["Pending client confirmation"];
+
+  const exclusionsList = payload.exclusions
+    .split(/\r?\n|;/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  writeSectionHeading("Responsibilities, Exclusions & Notes");
+
+  writeWrapped("Client Responsibilities", {
+    fontSize: 10,
+    style: "bold",
+    color: PALETTE.navy,
+    gapAfter: 4,
+  });
+  for (const resp of responsibilities) {
+    const isPending = resp.toLowerCase().includes("to be confirmed") || resp.toLowerCase().includes("pending");
+    writeWrapped(`•  ${resp}`, {
+      x: marginX + 8,
+      maxWidth: contentWidth - 8,
+      fontSize: 9.5,
+      style: isPending ? "italic" : "normal",
+      color: isPending ? PALETTE.muted : PALETTE.ink,
+      gapAfter: 5,
+    });
+  }
+
+  if (exclusionsList.length > 0) {
+    y += 4;
+    writeWrapped("Out of Scope / Exclusions", {
+      fontSize: 10,
+      style: "bold",
+      color: PALETTE.navy,
+      gapAfter: 4,
+    });
+    for (const excl of exclusionsList) {
+      writeWrapped(`•  ${excl}`, {
+        x: marginX + 8,
+        maxWidth: contentWidth - 8,
+        fontSize: 9.5,
+        color: PALETTE.secondary,
+        gapAfter: 5,
+      });
+    }
+  }
+
+  if (payload.notes.trim()) {
+    y += 4;
+    writeWrapped("Freelancer / Team Notes", {
+      fontSize: 10,
+      style: "bold",
+      color: PALETTE.navy,
+      gapAfter: 4,
+    });
+    writeWrapped(payload.notes.trim(), {
+      x: marginX + 8,
+      maxWidth: contentWidth - 8,
+      fontSize: 9.5,
+      color: PALETTE.secondary,
+      gapAfter: 8,
+    });
+  }
+
+  // D. PRIORITIZED CLIENT QUESTIONS & SELECTED ANSWERS
+  const answers = payload.selectedAnswers ?? {};
+  writeSectionHeading(
+    "Prioritized Client Questions",
+    `${payload.questions.length} question${payload.questions.length === 1 ? "" : "s"}`
+  );
+
+  if (payload.questions.length === 0) {
+    writeWrapped("No follow-up questions generated.", {
+      fontSize: 9.5,
+      color: PALETTE.muted,
+      gapAfter: 8,
+    });
+  } else {
+    payload.questions.forEach((q, idx) => {
+      const qNum = formatQuestionNumber(idx);
+      const selected = answers[q.id];
+      const options = Array.isArray(q.options) ? q.options : [];
+      const hasOptions = options.length > 0;
+
+      // Estimate card height so we keep question + options + selection together on one page
+      const qTitleMeas = measureWrapped(
+        q.question,
+        contentWidth - 28,
+        10.8,
+        "bold",
+        15
+      );
+      let estimatedHeight = 22 + qTitleMeas.height + 14;
+
+      const measuredOptions = options.map((opt, optIdx) => {
+        const letter = OPTION_LETTERS[optIdx] ?? `${optIdx + 1}`;
+        const labelText = `${letter}. ${opt}`;
+        const m = measureWrapped(
+          labelText,
+          contentWidth - 54,
+          9.8,
+          selected === opt ? "bold" : "normal",
+          13.5
+        );
+        estimatedHeight += m.height + 10;
+        return { opt, letter, labelText, m };
+      });
+
+      if (selected) {
+        const selMeas = measureWrapped(
+          selected,
+          contentWidth - 42,
+          10,
+          "bold",
+          14
+        );
+        estimatedHeight += selMeas.height + 28;
+      } else if (!hasOptions) {
+        estimatedHeight += 24;
+      }
+
+      const maxBlockHeight = footerTopY - contentTopY - 12;
+      if (estimatedHeight <= maxBlockHeight) {
+        ensureSpace(estimatedHeight + 14);
+      } else {
+        ensureSpace(44);
+      }
+
+      const cardTop = y;
+      const cardHeight =
+        estimatedHeight <= maxBlockHeight ? estimatedHeight : undefined;
+
+      if (cardHeight !== undefined) {
+        doc.setFillColor(...PALETTE.white);
+        doc.setDrawColor(...PALETTE.border);
+        doc.setLineWidth(0.75);
+        doc.roundedRect(marginX, cardTop, contentWidth, cardHeight, 5, 5, "FD");
+      }
+
+      let curY = cardTop + 14;
+
+      // QUESTION 01 + priority indicator
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(8.5);
+      doc.setTextColor(...PALETTE.blue);
+      doc.text(`QUESTION ${qNum}`, marginX + 14, curY);
+
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(8);
+      doc.setTextColor(...PALETTE.muted);
+      doc.text(
+        PRIORITY_LABEL[q.priority],
+        pageWidth - marginX - 14,
+        curY,
+        { align: "right" }
+      );
+
+      curY += 15;
+
+      // Question text (bold, clear)
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(10.8);
+      doc.setTextColor(...PALETTE.navy);
+      for (const line of qTitleMeas.lines) {
+        if (cardHeight === undefined && curY + 15 > footerTopY - 8) {
+          startNewPage();
+          curY = y;
+          doc.setFont("helvetica", "bold");
+          doc.setFontSize(10.8);
+          doc.setTextColor(...PALETTE.navy);
+        }
+        doc.text(line, marginX + 14, curY);
+        curY += 15;
+      }
+      curY += 6;
+
+      // OPTIONS label & vertical list
+      if (hasOptions) {
+        if (cardHeight === undefined && curY + 18 > footerTopY - 8) {
+          startNewPage();
+          curY = y;
+        }
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(8);
+        doc.setTextColor(...PALETTE.muted);
+        doc.text("OPTIONS", marginX + 14, curY);
+        curY += 12;
+
+        for (const item of measuredOptions) {
+          const isChosen = selected === item.opt;
+          const rowH = item.m.height + 6;
+
+          if (cardHeight === undefined && curY + rowH + 6 > footerTopY - 8) {
+            startNewPage();
+            curY = y;
+          }
+
+          if (isChosen) {
+            doc.setFillColor(...PALETTE.selectedBg);
+            doc.setDrawColor(...PALETTE.blue);
+            doc.setLineWidth(1.2);
+            doc.roundedRect(
+              marginX + 12,
+              curY - 10,
+              contentWidth - 24,
+              rowH + 2,
+              4,
+              4,
+              "FD"
+            );
+          }
+
+          // Radio / checkmark glyph (grayscale-safe: distinct symbol + bold text + border)
+          doc.setFont("helvetica", "bold");
+          doc.setFontSize(9.5);
+          doc.setTextColor(...(isChosen ? PALETTE.blue : PALETTE.muted));
+          doc.text(isChosen ? "[✓]" : "( )", marginX + 20, curY);
+
+          doc.setFont("helvetica", isChosen ? "bold" : "normal");
+          doc.setFontSize(9.8);
+          doc.setTextColor(...(isChosen ? PALETTE.navy : PALETTE.ink));
+          let oy = curY;
+          for (const line of item.m.lines) {
+            doc.text(line, marginX + 42, oy);
+            oy += 13.5;
+          }
+
+          curY = oy + 8;
+        }
+      } else {
+        doc.setFont("helvetica", "italic");
+        doc.setFontSize(9);
+        doc.setTextColor(...PALETTE.muted);
+        doc.text("Open-ended question (no preset options).", marginX + 14, curY);
+        curY += 16;
+      }
+
+      // SELECTED ANSWER callout
+      if (selected) {
+        curY += 4;
+        const selMeas = measureWrapped(
+          selected,
+          contentWidth - 40,
+          10,
+          "bold",
+          14
+        );
+        const boxH = selMeas.height + 20;
+
+        if (cardHeight === undefined && curY + boxH > footerTopY - 8) {
+          startNewPage();
+          curY = y;
+        }
+
+        doc.setFillColor(...PALETTE.blueTint);
+        doc.setDrawColor(...PALETTE.blue);
+        doc.setLineWidth(0.9);
+        doc.roundedRect(
+          marginX + 14,
+          curY - 8,
+          contentWidth - 28,
+          boxH,
+          4,
+          4,
+          "FD"
+        );
+
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(8);
+        doc.setTextColor(...PALETTE.blue);
+        doc.text("SELECTED ANSWER", marginX + 22, curY + 2);
+
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(10);
+        doc.setTextColor(...PALETTE.navy);
+        let sy = curY + 15;
+        for (const line of selMeas.lines) {
+          doc.text(`✓  ${line}`, marginX + 22, sy);
+          sy += 14;
+        }
+        curY = sy + 6;
+      }
+
+      y = (cardHeight !== undefined ? cardTop + cardHeight : curY) + 14;
+    });
+  }
+
+  // E. AUDIT SUMMARY
+  if (payload.items.length > 0) {
+    const confirmedItems = payload.items.filter(
+      (i) => i.status === "Confirmed" || i.category === "context"
+    );
+    const unclearItems = payload.items.filter((i) => i.status === "Unclear");
+    const missingItems = payload.items.filter((i) => i.status === "Missing");
+
+    writeSectionHeading(
+      "Audit Summary",
+      `${confirmedItems.length} confirmed • ${unclearItems.length} unclear • ${missingItems.length} missing`
+    );
+
+    for (const item of payload.items) {
+      const statusTag =
+        item.status === "Confirmed"
+          ? "[CONFIRMED]"
+          : item.status === "Unclear"
+            ? "[UNCLEAR]"
+            : "[MISSING]";
+
+      const statusColor: RGB =
+        item.status === "Confirmed"
+          ? PALETTE.confirmedText
+          : item.status === "Unclear"
+            ? PALETTE.unclearText
+            : PALETTE.missingText;
+
+      const summaryLine = item.quote
+        ? `${statusTag} ${item.label} — Quote: "${item.quote}"`
+        : `${statusTag} ${item.label} — ${item.why}`;
+
+      writeWrapped(summaryLine, {
+        x: marginX + 6,
+        maxWidth: contentWidth - 6,
+        fontSize: 9.2,
+        color: statusColor,
+        lineHeight: 13,
+        gapAfter: 6,
+      });
+    }
+    y += 4;
+  }
+
+  // F. ORIGINAL CLIENT REQUEST
+  if (payload.originalText.trim()) {
+    writeSectionHeading("Original Client Request");
+
+    const origMeas = measureWrapped(
+      payload.originalText.trim(),
+      contentWidth - 28,
+      9.5,
+      "normal",
+      14
+    );
+    const boxH = origMeas.height + 20;
+    ensureSpace(Math.min(boxH, 120) + 12);
+
+    doc.setFillColor(...PALETTE.pageTint);
+    doc.setDrawColor(...PALETTE.border);
+    doc.setLineWidth(0.75);
+    doc.roundedRect(marginX, y - 6, contentWidth, boxH, 4, 4, "FD");
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(9.5);
+    doc.setTextColor(...PALETTE.secondary);
+    let oy = y + 8;
+    for (const line of origMeas.lines) {
+      if (oy + 14 > footerTopY - 8) {
+        startNewPage();
+        oy = y + 6;
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(9.5);
+        doc.setTextColor(...PALETTE.secondary);
+      }
+      doc.text(line, marginX + 14, oy);
+      oy += 14;
+    }
+    y = oy + 12;
+  }
+
+  // Add accurate "Page X of Y" footers across all generated pages
+  const totalPages = doc.getNumberOfPages();
+  for (let p = 1; p <= totalPages; p++) {
+    doc.setPage(p);
+    drawRunningFooter(p, totalPages);
+  }
+
+  doc.save("briefready-project-brief.pdf");
 }
