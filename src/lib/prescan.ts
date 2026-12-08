@@ -25,8 +25,8 @@ const DATE_PATTERNS = [
 ];
 
 const MONEY_PATTERNS = [
-  /(?:₹|rs\.?|inr|\$)\s*\d[\d,]*(?:\.\d+)?\s*(?:k|lakh|lakhs|cr|crore)?\b/gi,
-  /\b\d[\d,]*(?:\.\d+)?\s*(?:k|lakh|lakhs|rupees|inr|usd)\b/gi,
+  /(?:₹|rs\.?|inr|\$)\s*\d[\d,]*(?:\.\d+)?(?:\s*(?:k|lakh|lakhs|cr|crore)\b)?/gi,
+  /\b\d[\d,]*(?:\.\d+)?(?:\s*(?:k|lakh|lakhs|rupees|inr|usd)\b)/gi,
 ];
 
 const QUANTITY_PATTERNS = [
