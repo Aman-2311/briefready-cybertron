@@ -54,7 +54,8 @@ function withNotSureOption(options: string[]): string[] {
 
 export function formatQuestionsForClient(
   questions: AuditQuestion[],
-  style: "plain" | "whatsapp" = "plain"
+  style: "plain" | "whatsapp" = "plain",
+  answers: Record<string, string> = {}
 ): string {
   if (style === "whatsapp") {
     const lines = [
@@ -63,10 +64,13 @@ export function formatQuestionsForClient(
     ];
     questions.forEach((q, idx) => {
       const label = PRIORITY_META[q.priority].label;
+      const chosen = answers[q.id];
       lines.push(`*${idx + 1}. [${label}]* ${q.question}`);
-      const opts = withNotSureOption(q.options);
-      if (opts.length > 0) {
-        lines.push(`   _${opts.join(" • ")}_`);
+      if (chosen) {
+        lines.push(`   *Selected:* ${chosen}`);
+      } else {
+        const opts = withNotSureOption(q.options);
+        if (opts.length > 0) lines.push(`   _${opts.join(" • ")}_`);
       }
     });
     lines.push("", "Feel free to reply with numbers (e.g., 1A, 2B)!");
@@ -80,10 +84,15 @@ export function formatQuestionsForClient(
 
   questions.forEach((q, idx) => {
     const label = PRIORITY_META[q.priority].label;
+    const chosen = answers[q.id];
     lines.push(`${idx + 1}. [${label}] ${q.question}`);
-    const opts = withNotSureOption(q.options);
-    if (opts.length > 0) {
-      lines.push(`   Options: ${opts.join(" / ")}`);
+    if (chosen) {
+      lines.push(`   Selected answer: ${chosen}`);
+    } else {
+      const opts = withNotSureOption(q.options);
+      if (opts.length > 0) {
+        lines.push(`   Options: ${opts.join(" / ")}`);
+      }
     }
   });
 
@@ -96,6 +105,9 @@ export function QuestionList({ questions, onChange }: QuestionListProps) {
     null
   );
   const [copyError, setCopyError] = useState(false);
+  const [selectedAnswers, setSelectedAnswers] = useState<
+    Record<string, string>
+  >({});
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editText, setEditText] = useState("");
@@ -116,7 +128,7 @@ export function QuestionList({ questions, onChange }: QuestionListProps) {
   async function handleCopy(style: "plain" | "whatsapp") {
     try {
       await navigator.clipboard.writeText(
-        formatQuestionsForClient(visibleQuestions, style)
+        formatQuestionsForClient(visibleQuestions, style, selectedAnswers)
       );
       setCopiedMode(style);
       setCopyError(false);
@@ -153,6 +165,17 @@ export function QuestionList({ questions, onChange }: QuestionListProps) {
   function handleDelete(id: string) {
     onChange(questions.filter((q) => q.id !== id));
     if (editingId === id) setEditingId(null);
+  }
+
+  function toggleOption(questionId: string, option: string) {
+    setSelectedAnswers((prev) => {
+      if (prev[questionId] === option) {
+        const next = { ...prev };
+        delete next[questionId];
+        return next;
+      }
+      return { ...prev, [questionId]: option };
+    });
   }
 
   function handleAddQuestion() {
@@ -447,14 +470,30 @@ export function QuestionList({ questions, onChange }: QuestionListProps) {
                     </p>
 
                     <div className="flex flex-wrap gap-2 pt-1">
-                      {displayOptions.map((opt) => (
-                        <span
-                          key={opt}
-                          className="rounded-pill border border-border bg-surface-subtle px-3 py-1 text-[13px] font-medium text-secondary"
-                        >
-                          {opt}
-                        </span>
-                      ))}
+                      {displayOptions.map((opt) => {
+                        const isSelected = selectedAnswers[q.id] === opt;
+                        return (
+                          <button
+                            key={opt}
+                            type="button"
+                            onClick={() => toggleOption(q.id, opt)}
+                            aria-pressed={isSelected}
+                            className={`inline-flex items-center gap-1.5 rounded-pill border px-3 py-1 text-[13px] font-medium transition-colors ${
+                              isSelected
+                                ? "border-brand bg-brand-tint font-semibold text-brand"
+                                : "border-border bg-surface-subtle text-secondary hover:border-border-strong hover:text-ink"
+                            }`}
+                          >
+                            {isSelected && (
+                              <Check
+                                className="h-3.5 w-3.5"
+                                aria-hidden="true"
+                              />
+                            )}
+                            {opt}
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
                 )}
