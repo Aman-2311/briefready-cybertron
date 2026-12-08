@@ -1,68 +1,156 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
+import { useState } from "react";
+import { AlertCircle, Info, ShieldCheck } from "lucide-react";
+import { AuditResultSchema, type AuditResult } from "@/lib/schema";
+import { MAX_INPUT_CHARS, MIN_INPUT_CHARS } from "@/lib/constants";
+import { PasteBox, type ExampleKey } from "@/components/PasteBox";
+import { ReviewPanel } from "@/components/ReviewPanel";
+import { QuestionList } from "@/components/QuestionList";
+import { BriefEditor } from "@/components/BriefEditor";
+import rawExamples from "../../data/examples.json";
+
+const EXAMPLES: Record<ExampleKey, unknown> = rawExamples;
+
+const PROJECT_LABELS: Record<AuditResult["projectType"], string> = {
+  website: "Website",
+  mobile_app: "Mobile App",
+  logo_branding: "Logo & Branding",
+  social_media: "Social Media Campaign",
+  general: "General Project",
+};
+
+export default function HomePage() {
+  const [inputText, setInputText] = useState("");
+  const [result, setResult] = useState<AuditResult | null>(null);
+  const [auditVersion, setAuditVersion] = useState(0);
+  const [isLoading, setIsLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [infoBanner, setInfoBanner] = useState<string | null>(null);
+
+  function handleLoadExample(key: ExampleKey) {
+    // Validate even static JSON against Zod so the UI never receives broken data
+    const parsed = AuditResultSchema.safeParse(EXAMPLES[key]);
+    if (!parsed.success) {
+      setErrorMessage("Could not load example data. Schema mismatch.");
+      return;
+    }
+    setErrorMessage(null);
+    setInfoBanner("Loaded pre-saved example (0 API calls used).");
+    setInputText(parsed.data.originalText);
+    setResult(parsed.data);
+    setAuditVersion((v) => v + 1);
+  }
+
+  async function handleAnalyze() {
+    const trimmed = inputText.trim();
+    setInfoBanner(null);
+
+    if (trimmed.length === 0) {
+      setErrorMessage("Please paste a client message first, or click an example above.");
+      return;
+    }
+    if (trimmed.length < MIN_INPUT_CHARS) {
+      setErrorMessage("That message is too short to audit. Paste at least a few words.");
+      return;
+    }
+    if (trimmed.length > MAX_INPUT_CHARS) {
+      setErrorMessage(`Please keep the request under ${MAX_INPUT_CHARS.toLocaleString()} characters.`);
+      return;
+    }
+
+    setErrorMessage(null);
+    setIsLoading(true);
+
+    // Step 3-4 will connect this button to POST /api/analyze
+    setTimeout(() => {
+      setIsLoading(false);
+      setInfoBanner(
+        "Live AI analysis endpoint (/api/analyze) is being wired in Step 3. Click 'Bakery Website' or 'Cafe Logo' above to test the full audit UI now."
+      );
+    }, 250);
+  }
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
+    <div className="min-h-screen bg-slate-100 text-slate-900">
+      {/* Top Bar */}
+      <header className="border-b border-slate-200 bg-white">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-4">
+          <div>
+            <h1 className="text-xl font-extrabold tracking-tight text-slate-950">
+              BriefReady
+            </h1>
+            <p className="text-xs text-slate-600">
+              Audit vague client requests into verified facts, risks, and client questions — zero invented details.
+            </p>
+          </div>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800">
+            <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+            Quote-Verified Audit
+          </span>
+        </div>
+      </header>
+
+      {/* Main Workspace */}
+      <main className="mx-auto max-w-6xl space-y-6 px-4 py-6">
+        <PasteBox
+          value={inputText}
+          onChange={setInputText}
+          onAnalyze={handleAnalyze}
+          onLoadExample={handleLoadExample}
+          isLoading={isLoading}
+          errorMessage={errorMessage}
         />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+
+        {infoBanner && (
+          <div
+            role="status"
+            className="flex items-center gap-2 rounded-lg border border-sky-200 bg-sky-50 px-4 py-2.5 text-xs font-medium text-sky-900"
           >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
+            <Info className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{infoBanner}</span>
+          </div>
+        )}
+
+        {result && (
+          <div className="space-y-6">
+            {/* Engine & Project Type Status Strip */}
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-xs">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-semibold text-slate-700">Detected Type:</span>
+                <span className="rounded-md bg-slate-900 px-2 py-0.5 font-semibold text-white">
+                  {PROJECT_LABELS[result.projectType]}
+                </span>
+              </div>
+              <div className="text-slate-500">
+                Engine mode:{" "}
+                <span className="font-semibold uppercase text-slate-800">
+                  {result.mode}
+                </span>
+              </div>
+            </div>
+
+            {result.warning && (
+              <div
+                role="alert"
+                className="flex items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs font-medium text-amber-950"
+              >
+                <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>{result.warning}</span>
+              </div>
+            )}
+
+            <ReviewPanel
+              originalText={result.originalText}
+              items={result.items}
             />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
+
+            <QuestionList questions={result.questions} />
+
+            {/* key={auditVersion} cleanly resets BriefEditor whenever a new audit loads */}
+            <BriefEditor key={auditVersion} initialBrief={result.brief} />
+          </div>
+        )}
       </main>
     </div>
   );
