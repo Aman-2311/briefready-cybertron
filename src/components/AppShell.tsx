@@ -43,6 +43,7 @@ interface AppShellProps {
   onToggleFocusMode: () => void;
   settings: WorkspaceSettings;
   onNewRequest: () => void;
+  primaryActionLabel?: string;
   onStartTour: () => void;
   tourTarget?: string | null;
   children: ReactNode;
@@ -77,6 +78,7 @@ export function AppShell({
   onToggleFocusMode,
   settings,
   onNewRequest,
+  primaryActionLabel = "Analyse Request",
   onStartTour,
   tourTarget,
   children,
@@ -365,8 +367,8 @@ export function AppShell({
               className="btn-primary !min-h-[36px] !px-3.5 !text-[13px]"
             >
               <Activity className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="hidden sm:inline">Analyse Request</span>
-              <span className="sm:hidden">New</span>
+              <span className="hidden sm:inline">{primaryActionLabel}</span>
+              <span className="sm:hidden">Edit</span>
             </button>
           </div>
         </header>

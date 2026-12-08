@@ -1,7 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { AlertCircle, Check, Copy, FileDown } from "lucide-react";
+import {
+  AlertCircle,
+  ArrowLeft,
+  Check,
+  Copy,
+  FileDown,
+  Pencil,
+  RotateCcw,
+} from "lucide-react";
 import {
   AuditResultSchema,
   type AuditQuestion,
@@ -75,6 +83,7 @@ export default function HomePage() {
 
   // Workbench input & active audit state
   const [inputText, setInputText] = useState("");
+  const [isEditingInput, setIsEditingInput] = useState(false);
   const [clientName, setClientName] = useState("");
   const [outputLanguage, setOutputLanguage] =
     useState<OutputLanguage>("English");
@@ -157,6 +166,7 @@ export default function HomePage() {
   }
 
   function hydrateResult(next: AuditResult, shouldPersist = false) {
+    setIsEditingInput(false);
     setResult(next);
     setLiveQuestions(next.questions);
     setDraft(next.brief);
@@ -196,6 +206,7 @@ export default function HomePage() {
   function handleNewRequest() {
     setActivePage("workbench");
     setInputText("");
+    setIsEditingInput(false);
     setResult(null);
     setLiveQuestions([]);
     setDraft(null);
@@ -207,6 +218,14 @@ export default function HomePage() {
     setErrorMessage(null);
     setActiveTab("review");
     setMobileTab("review");
+  }
+
+  function handleHeaderAction() {
+    setActivePage("workbench");
+    if (result) {
+      // Never wipe text: open the editor with their existing text intact
+      setIsEditingInput(true);
+    }
   }
 
   function handleResetBrief() {
@@ -432,7 +451,14 @@ export default function HomePage() {
         focusMode={focusMode}
         onToggleFocusMode={() => setFocusMode((f) => !f)}
         settings={settings}
-        onNewRequest={handleNewRequest}
+        onNewRequest={handleHeaderAction}
+        primaryActionLabel={
+          activePage !== "workbench"
+            ? "Back to Workbench"
+            : result && !isEditingInput
+              ? "Edit Request"
+              : "Analyse Request"
+        }
         onStartTour={() => {
           setActivePage("workbench");
           setFocusMode(false);
@@ -443,18 +469,33 @@ export default function HomePage() {
         {/* PAGE 1: AUDIT WORKBENCH */}
         {activePage === "workbench" && (
           <div className="space-y-6">
-            {/* Landing / Input View */}
-            {!result && !isLoading && (
+            {/* Landing / Input View (also shown when re-editing existing text) */}
+            {(!result || isEditingInput) && !isLoading && (
               <div className="space-y-6">
-                <div className="max-w-[72ch] space-y-2">
-                  <h1 className="type-display">
-                    Turn vague requests into verified project briefs.
-                  </h1>
-                  <p className="type-body text-secondary">
-                    Paste, speak, or import a client message to separate
-                    confirmed facts, unclear wording, and decisions not
-                    mentioned—with verbatim quotes and zero invented details.
-                  </p>
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="max-w-[72ch] space-y-2">
+                    <h1 className="type-display">
+                      {result
+                        ? "Edit your client request."
+                        : "Turn vague requests into verified project briefs."}
+                    </h1>
+                    <p className="type-body text-secondary">
+                      {result
+                        ? "Update or add details below, then click Review request to re-audit without losing your work."
+                        : "Paste, speak, or import a client message to separate confirmed facts, unclear wording, and decisions not mentioned—with verbatim quotes and zero invented details."}
+                    </p>
+                  </div>
+
+                  {result && (
+                    <button
+                      type="button"
+                      onClick={() => setIsEditingInput(false)}
+                      className="btn-secondary"
+                    >
+                      <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                      Back to results
+                    </button>
+                  )}
                 </div>
 
                 <PasteBox
@@ -484,7 +525,7 @@ export default function HomePage() {
 
             {/* Results Workbench */}
             <div aria-live="polite">
-              {result && draft && !isLoading && (
+              {result && draft && !isEditingInput && !isLoading && (
                 <div
                   className={`animate-panel space-y-6 ${
                     activeTourTarget === "workbench" ? "tour-spotlight p-2" : ""
@@ -512,10 +553,28 @@ export default function HomePage() {
                       </p>
                     </div>
 
-                    <p className="type-small text-muted">
-                      {result.detectedLanguage} → {result.outputLanguage} •{" "}
-                      <span className="uppercase">{result.mode}</span>
-                    </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="type-small mr-2 text-muted">
+                        {result.detectedLanguage} → {result.outputLanguage} •{" "}
+                        <span className="uppercase">{result.mode}</span>
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setIsEditingInput(true)}
+                        className="btn-secondary !min-h-[36px] !px-3 !text-[13px]"
+                      >
+                        <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                        Edit text &amp; re-run
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleNewRequest}
+                        className="btn-ghost"
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                        Start fresh
+                      </button>
+                    </div>
                   </div>
 
                   {/* Provider failover warning */}
