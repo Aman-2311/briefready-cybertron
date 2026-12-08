@@ -1,3 +1,17 @@
+import { runLiveGuide } from "../liveGuide";
+import {
+  clearSavedBriefs,
+  deleteSavedBrief,
+  loadContacts,
+  loadSavedBriefs,
+  loadStoredTheme,
+  loadWorkspaceSettings,
+  saveBriefToHistory,
+  saveContact,
+  saveStoredTheme,
+  saveWorkspaceSettings,
+  type StorageLike,
+} from "../workspaceStore";
 import { describe, expect, it } from "vitest";
 import { guardInput } from "../guard";
 import { detectVagueWords } from "../vague";
@@ -6,6 +20,7 @@ import { verifyExtractedItems } from "../verify";
 import { buildBriefDraft } from "../brief";
 import { consolidateChatTexts } from "../chatImport";
 import { AuditResultSchema } from "../schema";
+
 
 describe("guardInput (validation & PII masking)", () => {
   it("rejects empty and oversized inputs", () => {
@@ -195,5 +210,108 @@ describe("consolidateChatTexts & schema validation", () => {
       items: "not-an-array",
     });
     expect(parsed.success).toBe(false);
+  });
+});
+describe("runLiveGuide (offline browser hints)", () => {
+  it("returns null below 20 characters and detects facts, vague words, and hints at 20+", () => {
+    expect(runLiveGuide("short text")).toBeNull();
+
+    const snap = runLiveGuide(
+      "Need a modern website for my bakery by 15 January with a ₹25,000 budget."
+    );
+    expect(snap).not.toBeNull();
+    if (snap) {
+      expect(snap.projectType).toBe("website");
+      expect(snap.vagueHits.map((h) => h.term)).toContain("modern");
+      expect(snap.factChips.map((c) => c.label)).toEqual(
+        expect.arrayContaining(["Date: 15 January", "Budget: ₹25,000"])
+      );
+      expect(snap.totalKeyDecisions).toBeGreaterThan(0);
+      expect(snap.uncoveredHints.length).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe("workspaceStore (Saved Briefs, Contacts, Settings & Themes)", () => {
+  function createMemoryStorage(): StorageLike {
+    const store = new Map<string, string>();
+    return {
+      getItem: (k) => store.get(k) ?? null,
+      setItem: (k, v) => {
+        store.set(k, v);
+      },
+      removeItem: (k) => {
+        store.delete(k);
+      },
+    };
+  }
+
+  it("saves, deduplicates, deletes, and clears briefs and contacts in localStorage", () => {
+    const storage = createMemoryStorage();
+    const sample = AuditResultSchema.parse({
+      originalText: "We need a bakery website with a menu page.",
+      projectType: "website",
+      mode: "gemini",
+      warning: null,
+      items: [],
+      questions: [],
+      brief: {
+        projectType: "Website",
+        summary: "Bakery website",
+        confirmedDeliverables: ["Menu page"],
+        timeline: "To be confirmed",
+        budget: "To be confirmed",
+        clientResponsibilities: ["To be confirmed"],
+        openQuestions: [],
+      },
+    });
+
+    const afterSave = saveBriefToHistory(sample, "Rohan Bakery", storage);
+    expect(afterSave).toHaveLength(1);
+    expect(afterSave[0].clientName).toBe("Rohan Bakery");
+    expect(loadSavedBriefs(storage)).toHaveLength(1);
+
+    const afterResave = saveBriefToHistory(sample, "Rohan Bakery", storage);
+    expect(afterResave).toHaveLength(1);
+
+    const afterDelete = deleteSavedBrief(afterResave[0].id, storage);
+    expect(afterDelete).toHaveLength(0);
+
+    saveBriefToHistory(sample, "Rohan Bakery", storage);
+    expect(clearSavedBriefs(storage)).toHaveLength(0);
+
+    const contacts = saveContact(
+      {
+        name: "Rohan Joshi",
+        company: "Pune Bakes",
+        channel: "WhatsApp",
+        notes: "Needs menu + ordering",
+      },
+      storage
+    );
+    expect(contacts).toHaveLength(1);
+    expect(loadContacts(storage)[0].company).toBe("Pune Bakes");
+  });
+
+  it("persists theme and workspace settings safely", () => {
+    const storage = createMemoryStorage();
+    expect(loadStoredTheme(storage)).toBeNull();
+    saveStoredTheme("dark", storage);
+    expect(loadStoredTheme(storage)).toBe("dark");
+
+    const updated = saveWorkspaceSettings(
+      {
+        displayName: "Aman",
+        studioName: "Cybertron Studio",
+        tierLabel: "Pro Tier",
+        defaultOutputLanguage: "Hinglish",
+        showSplashOnBoot: false,
+      },
+      storage
+    );
+    expect(updated.studioName).toBe("Cybertron Studio");
+    expect(loadWorkspaceSettings(storage).defaultOutputLanguage).toBe(
+      "Hinglish"
+    );
   });
 });

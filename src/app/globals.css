@@ -1,63 +1,108 @@
 @import "tailwindcss";
 
-:root {
-  /* Surfaces & Borders */
+:root,
+[data-theme="editorial"] {
   --color-page: #faf7f2;
   --color-surface: #ffffff;
   --color-surface-subtle: #f4efe8;
   --color-border: #e6dfd3;
   --color-border-strong: #d6cfc2;
 
-  /* Typography Colors */
   --color-ink: #172036;
   --color-body: #1c1917;
   --color-secondary: #57534e;
   --color-muted: #78716c;
 
-  /* Brand Orange (Primary actions, active tabs/nav, links, focus rings ONLY) */
   --color-brand: #c2410c;
   --color-brand-hover: #9a3412;
   --color-brand-pressed: #7c2d12;
+  --color-brand-contrast: #ffffff;
   --color-brand-tint: #fff1e6;
   --color-focus: #ea580c;
 
-  /* Disabled */
   --color-disabled-bg: #e7e0d6;
   --color-disabled-text: #a8a29e;
 
-  /* Status: Confirmed */
   --color-confirmed-text: #166534;
   --color-confirmed-bg: #dcfce7;
   --color-confirmed-border: #86efac;
   --color-confirmed-tint: rgba(22, 101, 52, 0.15);
 
-  /* Status: Unclear */
   --color-unclear-text: #854d0e;
   --color-unclear-bg: #fef3c7;
   --color-unclear-border: #fcd34d;
   --color-unclear-tint: rgba(245, 158, 11, 0.22);
 
-  /* Status: Missing ("Not mentioned") */
   --color-missing-text: #991b1b;
   --color-missing-bg: #fee2e2;
   --color-missing-border: #fca5a5;
 
-  /* Status: Context */
   --color-context-text: #475569;
   --color-context-bg: #f1f5f9;
   --color-context-border: #cbd5e1;
 
-  /* Radii */
   --radius-control: 8px;
   --radius-card: 12px;
   --radius-pill: 9999px;
-
-  /* Shadow (popovers only) */
   --shadow-popover: 0 8px 24px rgba(23, 32, 54, 0.1);
 
-  /* Motion */
+  --body-size: 15px;
+  --body-line: 24px;
   --motion-duration: 180ms;
   --motion-ease: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+[data-theme="minimal"] {
+  --color-page: #fdfcfa;
+  --color-surface: #ffffff;
+  --color-surface-subtle: #f7f5f0;
+  --color-border: #ece7df;
+  --color-border-strong: #ddd6cb;
+  --body-size: 16px;
+  --body-line: 26px;
+}
+
+[data-theme="dark"] {
+  --color-page: #14110f;
+  --color-surface: #1c1917;
+  --color-surface-subtle: #26211d;
+  --color-border: #2e2924;
+  --color-border-strong: #443c35;
+
+  --color-ink: #f5f1ea;
+  --color-body: #f5f1ea;
+  --color-secondary: #c7beb4;
+  --color-muted: #9c9288;
+
+  --color-brand: #fb923c;
+  --color-brand-hover: #fdba74;
+  --color-brand-pressed: #f97316;
+  --color-brand-contrast: #14110f;
+  --color-brand-tint: rgba(251, 146, 60, 0.14);
+  --color-focus: #fb923c;
+
+  --color-disabled-bg: #2e2924;
+  --color-disabled-text: #78716c;
+
+  --color-confirmed-text: #86efac;
+  --color-confirmed-bg: rgba(22, 101, 52, 0.32);
+  --color-confirmed-border: #22c55e;
+  --color-confirmed-tint: rgba(134, 239, 172, 0.18);
+
+  --color-unclear-text: #fde047;
+  --color-unclear-bg: rgba(133, 77, 14, 0.35);
+  --color-unclear-border: #eab308;
+  --color-unclear-tint: rgba(253, 224, 71, 0.22);
+
+  --color-missing-text: #fca5a5;
+  --color-missing-bg: rgba(153, 27, 27, 0.34);
+  --color-missing-border: #ef4444;
+
+  --color-context-text: #cbd5e1;
+  --color-context-bg: rgba(71, 85, 105, 0.35);
+  --color-context-border: #64748b;
+
+  --shadow-popover: 0 8px 24px rgba(0, 0, 0, 0.45);
 }
 
 @theme inline {
@@ -78,6 +123,7 @@
   --color-brand: var(--color-brand);
   --color-brand-hover: var(--color-brand-hover);
   --color-brand-pressed: var(--color-brand-pressed);
+  --color-brand-contrast: var(--color-brand-contrast);
   --color-brand-tint: var(--color-brand-tint);
   --color-focus: var(--color-focus);
 
@@ -106,24 +152,22 @@
   --shadow-popover: var(--shadow-popover);
 }
 
-/* Global keyboard focus ring (2px #EA580C with 2px offset) */
 *:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 
-/* Typography scale utilities */
 .type-display {
-  font-size: 40px;
-  line-height: 48px;
+  font-size: 36px;
+  line-height: 44px;
   font-weight: 700;
   letter-spacing: -0.02em;
   color: var(--color-ink);
 }
 
 .type-h1 {
-  font-size: 28px;
-  line-height: 36px;
+  font-size: 26px;
+  line-height: 34px;
   font-weight: 650;
   letter-spacing: -0.015em;
   color: var(--color-ink);
@@ -144,8 +188,8 @@
 }
 
 .type-body {
-  font-size: 15px;
-  line-height: 24px;
+  font-size: var(--body-size);
+  line-height: var(--body-line);
   font-weight: 400;
   color: var(--color-body);
 }
@@ -171,18 +215,17 @@
   font-weight: 400;
 }
 
-/* Button primitives */
 .btn-primary {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-height: 44px;
-  padding: 0 20px;
+  min-height: 42px;
+  padding: 0 18px;
   border-radius: var(--radius-control);
   background-color: var(--color-brand);
-  color: var(--color-surface);
-  font-size: 15px;
+  color: var(--color-brand-contrast);
+  font-size: 14px;
   line-height: 20px;
   font-weight: 600;
   cursor: pointer;
@@ -212,13 +255,13 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-height: 44px;
+  min-height: 42px;
   padding: 0 16px;
   border-radius: var(--radius-control);
   border: 1px solid var(--color-border-strong);
   background-color: var(--color-surface);
   color: var(--color-ink);
-  font-size: 15px;
+  font-size: 14px;
   line-height: 20px;
   font-weight: 500;
   cursor: pointer;
@@ -267,17 +310,12 @@
   color: var(--color-brand-hover);
 }
 
-.btn-ghost:disabled {
-  color: var(--color-disabled-text);
-  cursor: not-allowed;
-}
-
 .btn-icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 40px;
-  min-height: 40px;
+  min-width: 38px;
+  min-height: 38px;
   border-radius: var(--radius-control);
   color: var(--color-secondary);
   cursor: pointer;
@@ -291,7 +329,6 @@
   color: var(--color-ink);
 }
 
-/* Quote highlights in Original Request */
 .quote-highlight-confirmed {
   background-color: var(--color-confirmed-tint);
   text-decoration: underline;
@@ -312,7 +349,22 @@
   color: var(--color-body);
 }
 
-/* Subtle pulse when clicking an item to spotlight its quote */
+.vague-underline {
+  text-decoration: underline wavy var(--color-unclear-border);
+  text-underline-offset: 3px;
+  background-color: var(--color-unclear-tint);
+  border-radius: 3px;
+  padding: 0 2px;
+}
+
+.tour-spotlight {
+  position: relative;
+  z-index: 40;
+  outline: 2px solid var(--color-brand);
+  outline-offset: 4px;
+  border-radius: var(--radius-card);
+}
+
 @keyframes quote-pulse {
   0% {
     opacity: 0.45;
@@ -331,7 +383,6 @@
   outline-offset: 2px;
 }
 
-/* View entry transition (opacity/translate only) */
 @keyframes fade-slide-in {
   from {
     opacity: 0;
