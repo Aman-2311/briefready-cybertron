@@ -30,9 +30,7 @@ interface QuoteSpan {
 
 /**
  * Finds a quote inside originalText and returns exact UTF-16 start/end offsets.
- * 1. Tries exact case-insensitive substring match first.
- * 2. For 4+ word quotes, tries a tolerant ordered-word match (>= 90% words in order)
- *    to survive minor punctuation/spacing differences while mapping back to original offsets.
+ * Supports English, Hinglish, Hindi, Marathi, and other Unicode scripts.
  */
 export function locateQuoteInText(
   originalText: string,
@@ -41,7 +39,7 @@ export function locateQuoteInText(
   const quote = rawQuote.trim();
   if (!quote || !originalText) return null;
 
-  // Pass 1: exact case-insensitive match
+  // Pass 1: exact case-insensitive substring match
   const lowerOriginal = originalText.toLowerCase();
   const lowerQuote = quote.toLowerCase();
   const exactIndex = lowerOriginal.indexOf(lowerQuote);
@@ -55,14 +53,14 @@ export function locateQuoteInText(
     };
   }
 
-  // Pass 2: tolerant word-sequence match (only for quotes with 4+ words)
-  const quoteWords = lowerQuote.match(/[\p{L}\p{N}]+/gu) ?? [];
+  // Pass 2: tolerant word-sequence match (4+ words), preserving combining marks (\p{M}) for Indic scripts
+  const wordRegex = /[\p{L}\p{M}\p{N}]+/gu;
+  const quoteWords = lowerQuote.match(wordRegex) ?? [];
   if (quoteWords.length < 4) return null;
 
   const textTokens: Array<{ word: string; start: number; end: number }> = [];
-  const tokenRegex = /[\p{L}\p{N}]+/gu;
   let match: RegExpExecArray | null;
-  while ((match = tokenRegex.exec(lowerOriginal)) !== null) {
+  while ((match = wordRegex.exec(lowerOriginal)) !== null) {
     textTokens.push({
       word: match[0],
       start: match.index,
@@ -72,7 +70,6 @@ export function locateQuoteInText(
 
   if (textTokens.length < quoteWords.length) return null;
 
-  // Slide across original tokens looking for >= 90% of quote words in order
   const minRequired = Math.ceil(quoteWords.length * 0.9);
   for (let i = 0; i < textTokens.length; i++) {
     if (textTokens[i].word !== quoteWords[0]) continue;
@@ -125,7 +122,7 @@ export function verifyExtractedItems(
         category: candidate.category,
         status: candidate.status,
         label: candidate.label.trim(),
-        quote: span.exactText, // Always use exact original substring
+        quote: span.exactText,
         start: span.start,
         end: span.end,
         note: candidate.note,
@@ -135,7 +132,6 @@ export function verifyExtractedItems(
         wasDemoted: false,
       });
     } else {
-      // Hallucination caught: demote to Missing and strip fake quote
       rejectedQuoteCount += 1;
       verified.push({
         id: `demoted-${idx + 1}`,
@@ -145,7 +141,7 @@ export function verifyExtractedItems(
         quote: null,
         start: null,
         end: null,
-        note: "Unverified claim demoted — no matching quote found in client message.",
+        note: "Needs review — unverified claim demoted (no matching quote found in client message).",
         confidence: "low",
         why: candidate.why.trim(),
         coveredDecisionKey: null,

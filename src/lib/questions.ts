@@ -2,6 +2,12 @@ import type { AuditQuestion } from "./schema";
 import type { ChecklistItem } from "./detectType";
 import type { VagueHit } from "./vague";
 
+export interface LocalizedQuestionHint {
+  key: string;
+  question: string;
+  options: string[];
+}
+
 const PRIORITY_RANK: Record<AuditQuestion["priority"], number> = {
   high: 3,
   medium: 2,
@@ -10,12 +16,20 @@ const PRIORITY_RANK: Record<AuditQuestion["priority"], number> = {
 
 /**
  * Turns missing checklist decisions + linked vague words into a deduplicated,
- * ranked list of client-ready questions.
+ * ranked list of client-ready questions, with optional localized phrasing.
  */
 export function buildQuestions(
   missingItems: ChecklistItem[],
-  vagueByDecisionKey: Map<string, VagueHit>
+  vagueByDecisionKey: Map<string, VagueHit>,
+  localizedHints: LocalizedQuestionHint[] = []
 ): AuditQuestion[] {
+  const localizedMap = new Map<string, LocalizedQuestionHint>();
+  for (const hint of localizedHints) {
+    if (hint.key && hint.question.trim()) {
+      localizedMap.set(hint.key, hint);
+    }
+  }
+
   const questions: AuditQuestion[] = [];
   const seenKeys = new Set<string>();
 
@@ -24,11 +38,23 @@ export function buildQuestions(
     seenKeys.add(item.key);
 
     const linkedVague = vagueByDecisionKey.get(item.key);
+    const localized = localizedMap.get(item.key);
 
-    // If the client used a vague word (e.g. "soon"), reference their exact word in the question
-    const questionText = linkedVague
-      ? `You mentioned "${linkedVague.quote}" — ${item.ask.charAt(0).toLowerCase()}${item.ask.slice(1)}`
-      : item.ask;
+    let questionText: string;
+    if (localized) {
+      questionText = linkedVague
+        ? `("${linkedVague.quote}") — ${localized.question}`
+        : localized.question;
+    } else {
+      questionText = linkedVague
+        ? `You mentioned "${linkedVague.quote}" — ${item.ask.charAt(0).toLowerCase()}${item.ask.slice(1)}`
+        : item.ask;
+    }
+
+    const options =
+      localized && localized.options.length > 0
+        ? localized.options
+        : item.options;
 
     questions.push({
       id: `q-${item.key}`,
@@ -37,12 +63,11 @@ export function buildQuestions(
       weight: item.weight,
       question: questionText,
       why: item.why,
-      options: item.options,
+      options,
       relatedQuote: linkedVague ? linkedVague.quote : null,
     });
   }
 
-  // Sort by weight descending, then priority descending
   return questions.sort((a, b) => {
     if (b.weight !== a.weight) return b.weight - a.weight;
     return PRIORITY_RANK[b.priority] - PRIORITY_RANK[a.priority];

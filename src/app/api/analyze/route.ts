@@ -1,5 +1,10 @@
 import { NextResponse } from "next/server";
-import { AuditResultSchema, type AuditResult } from "@/lib/schema";
+import {
+  AuditResultSchema,
+  OutputLanguageSchema,
+  type AuditResult,
+  type OutputLanguage,
+} from "@/lib/schema";
 import { guardInput, checkRateLimit } from "@/lib/guard";
 import { detectVagueWords } from "@/lib/vague";
 import { runPrescan } from "@/lib/prescan";
@@ -24,7 +29,9 @@ export async function POST(request: Request) {
   const limit = checkRateLimit(ip);
   if (!limit.allowed) {
     return NextResponse.json(
-      { error: `Too many requests. Please wait ${limit.retryAfterSec}s and try again.` },
+      {
+        error: `Too many requests. Please wait ${limit.retryAfterSec}s and try again.`,
+      },
       {
         status: 429,
         headers: { "Retry-After": String(limit.retryAfterSec) },
@@ -43,13 +50,19 @@ export async function POST(request: Request) {
     );
   }
 
-  const rawText =
-    typeof body === "object" && body !== null && "text" in body
-      ? (body as { text: unknown }).text
-      : undefined;
+  const bodyObj =
+    typeof body === "object" && body !== null
+      ? (body as Record<string, unknown>)
+      : {};
+
+  // Parse requested output language (defaults safely to English)
+  const langParsed = OutputLanguageSchema.safeParse(bodyObj.outputLanguage);
+  const outputLanguage: OutputLanguage = langParsed.success
+    ? langParsed.data
+    : "English";
 
   // 3. Input guard (normalize, cap length, mask PII for LLM)
-  const guarded = guardInput(rawText);
+  const guarded = guardInput(bodyObj.text);
   if (!guarded.ok) {
     return NextResponse.json(
       { error: guarded.error },
@@ -59,29 +72,33 @@ export async function POST(request: Request) {
 
   const { cleanText, llmSafeText } = guarded;
 
-  // 4. Deterministic rule pass (vague words, prescan facts/tensions, initial project type)
+  // 4. Deterministic rule pass
   const vagueHits = detectVagueWords(cleanText);
   const prescan = runPrescan(cleanText);
   const detected = detectProjectType(cleanText);
-  const initialChecklistKeys = getApplicableChecklist(
+  const initialChecklist = getApplicableChecklist(
     detected.projectType,
     cleanText
-  ).map((c) => c.key);
+  );
 
-  // 5. 3-tier AI extraction (Gemini -> Groq -> Rule-Only)
+  // 5. 3-tier multilingual AI extraction (Gemini -> Groq -> Rule-Only)
   const llmRun = await extractWithFailover(
     llmSafeText,
     detected.projectType,
-    initialChecklistKeys
+    initialChecklist,
+    outputLanguage
   );
 
-  // Trust keyword detector when high-confidence; let AI refine when keyword guess was low
+  // Let AI override low-confidence guesses (essential for pure Hindi/Marathi inputs)
   const finalProjectType: ProjectType =
     detected.confidence === "low" && llmRun.extraction
       ? llmRun.extraction.projectType
       : detected.projectType;
 
-  // 6. Verify every AI quote against originalText (demotes hallucinations)
+  const detectedLanguage =
+    llmRun.extraction?.detectedLanguage?.trim() || "English";
+
+  // 6. Verify every AI quote verbatim against originalText
   const verified = verifyExtractedItems(
     cleanText,
     toRawCandidates(llmRun.extraction)
@@ -97,19 +114,22 @@ export async function POST(request: Request) {
     isRuleOnly: llmRun.mode === "rule-only",
   });
 
-  // 8. Build ranked plain-English client questions
+  // 8. Build ranked client questions (localized when non-English output is requested)
   const questions = buildQuestions(
     gaps.missingChecklistItems,
-    gaps.vagueByDecisionKey
+    gaps.vagueByDecisionKey,
+    llmRun.extraction?.localizedQuestions ?? []
   );
 
   // 9. Build final brief from pure code template (Confirmed items only)
   const brief = buildBriefDraft(finalProjectType, gaps.items);
 
-  // 10. Validate final response against Zod schema before sending to browser
+  // 10. Validate final response against Zod schema before returning
   const payload: AuditResult = AuditResultSchema.parse({
     originalText: cleanText,
     projectType: finalProjectType,
+    detectedLanguage,
+    outputLanguage,
     mode: llmRun.mode,
     warning: llmRun.warning,
     items: gaps.items,
