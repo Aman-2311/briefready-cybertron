@@ -3,6 +3,32 @@ import { getChecklists, type ProjectType } from "./detectType";
 
 const TBC = "To be confirmed";
 
+export function groupConfirmedClientReplies(
+  items: Array<{
+    status: string;
+    label: string;
+    answer?: string;
+    source?: string;
+    date?: string;
+    replyQuote?: string;
+  }>
+) {
+  const confirmedByReply = items.filter(
+    (item) => item.status === "Confirmed by client reply" && item.answer
+  );
+  const openItems = items.filter(
+    (item) => item.status === "Missing" || item.status === "Unclear"
+  );
+
+  return {
+    confirmedByReply,
+    toBeConfirmed: openItems.map((item) => ({
+      ...item,
+      displayValue: TBC,
+    })),
+  };
+}
+
 /**
  * Pure code template: fills the draft brief ONLY from verified Confirmed items.
  * Unconfirmed fields always default to "To be confirmed" so nothing is ever invented.
@@ -13,7 +39,10 @@ export function buildBriefDraft(
 ): BriefDraft {
   const projectLabel = getChecklists().projectTypes[projectType].label;
 
-  const confirmed = items.filter((i) => i.status === "Confirmed");
+  const confirmed = items.filter(
+    (i) =>
+      i.status === "Confirmed" || i.status === "Confirmed by client reply"
+  );
   const contextLabels = confirmed
     .filter((i) => i.category === "context")
     .map((i) => i.label);

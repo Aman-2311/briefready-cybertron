@@ -24,6 +24,14 @@ import {
 import type { OutputLanguage } from "@/lib/schema";
 import { consolidateChatTexts } from "@/lib/chatImport";
 import {
+  deleteAllSavedProjects,
+  loadSavedProjects,
+  mergeImportedProjects,
+  parseImportedProjectsJson,
+  serializeProjectsForExport,
+  type SavedProject,
+} from "@/lib/savedProjects";
+import {
   clearSavedBriefs,
   DEFAULT_SETTINGS,
   saveWorkspaceSettings,
@@ -52,6 +60,8 @@ export function IntegrationsView({
   const [importStatus, setImportStatus] = useState<string | null>(null);
   const [isReadingImage, setIsReadingImage] = useState(false);
   const [exportedJson, setExportedJson] = useState(false);
+  const [savedProjects, setSavedProjects] = useState<SavedProject[]>(loadSavedProjects);
+  const [projectImportError, setProjectImportError] = useState<string | null>(null);
 
   async function handleChatImport(e: React.ChangeEvent<HTMLInputElement>) {
     const files = e.target.files;
@@ -122,17 +132,42 @@ export function IntegrationsView({
   }
 
   function handleBackupJson() {
-    const blob = new Blob([JSON.stringify(savedBriefs, null, 2)], {
+    const projects = savedProjects.length > 0 ? savedProjects : savedBriefs.map((brief) => ({
+      id: brief.id,
+      title: brief.title,
+      updatedAt: brief.savedAt,
+      originalRequest: brief.result.originalText,
+      briefData: brief.result,
+    }));
+    const blob = new Blob([serializeProjectsForExport(projects)], {
       type: "application/json",
     });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `briefready-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `briefready-projects-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
     setExportedJson(true);
     setTimeout(() => setExportedJson(false), 2000);
+  }
+
+  async function handleProjectImport(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const parsed = parseImportedProjectsJson(await file.text());
+      if (!parsed.ok) {
+        setProjectImportError(parsed.error);
+        return;
+      }
+      setSavedProjects(mergeImportedProjects(parsed.projects));
+      setProjectImportError(null);
+    } catch {
+      setProjectImportError("Could not read the selected project file.");
+    } finally {
+      e.target.value = "";
+    }
   }
 
   return (
@@ -317,7 +352,7 @@ export function IntegrationsView({
             <button
               type="button"
               onClick={handleBackupJson}
-              disabled={savedBriefs.length === 0}
+              disabled={savedProjects.length === 0 && savedBriefs.length === 0}
               className="btn-secondary !min-h-[38px] !px-3 !text-[13px]"
             >
               {exportedJson ? (
@@ -331,11 +366,32 @@ export function IntegrationsView({
               ) : (
                 <>
                   <Download className="h-4 w-4" aria-hidden="true" />
-                  Backup JSON ({savedBriefs.length})
+                  Backup JSON ({savedProjects.length || savedBriefs.length})
                 </>
               )}
             </button>
+            <label className="btn-secondary !min-h-[38px] cursor-pointer !px-3 !text-[13px]">
+              Import project
+              <input
+                type="file"
+                accept="application/json,.json"
+                className="hidden"
+                onChange={handleProjectImport}
+              />
+            </label>
+            <button
+              type="button"
+              onClick={() => {
+                deleteAllSavedProjects();
+                setSavedProjects([]);
+              }}
+              className="rounded-pill border border-red-300 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50"
+            >
+              Delete all saved data
+            </button>
           </div>
+          <p className="text-xs text-neutral-600">Saved only in this browser. Not sent anywhere.</p>
+          {projectImportError && <p className="text-xs text-red-600">{projectImportError}</p>}
         </div>
 
         {/* 3-Tier AI Engine Status */}

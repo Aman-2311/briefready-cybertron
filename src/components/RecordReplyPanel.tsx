@@ -1,0 +1,322 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import {
+  parseClientReply,
+  REPLY_SOURCES,
+  type ConfirmedClientReply,
+  type ParserQuestion,
+  type ReplySource,
+} from "@/lib/replyParser";
+
+interface RecordReplyPanelProps {
+  questions: ParserQuestion[];
+  onApply: (
+    confirmed: ConfirmedClientReply[],
+    attachedNotes: Array<{ text: string; quote: string; source: ReplySource; date: string }>
+  ) => void;
+}
+
+type RowDecision = "accept" | "skip";
+
+function getTodayIso(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+export function RecordReplyPanel({ questions, onApply }: RecordReplyPanelProps) {
+  const [rawText, setRawText] = useState("");
+  const [source, setSource] = useState<ReplySource | "">("");
+  const [date, setDate] = useState<string>(getTodayIso);
+  const [decisions, setDecisions] = useState<Record<number, RowDecision>>({});
+  const [overrides, setOverrides] = useState<Record<number, number>>({});
+  const [selectedNoteIndices, setSelectedNoteIndices] = useState<number[]>([]);
+  const [appliedCount, setAppliedCount] = useState<number | null>(null);
+
+  const parsed = useMemo(() => {
+    if (!rawText.trim()) return null;
+    return parseClientReply(rawText, questions);
+  }, [rawText, questions]);
+
+  const isAfterCall = source === "Entered by me after a call";
+
+  const canApply = useMemo(() => {
+    if (!source || !parsed) return false;
+    const hasAccepted = parsed.matches.some((m) => {
+      const decision =
+        decisions[m.n] ??
+        (parsed.refMismatch || m.status === "conflict" ? "skip" : "accept");
+      if (decision !== "accept") return false;
+      if (m.status === "unsure") return false;
+      const chosenIdx = overrides[m.n] ?? m.selectedOptionIndex;
+      return chosenIdx !== null;
+    });
+    return hasAccepted || selectedNoteIndices.length > 0;
+  }, [source, parsed, decisions, overrides, selectedNoteIndices]);
+
+  function handleApply() {
+    if (!source || !parsed) return;
+
+    const confirmed: ConfirmedClientReply[] = [];
+    for (const m of parsed.matches) {
+      const decision =
+        decisions[m.n] ??
+        (parsed.refMismatch || m.status === "conflict" ? "skip" : "accept");
+      if (decision !== "accept") continue;
+
+      const q = questions.find((item) => item.n === m.n);
+      if (!q) continue;
+
+      const chosenIdx = overrides[m.n] ?? m.selectedOptionIndex;
+      if (chosenIdx === null || chosenIdx < 0 || chosenIdx >= q.options.length) {
+        continue;
+      }
+
+      const answerText = q.options[chosenIdx];
+      if (answerText.trim().toLowerCase() === "not sure") continue;
+
+      confirmed.push({
+        n: m.n,
+        question: m.question,
+        answer: answerText,
+        source,
+        date,
+        ...(isAfterCall ? {} : { replyQuote: m.quote }),
+        linkedItemId: q.linkedItemId,
+      });
+    }
+
+    const attachedNotes = selectedNoteIndices
+      .map((idx) => parsed.unmatched[idx])
+      .filter(Boolean)
+      .map((seg) => ({
+        text: seg.text,
+        quote: isAfterCall ? "entered by freelancer" : seg.quote,
+        source,
+        date,
+      }));
+
+    onApply(confirmed, attachedNotes);
+    setAppliedCount(confirmed.length);
+  }
+
+  return (
+    <section className="rounded-card border p-4 space-y-4">
+      <div>
+        <h3 className="text-base font-semibold">Record client reply</h3>
+        <p className="text-xs opacity-75">
+          Paste the client&apos;s reply below. Nothing is saved until you review and click Apply.
+        </p>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div>
+          <label className="block text-xs font-medium mb-1">
+            Source (required)
+          </label>
+          <select
+            value={source}
+            onChange={(e) => setSource(e.target.value as ReplySource)}
+            className="w-full rounded-lg border px-3 py-2 text-sm"
+            required
+          >
+            <option value="">Select source…</option>
+            {REPLY_SOURCES.map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label className="block text-xs font-medium mb-1">Date</label>
+          <input
+            type="date"
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+            className="w-full rounded-lg border px-3 py-2 text-sm"
+          />
+        </div>
+      </div>
+
+      <div>
+        <label className="block text-xs font-medium mb-1">
+          Client reply text
+        </label>
+        <textarea
+          rows={4}
+          value={rawText}
+          onChange={(e) => {
+            setRawText(e.target.value);
+            setAppliedCount(null);
+          }}
+          placeholder="Paste WhatsApp/email reply (e.g. Code: 1a 2b or 1) Deadline: b) within 1 month)"
+          className="w-full rounded-lg border px-3 py-2 text-sm"
+        />
+      </div>
+
+      {parsed?.refMismatch && (
+        <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
+          {parsed.refWarning}
+        </div>
+      )}
+
+      {parsed && parsed.matches.length > 0 && (
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse text-left text-xs">
+            <thead>
+              <tr className="border-b">
+                <th className="py-2 pr-3">Question</th>
+                <th className="py-2 pr-3">How I read it</th>
+                <th className="py-2 pr-3">Exact quote</th>
+                <th className="py-2">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {parsed.matches.map((row) => {
+                const q = questions.find((item) => item.n === row.n);
+                const decision =
+                  decisions[row.n] ??
+                  (parsed.refMismatch || row.status === "conflict"
+                    ? "skip"
+                    : "accept");
+                const selectedIdx = overrides[row.n] ?? row.selectedOptionIndex;
+
+                return (
+                  <tr key={row.n} className="border-b align-top">
+                    <td className="py-2 pr-3 font-medium">
+                      {row.n}. {row.question}
+                    </td>
+                    <td className="py-2 pr-3">
+                      {row.status === "unsure" && (
+                        <span className="font-medium text-amber-700">
+                          Client unsure (stays open)
+                        </span>
+                      )}
+                      {row.status === "conflict" && (
+                        <span className="font-medium text-red-700">
+                          Conflict — pick one:
+                        </span>
+                      )}
+                      {q && row.status !== "unsure" && (
+                        <select
+                          value={selectedIdx ?? ""}
+                          onChange={(e) => {
+                            const val = Number(e.target.value);
+                            setOverrides((prev) => ({ ...prev, [row.n]: val }));
+                            setDecisions((prev) => ({
+                              ...prev,
+                              [row.n]: "accept",
+                            }));
+                          }}
+                          className="mt-1 block w-full rounded border px-2 py-1 text-xs"
+                        >
+                          <option value="">Select option…</option>
+                          {q.options.map((opt, idx) => (
+                            <option key={idx} value={idx}>
+                              {String.fromCharCode(97 + idx)}) {opt}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                    </td>
+                    <td className="py-2 pr-3 font-mono">
+                      {isAfterCall ? "entered by freelancer" : `"${row.quote}"`}
+                    </td>
+                    <td className="py-2">
+                      {row.status === "unsure" ? (
+                        <span className="opacity-60">Stays open</span>
+                      ) : (
+                        <div className="flex gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setDecisions((prev) => ({
+                                ...prev,
+                                [row.n]: "accept",
+                              }))
+                            }
+                            className={`rounded px-2 py-1 ${
+                              decision === "accept"
+                                ? "bg-emerald-600 text-white"
+                                : "border"
+                            }`}
+                          >
+                            Accept
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setDecisions((prev) => ({
+                                ...prev,
+                                [row.n]: "skip",
+                              }))
+                            }
+                            className={`rounded px-2 py-1 ${
+                              decision === "skip"
+                                ? "bg-neutral-700 text-white"
+                                : "border"
+                            }`}
+                          >
+                            Skip
+                          </button>
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {parsed && parsed.unmatched.length > 0 && (
+        <div className="rounded-lg border p-3 space-y-2">
+          <p className="text-xs font-semibold">
+            Unmatched text (never auto-applied — optionally attach as a note)
+          </p>
+          {parsed.unmatched.map((seg, idx) => {
+            const checked = selectedNoteIndices.includes(idx);
+            return (
+              <label
+                key={idx}
+                className="flex items-start gap-2 text-xs cursor-pointer"
+              >
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  onChange={() =>
+                    setSelectedNoteIndices((prev) =>
+                      checked ? prev.filter((i) => i !== idx) : [...prev, idx]
+                    )
+                  }
+                />
+                <span>
+                  Attach as note:{" "}
+                  <span className="font-mono">&quot;{seg.quote}&quot;</span>
+                </span>
+              </label>
+            );
+          })}
+        </div>
+      )}
+
+      <div className="flex items-center gap-3">
+        <button
+          type="button"
+          disabled={!canApply}
+          onClick={handleApply}
+          className="btn-primary rounded-pill px-4 py-2 text-sm font-medium disabled:opacity-50"
+        >
+          Apply
+        </button>
+        {appliedCount !== null && (
+          <span className="text-xs text-emerald-700">
+            Applied {appliedCount} confirmed answer(s).
+          </span>
+        )}
+      </div>
+    </section>
+  );
+}

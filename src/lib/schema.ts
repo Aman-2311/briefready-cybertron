@@ -7,6 +7,12 @@ export const OutputLanguageSchema = z.enum([
   "Marathi",
 ]);
 
+export const replySourceSchema = z.enum([
+  "Client's WhatsApp reply (pasted)",
+  "Client's email (pasted)",
+  "Entered by me after a call",
+]);
+
 export const AuditItemSchema = z.object({
   id: z.string(),
   category: z.enum([
@@ -18,7 +24,12 @@ export const AuditItemSchema = z.object({
     "context",
     "other",
   ]),
-  status: z.enum(["Confirmed", "Unclear", "Missing"]),
+  status: z.enum([
+    "Confirmed",
+    "Unclear",
+    "Missing",
+    "Confirmed by client reply",
+  ]),
   label: z.string(),
   quote: z.string().nullable(),
   start: z.number().int().nullable(),
@@ -26,6 +37,10 @@ export const AuditItemSchema = z.object({
   note: z.string().nullable(),
   confidence: z.enum(["high", "medium", "low"]),
   why: z.string(),
+  answer: z.string().optional(),
+  source: replySourceSchema.optional(),
+  date: z.string().optional(),
+  replyQuote: z.string().optional(),
 });
 
 export const AuditQuestionSchema = z.object({
@@ -37,6 +52,7 @@ export const AuditQuestionSchema = z.object({
   why: z.string(),
   options: z.array(z.string()),
   relatedQuote: z.string().nullable(),
+  linkedItemId: z.string().optional(),
 });
 
 export const BriefDraftSchema = z.object({

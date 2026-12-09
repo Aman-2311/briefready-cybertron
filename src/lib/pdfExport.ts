@@ -748,3 +748,132 @@ export function exportBriefToPdf(payload: PdfExportPayload): void {
 
   doc.save("briefready-project-brief.pdf");
 }
+
+export interface AgreedBriefReply {
+  decision: string;
+  answer: string;
+  source: string;
+  date: string;
+  quote: string;
+}
+
+export interface AgreedBriefPdfInput {
+  projectTitle: string;
+  date: string;
+  version: string;
+  agreedWithClient: AgreedBriefReply[];
+  confirmedFromOriginal: Array<{ label: string; quote: string }>;
+  stillToBeConfirmed: string[];
+}
+
+export function hasNonLatinText(value: string): boolean {
+  return /[^\u0000-\u024F\u1E00-\u1EFF\u2000-\u206F\u20A0-\u20CF\u2100-\u214F\s]/u.test(
+    value
+  );
+}
+
+export function sanitizeForLatinPdf(value: string): {
+  safeText: string;
+  containsNonLatin: boolean;
+} {
+  const containsNonLatin = hasNonLatinText(value);
+  return {
+    safeText: containsNonLatin
+      ? "[Non-Latin script - view in BriefReady app]"
+      : value,
+    containsNonLatin,
+  };
+}
+
+function writeAgreedText(
+  doc: jsPDF,
+  text: string,
+  x: number,
+  y: number,
+  width: number,
+  fontSize = 10
+): { y: number; containsNonLatin: boolean } {
+  const safe = sanitizeForLatinPdf(text);
+  doc.setFontSize(fontSize);
+  const lines = doc.splitTextToSize(safe.safeText, width) as string[];
+  doc.text(lines, x, y);
+  return { y: y + lines.length * (fontSize + 4), containsNonLatin: safe.containsNonLatin };
+}
+
+export function buildAgreedBriefPdfDoc(input: AgreedBriefPdfInput): {
+  doc: jsPDF;
+  containsNonLatinNotice: boolean;
+} {
+  const doc = new jsPDF({ unit: "pt", format: "a4", orientation: "portrait" });
+  const margin = 48;
+  const width = doc.internal.pageSize.getWidth() - margin * 2;
+  let y = 54;
+  let containsNonLatinNotice = false;
+
+  const addSection = (title: string) => {
+    if (y > 760) {
+      doc.addPage();
+      y = 54;
+    }
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(13);
+    doc.text(title, margin, y);
+    y += 22;
+  };
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(20);
+  doc.text("Agreed Brief", margin, y);
+  y += 26;
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(10);
+  doc.text(`${input.projectTitle} • ${input.date} • ${input.version}`, margin, y);
+  y += 30;
+
+  addSection("Agreed with client");
+  for (const item of input.agreedWithClient) {
+    const result = writeAgreedText(doc, `${item.decision}: ${item.answer}`, margin, y, width);
+    containsNonLatinNotice ||= result.containsNonLatin;
+    y = result.y;
+    const metadata = writeAgreedText(doc, `Source: ${item.source} | Date: ${item.date}`, margin + 12, y, width - 12, 9);
+    containsNonLatinNotice ||= metadata.containsNonLatin;
+    y = metadata.y + 2;
+    const quote = writeAgreedText(doc, `Quote: “${item.quote}”`, margin + 12, y, width - 12, 9);
+    containsNonLatinNotice ||= quote.containsNonLatin;
+    y = quote.y + 10;
+  }
+
+  addSection("Confirmed from original request");
+  for (const item of input.confirmedFromOriginal) {
+    const result = writeAgreedText(doc, `• ${item.label}`, margin, y, width);
+    containsNonLatinNotice ||= result.containsNonLatin;
+    y = result.y;
+    const quote = writeAgreedText(doc, `Quote: “${item.quote}”`, margin + 12, y, width - 12, 9);
+    containsNonLatinNotice ||= quote.containsNonLatin;
+    y = quote.y + 10;
+  }
+
+  addSection("Still to be confirmed");
+  for (const item of input.stillToBeConfirmed) {
+    const result = writeAgreedText(doc, `• ${item}`, margin, y, width);
+    containsNonLatinNotice ||= result.containsNonLatin;
+    y = result.y + 4;
+  }
+
+  if (containsNonLatinNotice) {
+    doc.setFont("helvetica", "italic");
+    doc.setFontSize(9);
+    doc.text(
+      "Some non-Latin text is shown as a placeholder. View the original in BriefReady app.",
+      margin,
+      Math.min(y + 18, 790)
+    );
+  }
+
+  return { doc, containsNonLatinNotice };
+}
+
+export function exportAgreedBriefToPdf(input: AgreedBriefPdfInput): void {
+  const { doc } = buildAgreedBriefPdfDoc(input);
+  doc.save("briefready-agreed-brief.pdf");
+}

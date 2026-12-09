@@ -178,7 +178,10 @@ export function loadSavedBriefs(
                 : "Walk-in Client",
             projectType: resultCheck.data.projectType,
             confirmedCount: items.filter(
-              (i) => i.status === "Confirmed" && i.category !== "context"
+              (i) =>
+                (i.status === "Confirmed" ||
+                  i.status === "Confirmed by client reply") &&
+                i.category !== "context"
             ).length,
             unclearCount: items.filter((i) => i.status === "Unclear").length,
             missingCount: items.filter((i) => i.status === "Missing").length,
@@ -206,7 +209,10 @@ export function saveBriefToHistory(
     clientName: clientName.trim() || "Walk-in Client",
     projectType: result.projectType,
     confirmedCount: result.items.filter(
-      (i) => i.status === "Confirmed" && i.category !== "context"
+      (i) =>
+        (i.status === "Confirmed" ||
+          i.status === "Confirmed by client reply") &&
+        i.category !== "context"
     ).length,
     unclearCount: result.items.filter((i) => i.status === "Unclear").length,
     missingCount: result.items.filter((i) => i.status === "Missing").length,

@@ -51,7 +51,11 @@ function buildHighlightedSegments(
 
 function getHighlightClass(item: AuditItem): string {
   if (item.category === "context") return "quote-highlight-context";
-  if (item.status === "Confirmed") return "quote-highlight-confirmed";
+  if (
+    item.status === "Confirmed" ||
+    item.status === "Confirmed by client reply"
+  )
+    return "quote-highlight-confirmed";
   return "quote-highlight-unclear";
 }
 
@@ -64,11 +68,16 @@ function StatusChip({ item }: { item: AuditItem }) {
       </span>
     );
   }
-  if (item.status === "Confirmed") {
+  if (
+    item.status === "Confirmed" ||
+    item.status === "Confirmed by client reply"
+  ) {
     return (
       <span className="inline-flex h-6 items-center gap-1 rounded-pill border border-confirmed-border bg-confirmed-bg px-2.5 text-[12px] font-semibold text-confirmed-text">
         <Check className="h-3.5 w-3.5" aria-hidden="true" />
-        Confirmed
+        {item.status === "Confirmed by client reply"
+          ? "Confirmed by client reply"
+          : "Confirmed"}
       </span>
     );
   }
@@ -90,7 +99,11 @@ function StatusChip({ item }: { item: AuditItem }) {
 
 function getQuoteBorderClass(item: AuditItem): string {
   if (item.category === "context") return "border-l-context-border";
-  if (item.status === "Confirmed") return "border-l-confirmed-text";
+  if (
+    item.status === "Confirmed" ||
+    item.status === "Confirmed by client reply"
+  )
+    return "border-l-confirmed-text";
   if (item.status === "Unclear") return "border-l-unclear-text";
   return "border-l-missing-text";
 }
@@ -196,7 +209,10 @@ export function ReviewPanel({
   onSelectItem,
 }: ReviewPanelProps) {
   const confirmed = items.filter(
-    (i) => i.status === "Confirmed" && i.category !== "context"
+    (i) =>
+      (i.status === "Confirmed" ||
+        i.status === "Confirmed by client reply") &&
+      i.category !== "context"
   );
   const unclear = items.filter((i) => i.status === "Unclear");
   const missing = items.filter((i) => i.status === "Missing");

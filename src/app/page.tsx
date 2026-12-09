@@ -18,7 +18,11 @@ import {
   type OutputLanguage,
 } from "@/lib/schema";
 import { MAX_INPUT_CHARS, MIN_INPUT_CHARS } from "@/lib/constants";
-import { exportBriefToPdf, type DeliverableEntry } from "@/lib/pdfExport";
+import {
+  exportAgreedBriefToPdf,
+  exportBriefToPdf,
+  type DeliverableEntry,
+} from "@/lib/pdfExport";
 import {
   DEFAULT_SETTINGS,
   loadContacts,
@@ -47,6 +51,9 @@ import {
 import { PasteBox, type ExampleKey } from "@/components/PasteBox";
 import { OriginalRequestPane, ReviewPanel } from "@/components/ReviewPanel";
 import { QuestionList } from "@/components/QuestionList";
+import { RecordReplyPanel } from "@/components/RecordReplyPanel";
+import type { ConfirmedClientReply, ReplySource } from "@/lib/replyParser";
+import { buildBriefDraft } from "@/lib/brief";
 import { BriefEditor, formatBriefAsText } from "@/components/BriefEditor";
 import { ItemDetailsDrawer } from "@/components/ItemDetailsDrawer";
 import { ScopeVersionPanel } from "@/components/ScopeVersionPanel";
@@ -312,6 +319,42 @@ export default function HomePage() {
     if (activeQuoteId === id) setActiveQuoteId(null);
   }
 
+  function handleApplyClientReply(
+    confirmed: ConfirmedClientReply[],
+    attachedNotes: Array<{
+      text: string;
+      quote: string;
+      source: ReplySource;
+      date: string;
+    }>
+  ) {
+    if (!result) return;
+
+    const confirmedByQuestion = new Map(
+      confirmed.map((reply) => [reply.linkedItemId, reply])
+    );
+    const nextItems = result.items.map((item) => {
+      const reply = confirmedByQuestion.get(item.id);
+      if (!reply) return item;
+      return {
+        ...item,
+        status: "Confirmed by client reply" as const,
+        answer: reply.answer,
+        source: reply.source,
+        date: reply.date,
+        replyQuote: reply.replyQuote,
+        note: `Confirmed by client reply: ${reply.answer}`,
+      };
+    });
+    const withNotes = nextItems.map((item) => {
+      const note = attachedNotes.find((entry) => entry.quote === item.quote);
+      return note ? { ...item, note: note.text } : item;
+    });
+    const nextBrief = buildBriefDraft(result.projectType, withNotes);
+    setResult((prev) => (prev ? { ...prev, items: withNotes, brief: nextBrief } : prev));
+    setDraft(nextBrief);
+  }
+
   async function handleAnalyze() {
     const trimmed = inputText.trim();
 
@@ -424,6 +467,35 @@ export default function HomePage() {
     setTimeout(() => setPdfSaved(false), 2500);
   }
 
+  function handleExportAgreedBriefPdf() {
+    if (!result) return;
+    exportAgreedBriefToPdf({
+      projectTitle: PROJECT_LABELS[result.projectType] || "Project Brief",
+      date: new Date().toISOString().slice(0, 10),
+      version: "v1",
+      agreedWithClient: result.items
+        .filter((item) => item.status === "Confirmed by client reply" && item.answer)
+        .map((item) => ({
+          decision: item.label,
+          answer: item.answer ?? "",
+          source: item.source ?? "Entered by me after a call",
+          date: item.date ?? new Date().toISOString().slice(0, 10),
+          quote: item.replyQuote ?? item.quote ?? "",
+        })),
+      confirmedFromOriginal: result.items
+        .filter(
+          (item) =>
+            (item.status === "Confirmed" ||
+              item.status === "Confirmed by client reply") &&
+            item.category !== "context"
+        )
+        .map((item) => ({ label: item.label, quote: item.quote ?? "" })),
+      stillToBeConfirmed: result.items
+        .filter((item) => item.status === "Missing" || item.status === "Unclear")
+        .map((item) => item.label),
+    });
+  }
+
   function handleExportMarkdown() {
     if (!draft) return;
     const syncedBrief: BriefDraft = {
@@ -458,7 +530,10 @@ export default function HomePage() {
 
   const confirmedCount = result
     ? result.items.filter(
-        (i) => i.status === "Confirmed" && i.category !== "context"
+        (i) =>
+          (i.status === "Confirmed" ||
+            i.status === "Confirmed by client reply") &&
+          i.category !== "context"
       ).length
     : 0;
   const unclearCount = result
@@ -735,11 +810,26 @@ export default function HomePage() {
 
                       <div className="pb-24">
                         {activeTab === "review" && (
-                          <ReviewPanel
-                            items={result.items}
-                            activeId={activeQuoteId}
-                            onSelectItem={(id) => handleSelectQuote(id)}
-                          />
+                          <div className="space-y-6">
+                            <RecordReplyPanel
+                              questions={liveQuestions.map((q, index) => ({
+                                n: index + 1,
+                                question: q.question,
+                                options: q.options,
+                                linkedItemId:
+                                  q.linkedItemId ??
+                                  result.items.find(
+                                    (item) => item.id === `missing-${q.decisionKey}`
+                                  )?.id,
+                              }))}
+                              onApply={handleApplyClientReply}
+                            />
+                            <ReviewPanel
+                              items={result.items}
+                              activeId={activeQuoteId}
+                              onSelectItem={(id) => handleSelectQuote(id)}
+                            />
+                          </div>
                         )}
 
                         {activeTab === "brief" && (
@@ -809,6 +899,14 @@ export default function HomePage() {
                               Export PDF
                             </>
                           )}
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={handleExportAgreedBriefPdf}
+                          className="btn-secondary w-full rounded-pill sm:w-auto"
+                        >
+                          Agreed Brief (PDF)
                         </button>
                       </div>
                     </div>

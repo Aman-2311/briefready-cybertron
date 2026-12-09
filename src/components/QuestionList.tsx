@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   Check,
   ChevronDown,
@@ -15,6 +15,8 @@ import {
 } from "lucide-react";
 import type { AuditQuestion } from "@/lib/schema";
 import { DEFAULT_VISIBLE_QUESTIONS } from "@/lib/constants";
+import { formatQuestionsForWhatsApp } from "@/lib/whatsapp";
+import { buildAnswerLinkPayload, encodeAnswerLink } from "@/lib/answerLink";
 
 interface QuestionListProps {
   questions: AuditQuestion[];
@@ -111,6 +113,11 @@ export function QuestionList({
   const [copiedMode, setCopiedMode] = useState<"plain" | "whatsapp" | null>(
     null
   );
+  const [copiedWhatsApp, setCopiedWhatsApp] = useState(false);
+  const [showLinkBuilder, setShowLinkBuilder] = useState(false);
+  const [senderName, setSenderName] = useState("");
+  const [whatsappNumber, setWhatsappNumber] = useState("");
+  const [copiedLink, setCopiedLink] = useState(false);
   const [copyError, setCopyError] = useState(false);
   const [internalAnswers, setInternalAnswers] = useState<
     Record<string, string>
@@ -154,6 +161,46 @@ export function QuestionList({
     } catch {
       setCopyError(true);
     }
+  }
+
+  async function handleCopyForWhatsApp() {
+    const text = formatQuestionsForWhatsApp(
+      questions.map((q) => ({
+        question: q.question,
+        options: q.options,
+      }))
+    );
+    await navigator.clipboard.writeText(text);
+    setCopiedWhatsApp(true);
+    window.setTimeout(() => setCopiedWhatsApp(false), 2000);
+  }
+
+  const generatedLink = useMemo(() => {
+    if (!showLinkBuilder || questions.length === 0) return null;
+    try {
+      const payload = buildAnswerLinkPayload({
+        questions: questions.map((q) => ({
+          question: q.question,
+          options: q.options,
+        })),
+        from: senderName,
+        whatsappNumber,
+      });
+      const origin =
+        typeof window !== "undefined"
+          ? window.location.origin
+          : "https://briefready.app";
+      return encodeAnswerLink(origin, payload);
+    } catch {
+      return null;
+    }
+  }, [showLinkBuilder, questions, senderName, whatsappNumber]);
+
+  async function handleCopyAnswerLink() {
+    if (!generatedLink) return;
+    await navigator.clipboard.writeText(generatedLink.url);
+    setCopiedLink(true);
+    window.setTimeout(() => setCopiedLink(false), 2000);
   }
 
   function startEdit(q: AuditQuestion) {
@@ -295,8 +342,80 @@ export function QuestionList({
               </>
             )}
           </button>
+
+          <button
+            type="button"
+            onClick={handleCopyForWhatsApp}
+            className="btn-primary rounded-pill px-4 py-2 text-sm font-medium"
+          >
+            {copiedWhatsApp ? "Copied for WhatsApp!" : "Copy for WhatsApp"}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowLinkBuilder((prev) => !prev)}
+            className="btn-secondary rounded-pill px-4 py-2 text-sm font-medium"
+          >
+            Create answer link
+          </button>
         </div>
       </div>
+
+      {showLinkBuilder && (
+        <div className="space-y-3 rounded-xl border border-neutral-200 p-4">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <input
+              type="text"
+              value={senderName}
+              onChange={(e) => setSenderName(e.target.value)}
+              placeholder="Your name (optional)"
+              className="w-full rounded-lg border px-3 py-2 text-sm"
+            />
+            <input
+              type="tel"
+              value={whatsappNumber}
+              onChange={(e) => setWhatsappNumber(e.target.value)}
+              placeholder="Your WhatsApp number (optional, e.g. 9198...)"
+              className="w-full rounded-lg border px-3 py-2 text-sm"
+            />
+          </div>
+
+          {generatedLink?.tooLong && (
+            <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
+              This link is {generatedLink.length} characters (over 3000) and
+              may get cut off in some apps. {" "}
+              <button
+                type="button"
+                onClick={handleCopyForWhatsApp}
+                className="font-semibold underline"
+              >
+                Use Copy for WhatsApp instead
+              </button>
+              .
+            </div>
+          )}
+
+          {generatedLink && (
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={handleCopyAnswerLink}
+                className="btn-primary rounded-pill px-4 py-2 text-sm font-medium"
+              >
+                {copiedLink ? "Link copied!" : "Copy answer link"}
+              </button>
+              <a
+                href={generatedLink.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn-secondary rounded-pill px-4 py-2 text-sm font-medium"
+              >
+                Preview client page
+              </a>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Add Question Form */}
       {isAdding && (

@@ -65,6 +65,7 @@ export function buildQuestions(
       why: item.why,
       options,
       relatedQuote: linkedVague ? linkedVague.quote : null,
+      linkedItemId: `missing-${item.key}`,
     });
   }
 
