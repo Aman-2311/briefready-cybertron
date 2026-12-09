@@ -18,10 +18,6 @@ interface BriefEditorProps {
   onReset: () => void;
 }
 
-function isUnconfirmed(value: string): boolean {
-  return value.trim().toLowerCase() === "to be confirmed";
-}
-
 export function formatBriefAsText(
   brief: BriefDraft,
   deliverables: DeliverableEntry[],
@@ -176,58 +172,6 @@ export function BriefEditor({
           />
         </div>
 
-        {/* Timeline & Budget */}
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <label
-              htmlFor="brief-timeline"
-              className="type-label mb-1.5 flex items-center justify-between text-secondary"
-            >
-              <span>Timeline</span>
-              {isUnconfirmed(draft.timeline) && (
-                <span className="text-unclear-text">Unconfirmed</span>
-              )}
-            </label>
-            <input
-              id="brief-timeline"
-              type="text"
-              value={draft.timeline}
-              onChange={(e) =>
-                onDraftChange({ ...draft, timeline: e.target.value })
-              }
-              className={`min-h-[44px] w-full rounded-control border px-3 text-[15px] ${
-                isUnconfirmed(draft.timeline)
-                  ? "border-unclear-border bg-unclear-bg text-unclear-text"
-                  : "border-border-strong bg-page text-body"
-              }`}
-            />
-          </div>
-
-          <div>
-            <label
-              htmlFor="brief-budget"
-              className="type-label mb-1.5 flex items-center justify-between text-secondary"
-            >
-              <span>Budget</span>
-              {isUnconfirmed(draft.budget) && (
-                <span className="text-unclear-text">Unconfirmed</span>
-              )}
-            </label>
-            <input
-              id="brief-budget"
-              type="text"
-              value={draft.budget}
-              onChange={(e) =>
-                onDraftChange({ ...draft, budget: e.target.value })
-              }
-              className={`min-h-[44px] w-full rounded-control border px-3 text-[15px] ${
-                isUnconfirmed(draft.budget)
-                  ? "border-unclear-border bg-unclear-bg text-unclear-text"
-                  : "border-border-strong bg-page text-body"
-              }`}
-            />
-          </div>
-        </div>
       </div>
 
       {/* Confirmed Deliverables Checklist */}

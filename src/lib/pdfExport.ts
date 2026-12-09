@@ -1,12 +1,43 @@
 import { jsPDF } from "jspdf";
 import type { AuditItem, AuditQuestion, BriefDraft } from "./schema";
 
+/**
+ * BriefReady PDF renderer
+ *
+ * Drop-in replacement for the current PDF module. It keeps the existing
+ * exported builder/export function names and input interfaces while using a
+ * shared, document-oriented layout for both PDF types.
+ *
+ * Design tokens should be kept in sync with the BriefReady web app.
+ */
+
+export interface BriefQuestionForPdf {
+  number?: number;
+  question: string;
+  options?: string[];
+  chosenAnswer?: string;
+  priority?: string;
+}
+
+export interface StandardBriefPdfInput {
+  projectTitle: string;
+  date: string;
+  version?: string;
+  clientName?: string;
+  projectType?: string;
+  overviewSummary?: string;
+  metadata?: Array<{ label: string; value: string }>;
+  confirmedDeliverables?: string[];
+  responsibilitiesAndNotes?: string[];
+  questions?: BriefQuestionForPdf[];
+}
+
 export interface DeliverableEntry {
   text: string;
   completed: boolean;
 }
 
-export interface PdfExportPayload {
+export interface LegacyBriefPdfInput {
   brief: BriefDraft;
   deliverables: DeliverableEntry[];
   questions: AuditQuestion[];
@@ -16,744 +47,20 @@ export interface PdfExportPayload {
   notes: string;
   detectedLanguage: string;
   outputLanguage: string;
-  projectType?: AuditResultProjectType;
   selectedAnswers?: Record<string, string>;
   clientName?: string;
 }
 
-type AuditResultProjectType =
-  | "website"
-  | "mobile_app"
-  | "logo_branding"
-  | "social_media"
-  | "general";
-
-const PROJECT_TYPE_LABEL: Record<AuditResultProjectType, string> = {
-  website: "Website",
-  mobile_app: "Mobile Application",
-  logo_branding: "Logo & Branding",
-  social_media: "Social Media Campaign",
-  general: "General Project",
-};
-
-const PRIORITY_LABEL: Record<AuditQuestion["priority"], string> = {
-  high: "HIGH PRIORITY",
-  medium: "MEDIUM PRIORITY",
-  low: "LOW PRIORITY",
-};
-
-const OPTION_LETTERS = ["A", "B", "C", "D", "E", "F"] as const;
-
-type RGB = [number, number, number];
-
-const PALETTE: {
-  navy: RGB;
-  blue: RGB;
-  saffron: RGB;
-  ink: RGB;
-  secondary: RGB;
-  muted: RGB;
-  white: RGB;
-  pageTint: RGB;
-  blueTint: RGB;
-  selectedBg: RGB;
-  border: RGB;
-  confirmedText: RGB;
-  unclearText: RGB;
-  missingText: RGB;
-} = {
-  navy: [10, 22, 40],
-  blue: [30, 144, 255],
-  saffron: [255, 102, 0],
-  ink: [17, 24, 39],
-  secondary: [55, 65, 81],
-  muted: [107, 114, 128],
-  white: [255, 255, 255],
-  pageTint: [248, 250, 252],
-  blueTint: [240, 247, 255],
-  selectedBg: [235, 245, 255],
-  border: [219, 226, 234],
-  confirmedText: [21, 128, 61],
-  unclearText: [146, 64, 14],
-  missingText: [153, 27, 27],
-};
-
-function formatQuestionNumber(index: number): string {
-  const num = index + 1;
-  return num < 10 ? `0${num}` : `${num}`;
-}
-
-export function exportBriefToPdf(payload: PdfExportPayload): void {
-  const doc = new jsPDF({ unit: "pt", format: "a4", orientation: "portrait" });
-  const pageWidth = doc.internal.pageSize.getWidth();
-  const pageHeight = doc.internal.pageSize.getHeight();
-
-  // ~18mm margins (1pt = 1/72in, 25.4mm/in => 18mm ≈ 51pt)
-  const marginX = 51;
-  const headerBottomY = 86;
-  const contentTopY = headerBottomY + 14;
-  const footerTopY = pageHeight - 48;
-  const contentWidth = pageWidth - marginX * 2;
-
-  const generatedDate = new Date().toLocaleDateString("en-IN", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  });
-
-  const projectTypeLabel = payload.projectType
-    ? PROJECT_TYPE_LABEL[payload.projectType]
-    : "Project Brief";
-
-  let y = contentTopY;
-
-  function drawRunningHeader() {
-    doc.setFillColor(...PALETTE.white);
-    doc.rect(0, 0, pageWidth, headerBottomY, "F");
-
-    // Brand mark + wordmark on left
-    doc.setFillColor(...PALETTE.navy);
-    doc.roundedRect(marginX, 24, 22, 22, 4, 4, "F");
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(10);
-    doc.setTextColor(...PALETTE.white);
-    doc.text("BR", marginX + 5.5, 38.5);
-
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(13);
-    doc.setTextColor(...PALETTE.navy);
-    doc.text("BriefReady", marginX + 29, 39.5);
-
-    // Document title on right/aligned cleanly
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(15);
-    doc.setTextColor(...PALETTE.navy);
-    doc.text("Verified Project Brief", pageWidth - marginX, 39.5, {
-      align: "right",
-    });
-
-    // Subtle metadata line under header
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(8.5);
-    doc.setTextColor(...PALETTE.muted);
-    const leftMeta = payload.clientName?.trim()
-      ? `Client: ${payload.clientName.trim()}  •  ${projectTypeLabel}`
-      : `${projectTypeLabel} Brief`;
-    doc.text(leftMeta, marginX, 61);
-
-    const rightMeta = `${payload.detectedLanguage} -> ${payload.outputLanguage}  •  ${generatedDate}`;
-    doc.text(rightMeta, pageWidth - marginX, 61, { align: "right" });
-
-    // Thin accent separator below header
-    doc.setDrawColor(...PALETTE.border);
-    doc.setLineWidth(0.75);
-    doc.line(marginX, 72, pageWidth - marginX, 72);
-
-    doc.setDrawColor(...PALETTE.saffron);
-    doc.setLineWidth(1.5);
-    doc.line(marginX, 72, marginX + 64, 72);
-  }
-
-  function drawRunningFooter(pageNum: number, pageCount: number) {
-    doc.setDrawColor(...PALETTE.border);
-    doc.setLineWidth(0.75);
-    doc.line(marginX, footerTopY, pageWidth - marginX, footerTopY);
-
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(8);
-    doc.setTextColor(...PALETTE.muted);
-    doc.text(
-      "BriefReady  •  Verified Project Brief",
-      marginX,
-      footerTopY + 15
-    );
-    doc.text(
-      `Page ${pageNum} of ${pageCount}`,
-      pageWidth - marginX,
-      footerTopY + 15,
-      { align: "right" }
-    );
-  }
-
-  function startNewPage() {
-    doc.addPage();
-    drawRunningHeader();
-    y = contentTopY;
-  }
-
-  function ensureSpace(heightNeeded: number) {
-    if (y + heightNeeded > footerTopY - 8) {
-      startNewPage();
-    }
-  }
-
-  function measureWrapped(
-    text: string,
-    maxWidth: number,
-    fontSize: number,
-    style: "normal" | "bold" | "italic",
-    lineHeight: number
-  ): { lines: string[]; height: number } {
-    doc.setFont("helvetica", style);
-    doc.setFontSize(fontSize);
-    const lines = doc.splitTextToSize(text, maxWidth) as string[];
-    return {
-      lines,
-      height: Math.max(lineHeight, lines.length * lineHeight),
-    };
-  }
-
-  function writeWrapped(
-    text: string,
-    opts: {
-      x?: number;
-      maxWidth?: number;
-      fontSize?: number;
-      style?: "normal" | "bold" | "italic";
-      color?: RGB;
-      lineHeight?: number;
-      gapAfter?: number;
-    } = {}
-  ) {
-    const x = opts.x ?? marginX;
-    const maxW = opts.maxWidth ?? contentWidth;
-    const fontSize = opts.fontSize ?? 10;
-    const style = opts.style ?? "normal";
-    const color = opts.color ?? PALETTE.ink;
-    const lineH = opts.lineHeight ?? fontSize * 1.42;
-    const gap = opts.gapAfter ?? 8;
-
-    const { lines, height } = measureWrapped(text, maxW, fontSize, style, lineH);
-    ensureSpace(height + gap);
-
-    doc.setFont("helvetica", style);
-    doc.setFontSize(fontSize);
-    doc.setTextColor(...color);
-
-    let cursorY = y;
-    for (const line of lines) {
-      doc.text(line, x, cursorY);
-      cursorY += lineH;
-    }
-    y = cursorY + gap;
-  }
-
-  function writeSectionHeading(title: string, badge?: string) {
-    // Keep heading attached to at least ~36pt of following content
-    ensureSpace(46);
-    y += 10;
-
-    doc.setFillColor(...PALETTE.blueTint);
-    doc.roundedRect(marginX, y - 13, contentWidth, 24, 3, 3, "F");
-
-    doc.setDrawColor(...PALETTE.blue);
-    doc.setLineWidth(2);
-    doc.line(marginX, y - 13, marginX, y + 11);
-
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(11);
-    doc.setTextColor(...PALETTE.navy);
-    doc.text(title, marginX + 10, y + 3);
-
-    if (badge) {
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(8.5);
-      doc.setTextColor(...PALETTE.secondary);
-      doc.text(badge, pageWidth - marginX - 10, y + 3, { align: "right" });
-    }
-
-    y += 20;
-  }
-
-  // Initialize Page 1 header
-  drawRunningHeader();
-
-  // A. PROJECT OVERVIEW
-  writeSectionHeading("Project Overview", projectTypeLabel);
-
-  writeWrapped(payload.brief.summary || "Summary pending client confirmation.", {
-    fontSize: 10,
-    color: PALETTE.ink,
-    gapAfter: 10,
-  });
-
-  const overviewRows: Array<[string, string]> = [
-    ["Brief Title", `${projectTypeLabel} Brief`],
-    ["Project Type", projectTypeLabel],
-    ["Timeline", payload.brief.timeline || "To be confirmed"],
-    ["Budget", payload.brief.budget || "To be confirmed"],
-  ];
-
-  for (const [label, val] of overviewRows) {
-    ensureSpace(20);
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(9.5);
-    doc.setTextColor(...PALETTE.secondary);
-    doc.text(`${label}:`, marginX + 4, y);
-
-    const valBox = measureWrapped(
-      val,
-      contentWidth - 104,
-      9.5,
-      "normal",
-      13.5
-    );
-    ensureSpace(valBox.height + 6);
-    doc.setFont("helvetica", "normal");
-    doc.setTextColor(...PALETTE.ink);
-    let vy = y;
-    for (const line of valBox.lines) {
-      doc.text(line, marginX + 100, vy);
-      vy += 13.5;
-    }
-    y = vy + 5;
-  }
-  y += 6;
-
-  // B. CONFIRMED DELIVERABLES
-  const completedCount = payload.deliverables.filter((d) => d.completed).length;
-  writeSectionHeading(
-    "Confirmed Deliverables",
-    `${completedCount} of ${payload.deliverables.length} completed`
-  );
-
-  if (payload.deliverables.length === 0) {
-    writeWrapped("No confirmed deliverables listed yet.", {
-      fontSize: 9.5,
-      color: PALETTE.muted,
-      gapAfter: 8,
-    });
-  } else {
-    for (const item of payload.deliverables) {
-      const m = measureWrapped(item.text, contentWidth - 28, 9.8, "normal", 14);
-      const rowHeight = Math.max(20, m.height + 4);
-      ensureSpace(rowHeight + 6);
-
-      // Clean square checkbox
-      doc.setDrawColor(...(item.completed ? PALETTE.blue : PALETTE.secondary));
-      doc.setLineWidth(1);
-      if (item.completed) {
-        doc.setFillColor(...PALETTE.blue);
-        doc.roundedRect(marginX + 4, y - 9, 11, 11, 2, 2, "FD");
-        doc.setDrawColor(...PALETTE.white);
-        doc.setLineWidth(1.4);
-        doc.line(marginX + 6.8, y - 3.5, marginX + 9, y - 1.3);
-        doc.line(marginX + 9, y - 1.3, marginX + 12.6, y - 6.2);
-      } else {
-        doc.setFillColor(...PALETTE.white);
-        doc.roundedRect(marginX + 4, y - 9, 11, 11, 2, 2, "FD");
-      }
-
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(9.8);
-      doc.setTextColor(...(item.completed ? PALETTE.muted : PALETTE.ink));
-      let dy = y;
-      for (const line of m.lines) {
-        doc.text(line, marginX + 22, dy);
-        dy += 14;
-      }
-
-      if (item.completed) {
-        doc.setFont("helvetica", "italic");
-        doc.setFontSize(8);
-        doc.setTextColor(...PALETTE.confirmedText);
-        doc.text("(Completed)", pageWidth - marginX - 4, y, {
-          align: "right",
-        });
-      }
-
-      y = Math.max(dy, y + 14) + 6;
-    }
-    y += 4;
-  }
-
-  // C. RESPONSIBILITIES, EXCLUSIONS AND NOTES
-  const responsibilities =
-    payload.brief.clientResponsibilities &&
-    payload.brief.clientResponsibilities.length > 0
-      ? payload.brief.clientResponsibilities
-      : ["Pending client confirmation"];
-
-  const exclusionsList = payload.exclusions
-    .split(/\r?\n|;/)
-    .map((s) => s.trim())
-    .filter(Boolean);
-
-  writeSectionHeading("Responsibilities, Exclusions & Notes");
-
-  writeWrapped("Client Responsibilities", {
-    fontSize: 10,
-    style: "bold",
-    color: PALETTE.navy,
-    gapAfter: 4,
-  });
-  for (const resp of responsibilities) {
-    const isPending = resp.toLowerCase().includes("to be confirmed") || resp.toLowerCase().includes("pending");
-    writeWrapped(`•  ${resp}`, {
-      x: marginX + 8,
-      maxWidth: contentWidth - 8,
-      fontSize: 9.5,
-      style: isPending ? "italic" : "normal",
-      color: isPending ? PALETTE.muted : PALETTE.ink,
-      gapAfter: 5,
-    });
-  }
-
-  if (exclusionsList.length > 0) {
-    y += 4;
-    writeWrapped("Out of Scope / Exclusions", {
-      fontSize: 10,
-      style: "bold",
-      color: PALETTE.navy,
-      gapAfter: 4,
-    });
-    for (const excl of exclusionsList) {
-      writeWrapped(`•  ${excl}`, {
-        x: marginX + 8,
-        maxWidth: contentWidth - 8,
-        fontSize: 9.5,
-        color: PALETTE.secondary,
-        gapAfter: 5,
-      });
-    }
-  }
-
-  if (payload.notes.trim()) {
-    y += 4;
-    writeWrapped("Freelancer / Team Notes", {
-      fontSize: 10,
-      style: "bold",
-      color: PALETTE.navy,
-      gapAfter: 4,
-    });
-    writeWrapped(payload.notes.trim(), {
-      x: marginX + 8,
-      maxWidth: contentWidth - 8,
-      fontSize: 9.5,
-      color: PALETTE.secondary,
-      gapAfter: 8,
-    });
-  }
-
-  // D. PRIORITIZED CLIENT QUESTIONS & SELECTED ANSWERS
-  const answers = payload.selectedAnswers ?? {};
-  writeSectionHeading(
-    "Prioritized Client Questions",
-    `${payload.questions.length} question${payload.questions.length === 1 ? "" : "s"}`
-  );
-
-  if (payload.questions.length === 0) {
-    writeWrapped("No follow-up questions generated.", {
-      fontSize: 9.5,
-      color: PALETTE.muted,
-      gapAfter: 8,
-    });
-  } else {
-    payload.questions.forEach((q, idx) => {
-      const qNum = formatQuestionNumber(idx);
-      const selected = answers[q.id];
-      const options = Array.isArray(q.options) ? q.options : [];
-      const hasOptions = options.length > 0;
-
-      // Estimate card height so we keep question + options + selection together on one page
-      const qTitleMeas = measureWrapped(
-        q.question,
-        contentWidth - 28,
-        10.8,
-        "bold",
-        15
-      );
-      let estimatedHeight = 22 + qTitleMeas.height + 14;
-
-      const measuredOptions = options.map((opt, optIdx) => {
-        const letter = OPTION_LETTERS[optIdx] ?? `${optIdx + 1}`;
-        const labelText = `${letter}. ${opt}`;
-        const m = measureWrapped(
-          labelText,
-          contentWidth - 54,
-          9.8,
-          selected === opt ? "bold" : "normal",
-          13.5
-        );
-        estimatedHeight += m.height + 10;
-        return { opt, letter, labelText, m };
-      });
-
-      if (selected) {
-        const selMeas = measureWrapped(
-          selected,
-          contentWidth - 42,
-          10,
-          "bold",
-          14
-        );
-        estimatedHeight += selMeas.height + 28;
-      } else if (!hasOptions) {
-        estimatedHeight += 24;
-      }
-
-      const maxBlockHeight = footerTopY - contentTopY - 12;
-      if (estimatedHeight <= maxBlockHeight) {
-        ensureSpace(estimatedHeight + 14);
-      } else {
-        ensureSpace(44);
-      }
-
-      const cardTop = y;
-      const cardHeight =
-        estimatedHeight <= maxBlockHeight ? estimatedHeight : undefined;
-
-      if (cardHeight !== undefined) {
-        doc.setFillColor(...PALETTE.white);
-        doc.setDrawColor(...PALETTE.border);
-        doc.setLineWidth(0.75);
-        doc.roundedRect(marginX, cardTop, contentWidth, cardHeight, 5, 5, "FD");
-      }
-
-      let curY = cardTop + 14;
-
-      // QUESTION 01 + priority indicator
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(8.5);
-      doc.setTextColor(...PALETTE.blue);
-      doc.text(`QUESTION ${qNum}`, marginX + 14, curY);
-
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(8);
-      doc.setTextColor(...PALETTE.muted);
-      doc.text(
-        PRIORITY_LABEL[q.priority],
-        pageWidth - marginX - 14,
-        curY,
-        { align: "right" }
-      );
-
-      curY += 15;
-
-      // Question text (bold, clear)
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(10.8);
-      doc.setTextColor(...PALETTE.navy);
-      for (const line of qTitleMeas.lines) {
-        if (cardHeight === undefined && curY + 15 > footerTopY - 8) {
-          startNewPage();
-          curY = y;
-          doc.setFont("helvetica", "bold");
-          doc.setFontSize(10.8);
-          doc.setTextColor(...PALETTE.navy);
-        }
-        doc.text(line, marginX + 14, curY);
-        curY += 15;
-      }
-      curY += 6;
-
-      // OPTIONS label & vertical list
-      if (hasOptions) {
-        if (cardHeight === undefined && curY + 18 > footerTopY - 8) {
-          startNewPage();
-          curY = y;
-        }
-        doc.setFont("helvetica", "bold");
-        doc.setFontSize(8);
-        doc.setTextColor(...PALETTE.muted);
-        doc.text("OPTIONS", marginX + 14, curY);
-        curY += 12;
-
-        for (const item of measuredOptions) {
-          const isChosen = selected === item.opt;
-          const rowH = item.m.height + 6;
-
-          if (cardHeight === undefined && curY + rowH + 6 > footerTopY - 8) {
-            startNewPage();
-            curY = y;
-          }
-
-          if (isChosen) {
-            doc.setFillColor(...PALETTE.selectedBg);
-            doc.setDrawColor(...PALETTE.blue);
-            doc.setLineWidth(1.2);
-            doc.roundedRect(
-              marginX + 12,
-              curY - 10,
-              contentWidth - 24,
-              rowH + 2,
-              4,
-              4,
-              "FD"
-            );
-          }
-
-          // Radio / checkmark glyph (grayscale-safe: distinct symbol + bold text + border)
-          doc.setFont("helvetica", "bold");
-          doc.setFontSize(9.5);
-          doc.setTextColor(...(isChosen ? PALETTE.blue : PALETTE.muted));
-          doc.text(isChosen ? "[✓]" : "( )", marginX + 20, curY);
-
-          doc.setFont("helvetica", isChosen ? "bold" : "normal");
-          doc.setFontSize(9.8);
-          doc.setTextColor(...(isChosen ? PALETTE.navy : PALETTE.ink));
-          let oy = curY;
-          for (const line of item.m.lines) {
-            doc.text(line, marginX + 42, oy);
-            oy += 13.5;
-          }
-
-          curY = oy + 8;
-        }
-      } else {
-        doc.setFont("helvetica", "italic");
-        doc.setFontSize(9);
-        doc.setTextColor(...PALETTE.muted);
-        doc.text("Open-ended question (no preset options).", marginX + 14, curY);
-        curY += 16;
-      }
-
-      // SELECTED ANSWER callout
-      if (selected) {
-        curY += 4;
-        const selMeas = measureWrapped(
-          selected,
-          contentWidth - 40,
-          10,
-          "bold",
-          14
-        );
-        const boxH = selMeas.height + 20;
-
-        if (cardHeight === undefined && curY + boxH > footerTopY - 8) {
-          startNewPage();
-          curY = y;
-        }
-
-        doc.setFillColor(...PALETTE.blueTint);
-        doc.setDrawColor(...PALETTE.blue);
-        doc.setLineWidth(0.9);
-        doc.roundedRect(
-          marginX + 14,
-          curY - 8,
-          contentWidth - 28,
-          boxH,
-          4,
-          4,
-          "FD"
-        );
-
-        doc.setFont("helvetica", "bold");
-        doc.setFontSize(8);
-        doc.setTextColor(...PALETTE.blue);
-        doc.text("SELECTED ANSWER", marginX + 22, curY + 2);
-
-        doc.setFont("helvetica", "bold");
-        doc.setFontSize(10);
-        doc.setTextColor(...PALETTE.navy);
-        let sy = curY + 15;
-        for (const line of selMeas.lines) {
-          doc.text(`✓  ${line}`, marginX + 22, sy);
-          sy += 14;
-        }
-        curY = sy + 6;
-      }
-
-      y = (cardHeight !== undefined ? cardTop + cardHeight : curY) + 14;
-    });
-  }
-
-  // E. AUDIT SUMMARY
-  if (payload.items.length > 0) {
-    const confirmedItems = payload.items.filter(
-      (i) => i.status === "Confirmed" || i.category === "context"
-    );
-    const unclearItems = payload.items.filter((i) => i.status === "Unclear");
-    const missingItems = payload.items.filter((i) => i.status === "Missing");
-
-    writeSectionHeading(
-      "Audit Summary",
-      `${confirmedItems.length} confirmed • ${unclearItems.length} unclear • ${missingItems.length} missing`
-    );
-
-    for (const item of payload.items) {
-      const statusTag =
-        item.status === "Confirmed"
-          ? "[CONFIRMED]"
-          : item.status === "Unclear"
-            ? "[UNCLEAR]"
-            : "[MISSING]";
-
-      const statusColor: RGB =
-        item.status === "Confirmed"
-          ? PALETTE.confirmedText
-          : item.status === "Unclear"
-            ? PALETTE.unclearText
-            : PALETTE.missingText;
-
-      const summaryLine = item.quote
-        ? `${statusTag} ${item.label} — Quote: "${item.quote}"`
-        : `${statusTag} ${item.label} — ${item.why}`;
-
-      writeWrapped(summaryLine, {
-        x: marginX + 6,
-        maxWidth: contentWidth - 6,
-        fontSize: 9.2,
-        color: statusColor,
-        lineHeight: 13,
-        gapAfter: 6,
-      });
-    }
-    y += 4;
-  }
-
-  // F. ORIGINAL CLIENT REQUEST
-  if (payload.originalText.trim()) {
-    writeSectionHeading("Original Client Request");
-
-    const origMeas = measureWrapped(
-      payload.originalText.trim(),
-      contentWidth - 28,
-      9.5,
-      "normal",
-      14
-    );
-    const boxH = origMeas.height + 20;
-    ensureSpace(Math.min(boxH, 120) + 12);
-
-    doc.setFillColor(...PALETTE.pageTint);
-    doc.setDrawColor(...PALETTE.border);
-    doc.setLineWidth(0.75);
-    doc.roundedRect(marginX, y - 6, contentWidth, boxH, 4, 4, "FD");
-
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(9.5);
-    doc.setTextColor(...PALETTE.secondary);
-    let oy = y + 8;
-    for (const line of origMeas.lines) {
-      if (oy + 14 > footerTopY - 8) {
-        startNewPage();
-        oy = y + 6;
-        doc.setFont("helvetica", "normal");
-        doc.setFontSize(9.5);
-        doc.setTextColor(...PALETTE.secondary);
-      }
-      doc.text(line, marginX + 14, oy);
-      oy += 14;
-    }
-    y = oy + 12;
-  }
-
-  // Add accurate "Page X of Y" footers across all generated pages
-  const totalPages = doc.getNumberOfPages();
-  for (let p = 1; p <= totalPages; p++) {
-    doc.setPage(p);
-    drawRunningFooter(p, totalPages);
-  }
-
-  doc.save("briefready-project-brief.pdf");
-}
-
-export interface AgreedBriefReply {
+export interface AgreedClientDecision {
   decision: string;
   answer: string;
   source: string;
   date: string;
+  quote?: string;
+}
+
+export interface ConfirmedOriginalItem {
+  label: string;
   quote: string;
 }
 
@@ -761,119 +68,1009 @@ export interface AgreedBriefPdfInput {
   projectTitle: string;
   date: string;
   version: string;
-  agreedWithClient: AgreedBriefReply[];
-  confirmedFromOriginal: Array<{ label: string; quote: string }>;
+  agreedWithClient: AgreedClientDecision[];
+  confirmedFromOriginal: ConfirmedOriginalItem[];
   stillToBeConfirmed: string[];
+  questions?: BriefQuestionForPdf[];
 }
 
-export function hasNonLatinText(value: string): boolean {
-  return /[^\u0000-\u024F\u1E00-\u1EFF\u2000-\u206F\u20A0-\u20CF\u2100-\u214F\s]/u.test(
-    value
-  );
+type RGB = [number, number, number];
+type FontStyle = "normal" | "bold" | "italic" | "bolditalic";
+
+/**
+ * Replace these values with the exact CSS variables / design tokens used by
+ * the BriefReady website. The defaults follow the navy + blue + warm accent
+ * visible in the current product screenshots.
+ */
+const PDF_THEME = {
+  navy: [18, 38, 63] as RGB,
+  blue: [43, 130, 219] as RGB,
+  blueDark: [31, 91, 153] as RGB,
+  bluePale: [239, 246, 253] as RGB,
+  bluePale2: [247, 250, 254] as RGB,
+  accent: [238, 158, 67] as RGB,
+  ink: [34, 45, 58] as RGB,
+  muted: [104, 116, 130] as RGB,
+  mutedDark: [76, 89, 103] as RGB,
+  border: [218, 225, 232] as RGB,
+  borderLight: [232, 237, 242] as RGB,
+  white: [255, 255, 255] as RGB,
+  success: [35, 115, 89] as RGB,
+  successPale: [239, 248, 244] as RGB,
+  warning: [150, 101, 37] as RGB,
+  warningPale: [255, 249, 238] as RGB,
+};
+
+const PAGE = {
+  marginX: 48,
+  contentTop: 94,
+  contentBottom: 780,
+  footerLineY: 792,
+  footerTextY: 807,
+};
+
+const FONT = {
+  body: "helvetica",
+  regular: "normal" as FontStyle,
+  medium: "bold" as FontStyle,
+  bold: "bold" as FontStyle,
+  italic: "italic" as FontStyle,
+};
+
+const NON_LATIN_REGEX = /[^\u0000-\u00FF]/u;
+
+export function hasNonLatinText(text: string): boolean {
+  return NON_LATIN_REGEX.test(text);
 }
 
-export function sanitizeForLatinPdf(value: string): {
+/**
+ * Kept for backward compatibility with any existing imports.
+ * This function no longer replaces whole text segments with placeholders.
+ * Built-in jsPDF fonts still have limited Unicode coverage; see the note at
+ * the end of this file for Hindi/Marathi and other complex-script support.
+ */
+export function sanitizeForLatinPdf(text: string): {
   safeText: string;
-  containsNonLatin: boolean;
+  hadNonLatin: boolean;
 } {
-  const containsNonLatin = hasNonLatinText(value);
+  const hadNonLatin = hasNonLatinText(text);
   return {
-    safeText: containsNonLatin
+    safeText: hadNonLatin
       ? "[Non-Latin script - view in BriefReady app]"
-      : value,
-    containsNonLatin,
+      : normalizeTypography(text),
+    hadNonLatin,
   };
 }
 
-function writeAgreedText(
-  doc: jsPDF,
-  text: string,
-  x: number,
-  y: number,
-  width: number,
-  fontSize = 10
-): { y: number; containsNonLatin: boolean } {
-  const safe = sanitizeForLatinPdf(text);
-  doc.setFontSize(fontSize);
-  const lines = doc.splitTextToSize(safe.safeText, width) as string[];
-  doc.text(lines, x, y);
-  return { y: y + lines.length * (fontSize + 4), containsNonLatin: safe.containsNonLatin };
+function normalizeTypography(value: string): string {
+  return String(value ?? "")
+    .normalize("NFC")
+    .replace(/\u00A0/g, " ")
+    .replace(/[\u2010-\u2015]/g, "-")
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/[\u201C\u201D]/g, '"')
+    .replace(/\u2026/g, "...")
+    .replace(/[\t ]+/g, " ")
+    .trim();
+}
+
+function cleanFileName(value: string): string {
+  return normalizeTypography(value)
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+function optionTextWithoutPrefix(value: string): string {
+  return normalizeTypography(value)
+    .replace(/^\s*(?:(?:option|answer)\s+)?[a-z]\s*[).:\-]\s*/i, "")
+    .replace(/^\s*(?:option|answer)\s+[a-z]\s*/i, "")
+    .replace(/^\s*\d{1,2}\s*[).:]\s*/, "")
+    .trim();
+}
+
+function normalizeForMatch(value: string): string {
+  return optionTextWithoutPrefix(value)
+    .toLocaleLowerCase()
+    .replace(/[\s.,;:!?()[\]{}"'`-]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function findSelectedOptionIndex(
+  options: string[],
+  chosenAnswer?: string
+): number {
+  if (!chosenAnswer?.trim()) return -1;
+
+  const answer = normalizeTypography(chosenAnswer);
+  const onlyLetterMatch = answer.match(/^(?:option\s*)?([a-z])$/i);
+  if (onlyLetterMatch) {
+    const index = onlyLetterMatch[1].toUpperCase().charCodeAt(0) - 65;
+    if (index >= 0 && index < options.length) return index;
+  }
+  const letterMatch = answer.match(/^(?:option\s*)?([a-z])(?:\s*[).:\-]|\s|$)/i);
+  if (letterMatch) {
+    const letterIndex = letterMatch[1].toUpperCase().charCodeAt(0) - 65;
+    if (letterIndex >= 0 && letterIndex < options.length) {
+      const remainder = optionTextWithoutPrefix(answer).toLowerCase();
+      const option = normalizeForMatch(options[letterIndex]);
+      if (!remainder || option === remainder || option.includes(remainder)) {
+        return letterIndex;
+      }
+    }
+  }
+
+  const wanted = normalizeForMatch(answer);
+  if (!wanted) return -1;
+
+  const exactIndex = options.findIndex(
+    (option) => normalizeForMatch(option) === wanted
+  );
+  if (exactIndex >= 0) return exactIndex;
+
+  // Some upstream answers contain the option letter followed by the option text.
+  const stripped = normalizeForMatch(optionTextWithoutPrefix(answer));
+  return options.findIndex((option) => {
+    const candidate = normalizeForMatch(option);
+    return candidate === stripped || (stripped.length > 12 && candidate.includes(stripped));
+  });
+}
+
+interface WrappedText {
+  lines: string[];
+  height: number;
+  lineHeight: number;
+}
+
+interface QuestionLayout {
+  questionLines: WrappedText;
+  optionLines: WrappedText[];
+  selectedIndex: number;
+  customAnswer: WrappedText | null;
+  totalHeight: number;
+}
+
+class WordStylePdfBuilder {
+  public readonly doc: jsPDF;
+  private readonly pageWidth: number;
+  private readonly pageHeight: number;
+  private readonly contentWidth: number;
+  private y = PAGE.contentTop;
+  private headerLabel = "PROJECT BRIEF";
+  private footerText = "Generated by BriefReady";
+  public containsNonLatinNotice = false;
+
+  constructor(headerLabel: string) {
+    this.doc = new jsPDF({
+      orientation: "portrait",
+      unit: "pt",
+      format: "a4",
+      compress: true,
+    });
+    this.pageWidth = this.doc.internal.pageSize.getWidth();
+    this.pageHeight = this.doc.internal.pageSize.getHeight();
+    this.contentWidth = this.pageWidth - PAGE.marginX * 2;
+    this.headerLabel = headerLabel.toUpperCase();
+    this.doc.setProperties({
+      creator: "BriefReady",
+      author: "BriefReady",
+      subject: "Verified project brief",
+    });
+  }
+
+  private get bottomY(): number {
+    return Math.min(PAGE.contentBottom, this.pageHeight - 60);
+  }
+
+  private clean(value: string): string {
+    const text = normalizeTypography(value);
+    if (hasNonLatinText(value)) this.containsNonLatinNotice = true;
+    return text;
+  }
+
+  private setFont(style: FontStyle, size: number): void {
+    this.doc.setFont(FONT.body, style);
+    this.doc.setFontSize(size);
+  }
+
+  private wrapText(
+    text: string,
+    width: number,
+    size: number,
+    style: FontStyle = FONT.regular,
+    lineHeightMultiplier = 1.38
+  ): WrappedText {
+    this.setFont(style, size);
+    const cleaned = this.clean(text);
+    const lines = (this.doc.splitTextToSize(cleaned || " ", width) as string[]) || [" "];
+    const lineHeight = size * lineHeightMultiplier;
+    return {
+      lines: lines.length ? lines : [" "],
+      height: Math.max(1, lines.length) * lineHeight,
+      lineHeight,
+    };
+  }
+
+  private startNewPage(): void {
+    this.doc.addPage();
+    this.y = PAGE.contentTop;
+  }
+
+  private ensureSpace(height: number): void {
+    const availableHeight = this.bottomY - PAGE.contentTop;
+    if (height <= availableHeight && this.y + height > this.bottomY) {
+      this.startNewPage();
+    } else if (this.y >= this.bottomY - 1) {
+      this.startNewPage();
+    }
+  }
+
+  private drawText(
+    text: string,
+    x: number,
+    baselineY: number,
+    size: number,
+    style: FontStyle,
+    color: RGB,
+    options?: { align?: "left" | "center" | "right" }
+  ): void {
+    this.setFont(style, size);
+    this.doc.setTextColor(...color);
+    this.doc.text(this.clean(text), x, baselineY, options);
+  }
+
+  private drawWrappedLines(
+    lines: string[],
+    x: number,
+    size: number,
+    style: FontStyle,
+    color: RGB,
+    lineHeight: number,
+    firstBaselineOffset = 0
+  ): void {
+    let offset = 0;
+    let firstChunk = true;
+
+    while (offset < lines.length) {
+      const available = this.bottomY - this.y;
+      const baselineOffset = firstChunk ? firstBaselineOffset : 0;
+      const maxLines = Math.floor((available - baselineOffset) / lineHeight);
+
+      if (maxLines < 1) {
+        this.startNewPage();
+        firstChunk = false;
+        continue;
+      }
+
+      const chunk = lines.slice(offset, offset + maxLines);
+      this.setFont(style, size);
+      this.doc.setTextColor(...color);
+      this.doc.text(chunk, x, this.y + baselineOffset);
+      this.y += chunk.length * lineHeight;
+      offset += chunk.length;
+
+      if (offset < lines.length) {
+        this.startNewPage();
+        firstChunk = false;
+      }
+    }
+  }
+
+  public addDocumentHeader(title: string, subtitleLine: string): void {
+    const titleBlock = this.wrapText(title || "Project Brief", this.contentWidth, 20, FONT.bold, 1.2);
+    const subtitleBlock = this.wrapText(subtitleLine, this.contentWidth, 9, FONT.regular, 1.35);
+    const totalHeight = titleBlock.height + subtitleBlock.height + 27;
+    this.ensureSpace(totalHeight);
+
+    this.drawWrappedLines(
+      titleBlock.lines,
+      PAGE.marginX,
+      20,
+      FONT.bold,
+      PDF_THEME.navy,
+      titleBlock.lineHeight
+    );
+    this.y += 4;
+    this.drawWrappedLines(
+      subtitleBlock.lines,
+      PAGE.marginX,
+      9,
+      FONT.regular,
+      PDF_THEME.muted,
+      subtitleBlock.lineHeight
+    );
+    this.y += 10;
+
+    this.doc.setDrawColor(...PDF_THEME.border);
+    this.doc.setLineWidth(0.8);
+    this.doc.line(PAGE.marginX, this.y, this.pageWidth - PAGE.marginX, this.y);
+    this.doc.setDrawColor(...PDF_THEME.accent);
+    this.doc.setLineWidth(2.4);
+    this.doc.line(PAGE.marginX, this.y, PAGE.marginX + 58, this.y);
+    this.y += 18;
+  }
+
+  public addNonLatinBannerIfNeeded(texts: string[]): void {
+    if (!texts.some(hasNonLatinText)) return;
+    this.containsNonLatinNotice = true;
+    this.addNotice(
+      "Language note: this PDF uses jsPDF's built-in fonts. Some non-Latin scripts may require an embedded Unicode font or a browser-based PDF renderer for accurate shaping. Verify the exported document before sending it to a client."
+    );
+  }
+
+  private addNotice(text: string): void {
+    const wrapped = this.wrapText(text, this.contentWidth - 26, 8.5, FONT.italic, 1.35);
+    const boxHeight = wrapped.height + 16;
+    this.ensureSpace(boxHeight + 8);
+    this.doc.setFillColor(...PDF_THEME.warningPale);
+    this.doc.setDrawColor(240, 222, 190);
+    this.doc.roundedRect(PAGE.marginX, this.y, this.contentWidth, boxHeight, 5, 5, "FD");
+    this.doc.setFillColor(...PDF_THEME.warning);
+    this.doc.rect(PAGE.marginX, this.y, 3, boxHeight, "F");
+    this.y += 10;
+    this.drawWrappedLines(
+      wrapped.lines,
+      PAGE.marginX + 13,
+      8.5,
+      FONT.italic,
+      PDF_THEME.warning,
+      wrapped.lineHeight
+    );
+    this.y += 8;
+  }
+
+  public addSectionHeading(heading: string, meta?: string): void {
+    const height = 29;
+    this.ensureSpace(height + 13);
+    this.doc.setFillColor(...PDF_THEME.bluePale);
+    this.doc.roundedRect(PAGE.marginX, this.y, this.contentWidth, height, 4, 4, "F");
+    this.doc.setFillColor(...PDF_THEME.blue);
+    this.doc.rect(PAGE.marginX, this.y, 3, height, "F");
+
+    this.drawText(
+      heading,
+      PAGE.marginX + 13,
+      this.y + 19,
+      11.5,
+      FONT.bold,
+      PDF_THEME.navy
+    );
+    if (meta) {
+      this.drawText(
+        meta.toUpperCase(),
+        PAGE.marginX + this.contentWidth - 10,
+        this.y + 18,
+        7.5,
+        FONT.bold,
+        PDF_THEME.muted,
+        { align: "right" }
+      );
+    }
+    this.y += height + 11;
+  }
+
+  public addParagraph(
+    text: string,
+    opts: {
+      fontSize?: number;
+      bold?: boolean;
+      italic?: boolean;
+      indent?: number;
+      color?: RGB;
+      spaceAfter?: number;
+      width?: number;
+    } = {}
+  ): void {
+    if (!text?.trim()) return;
+    const size = opts.fontSize ?? 9.7;
+    const indent = opts.indent ?? 0;
+    const style: FontStyle = opts.bold
+      ? opts.italic
+        ? "bolditalic"
+        : "bold"
+      : opts.italic
+        ? "italic"
+        : "normal";
+    const color = opts.color ?? PDF_THEME.ink;
+    const width = opts.width ?? this.contentWidth - indent;
+    const wrapped = this.wrapText(text, width, size, style, 1.42);
+
+    this.drawWrappedLines(
+      wrapped.lines,
+      PAGE.marginX + indent,
+      size,
+      style,
+      color,
+      wrapped.lineHeight
+    );
+    this.y += opts.spaceAfter ?? 6;
+  }
+
+  public addBulletLine(text: string, indent = 13): void {
+    if (!text?.trim()) return;
+    const textX = PAGE.marginX + indent + 10;
+    const wrapped = this.wrapText(text, this.contentWidth - indent - 10, 9.7, FONT.regular, 1.42);
+    const totalHeight = wrapped.height + 5;
+    this.ensureSpace(totalHeight);
+    this.doc.setFillColor(...PDF_THEME.blue);
+    this.doc.circle(PAGE.marginX + indent + 2.5, this.y - 3.1, 1.8, "F");
+    this.drawWrappedLines(
+      wrapped.lines,
+      textX,
+      9.7,
+      FONT.regular,
+      PDF_THEME.ink,
+      wrapped.lineHeight
+    );
+    this.y += 5;
+  }
+
+  public addMetadataGrid(rows: Array<{ label: string; value: string }>): void {
+    const filtered = rows.filter((row) => row.label?.trim() && row.value?.trim());
+    if (!filtered.length) return;
+
+    const gap = 22;
+    const colWidth = (this.contentWidth - gap) / 2;
+    const rowGap = 11;
+
+    for (let i = 0; i < filtered.length; i += 2) {
+      const left = filtered[i];
+      const right = filtered[i + 1];
+      const leftLabel = this.wrapText(left.label.toUpperCase(), colWidth, 7.3, FONT.bold, 1.2);
+      const leftValue = this.wrapText(left.value, colWidth, 9.8, FONT.medium, 1.3);
+      const rightLabel = right
+        ? this.wrapText(right.label.toUpperCase(), colWidth, 7.3, FONT.bold, 1.2)
+        : null;
+      const rightValue = right
+        ? this.wrapText(right.value, colWidth, 9.8, FONT.medium, 1.3)
+        : null;
+      const cellHeight = Math.max(
+        leftLabel.height + 2 + leftValue.height,
+        rightLabel && rightValue ? rightLabel.height + 2 + rightValue.height : 0
+      );
+      this.ensureSpace(cellHeight + rowGap);
+      const rowStartY = this.y;
+
+      // Left cell
+      this.y = rowStartY;
+      this.drawWrappedLines(leftLabel.lines, PAGE.marginX, 7.3, FONT.bold, PDF_THEME.muted, leftLabel.lineHeight);
+      this.y += 2;
+      this.drawWrappedLines(leftValue.lines, PAGE.marginX, 9.8, FONT.medium, PDF_THEME.ink, leftValue.lineHeight);
+      const leftEndY = this.y;
+
+      // Right cell starts at the same baseline as the left cell.
+      let rightEndY = rowStartY;
+      if (right && rightLabel && rightValue) {
+        const rightX = PAGE.marginX + colWidth + gap;
+        this.y = rowStartY;
+        this.drawWrappedLines(rightLabel.lines, rightX, 7.3, FONT.bold, PDF_THEME.muted, rightLabel.lineHeight);
+        this.y += 2;
+        this.drawWrappedLines(rightValue.lines, rightX, 9.8, FONT.medium, PDF_THEME.ink, rightValue.lineHeight);
+        rightEndY = this.y;
+      }
+
+      this.y = Math.max(leftEndY, rightEndY) + rowGap;
+    }
+  }
+
+  private questionLayout(q: BriefQuestionForPdf): QuestionLayout {
+    const options = q.options ?? [];
+    const selectedIndex = findSelectedOptionIndex(options, q.chosenAnswer);
+    const questionLines = this.wrapText(q.question, this.contentWidth - 34, 10.2, FONT.bold, 1.35);
+    const optionTextWidth = this.contentWidth - 112;
+    const optionLines = options.map((option) =>
+      this.wrapText(optionTextWithoutPrefix(option), optionTextWidth, 9.2, FONT.regular, 1.34)
+    );
+    const customAnswer = q.chosenAnswer?.trim() && selectedIndex < 0
+      ? this.wrapText(q.chosenAnswer, this.contentWidth - 42, 9.1, FONT.bold, 1.35)
+      : null;
+
+    const optionsHeight = options.length
+      ? 17 + optionLines.reduce((sum, item) => sum + Math.max(23, item.height + 8), 0)
+      : 0;
+    const answerHeight = customAnswer
+      ? customAnswer.height + 29
+      : q.chosenAnswer?.trim()
+        ? 0
+        : 14;
+    // Mirrors the actual drawing increments, including inner padding. This
+    // reservation keeps a normal question card intact on one page.
+    const totalHeight = 40 + questionLines.height + optionsHeight + answerHeight + 12;
+    return { questionLines, optionLines, selectedIndex, customAnswer, totalHeight };
+  }
+
+  public addQuestionBlock(q: BriefQuestionForPdf, index: number): void {
+    const options = q.options ?? [];
+    const layout = this.questionLayout(q);
+    const questionNumber = q.number ?? index + 1;
+    const priority = q.priority?.trim();
+    const canFitOnOnePage = layout.totalHeight <= this.bottomY - PAGE.contentTop;
+
+    if (canFitOnOnePage) {
+      this.ensureSpace(layout.totalHeight + 3);
+      this.drawQuestionCard(q, questionNumber, priority, layout, options, true);
+      return;
+    }
+
+    // Very long question blocks are allowed to continue across pages. Each
+    // option remains an intact row whenever its own height fits on a page.
+    this.ensureSpace(48);
+    this.drawQuestionCard(q, questionNumber, priority, layout, options, false);
+  }
+
+  private drawQuestionCard(
+    q: BriefQuestionForPdf,
+    questionNumber: number,
+    priority: string | undefined,
+    layout: QuestionLayout,
+    options: string[],
+    drawOuterCard: boolean
+  ): void {
+    const startY = this.y;
+    const cardX = PAGE.marginX;
+    const cardW = this.contentWidth;
+    const padX = 13;
+    const innerX = cardX + padX;
+
+    if (drawOuterCard) {
+      this.doc.setFillColor(...PDF_THEME.white);
+      this.doc.setDrawColor(...PDF_THEME.border);
+      this.doc.setLineWidth(0.75);
+      this.doc.roundedRect(cardX, startY, cardW, layout.totalHeight, 5, 5, "FD");
+    }
+
+    this.y += 15;
+    this.drawText(
+      `QUESTION ${String(questionNumber).padStart(2, "0")}`,
+      innerX,
+      this.y,
+      7.8,
+      FONT.bold,
+      PDF_THEME.blue
+    );
+    if (priority) {
+      const priorityLabel = priority.toUpperCase().replace(/\s+PRIORITY$/, "");
+      this.drawText(
+        `${priorityLabel} PRIORITY`,
+        cardX + cardW - padX,
+        this.y,
+        7.3,
+        FONT.bold,
+        PDF_THEME.muted,
+        { align: "right" }
+      );
+    }
+
+    this.y += 17;
+    this.drawWrappedLines(
+      layout.questionLines.lines,
+      innerX,
+      10.2,
+      FONT.bold,
+      PDF_THEME.navy,
+      layout.questionLines.lineHeight
+    );
+    this.y += 8;
+
+    if (options.length) {
+      this.drawText("OPTIONS", innerX, this.y + 7, 7.2, FONT.bold, PDF_THEME.muted);
+      this.y += 17;
+
+      options.forEach((option, optionIndex) => {
+        const optionLayout = layout.optionLines[optionIndex];
+        const selected = optionIndex === layout.selectedIndex;
+        const rowHeight = Math.max(23, optionLayout.height + 8);
+        this.ensureSpace(rowHeight + 2);
+
+        const rowX = cardX + 8;
+        const rowW = cardW - 16;
+        const rowY = this.y - 2;
+
+        if (selected) {
+          this.doc.setFillColor(...PDF_THEME.bluePale);
+          this.doc.roundedRect(rowX, rowY, rowW, rowHeight, 3, 3, "F");
+          this.doc.setFillColor(...PDF_THEME.blue);
+          this.doc.rect(rowX, rowY, 2.5, rowHeight, "F");
+        }
+
+        const letter = String.fromCharCode(65 + (optionIndex % 26));
+        this.drawText(
+          `${letter}.`,
+          innerX + 4,
+          this.y + 12,
+          9.1,
+          FONT.bold,
+          selected ? PDF_THEME.blueDark : PDF_THEME.mutedDark
+        );
+
+        const optionText = optionTextWithoutPrefix(option);
+        const optionLines = this.wrapText(
+          optionText,
+          this.contentWidth - 112,
+          9.2,
+          selected ? FONT.bold : FONT.regular,
+          1.34
+        );
+        this.drawWrappedLines(
+          optionLines.lines,
+          innerX + 27,
+          9.2,
+          selected ? FONT.bold : FONT.regular,
+          PDF_THEME.ink,
+          optionLines.lineHeight,
+          0
+        );
+
+        if (selected) {
+          const tagW = 53;
+          const tagH = 13;
+          const tagX = cardX + cardW - padX - tagW;
+          const tagY = rowY + Math.max(4, (rowHeight - tagH) / 2);
+          this.doc.setFillColor(...PDF_THEME.blue);
+          this.doc.roundedRect(tagX, tagY, tagW, tagH, 3, 3, "F");
+          this.drawText("SELECTED", tagX + tagW / 2, tagY + 9, 6.1, FONT.bold, PDF_THEME.white, {
+            align: "center",
+          });
+        }
+
+        this.y = Math.max(this.y, rowY + rowHeight) + 2;
+      });
+    }
+
+    if (layout.customAnswer && q.chosenAnswer?.trim()) {
+      const answerHeight = layout.customAnswer.height + 19;
+      this.ensureSpace(answerHeight + 2);
+      this.doc.setFillColor(...PDF_THEME.successPale);
+      this.doc.setDrawColor(211, 232, 222);
+      this.doc.roundedRect(cardX + 8, this.y, cardW - 16, answerHeight, 4, 4, "FD");
+      this.drawText("CHOSEN ANSWER", innerX + 4, this.y + 11, 6.9, FONT.bold, PDF_THEME.success);
+      this.y += 23;
+      this.drawWrappedLines(
+        layout.customAnswer.lines,
+        innerX + 4,
+        9.1,
+        FONT.bold,
+        PDF_THEME.ink,
+        layout.customAnswer.lineHeight
+      );
+      this.y += 6;
+    } else if (!q.chosenAnswer?.trim()) {
+      this.ensureSpace(20);
+      this.drawText("ANSWER: TO BE CONFIRMED", innerX, this.y + 7, 7.2, FONT.bold, PDF_THEME.muted);
+      this.y += 14;
+    }
+
+    if (drawOuterCard) {
+      this.y = Math.max(this.y, startY + layout.totalHeight) + 11;
+    } else {
+      this.y += 11;
+    }
+  }
+
+  public addDecisionCard(item: AgreedClientDecision, index: number): void {
+    const title = `${index + 1}. ${item.decision}: ${item.answer}`;
+    const titleLayout = this.wrapText(title, this.contentWidth - 28, 9.8, FONT.bold, 1.35);
+    const detail = `Source: ${item.source}   |   Date: ${item.date}`;
+    const detailLayout = this.wrapText(detail, this.contentWidth - 28, 8.1, FONT.regular, 1.35);
+    const quoteText = item.quote?.trim() || "Quote: entered by freelancer";
+    const quoteLayout = this.wrapText(quoteText, this.contentWidth - 42, 8.5, FONT.italic, 1.35);
+    const cardHeight = titleLayout.height + detailLayout.height + quoteLayout.height + 35;
+    this.ensureSpace(cardHeight + 5);
+
+    const x = PAGE.marginX;
+    const w = this.contentWidth;
+    this.doc.setFillColor(...PDF_THEME.white);
+    this.doc.setDrawColor(...PDF_THEME.border);
+    this.doc.roundedRect(x, this.y, w, cardHeight, 5, 5, "FD");
+    this.doc.setFillColor(...PDF_THEME.success);
+    this.doc.rect(x, this.y, 3, cardHeight, "F");
+
+    this.y += 14;
+    this.drawWrappedLines(titleLayout.lines, x + 14, 9.8, FONT.bold, PDF_THEME.navy, titleLayout.lineHeight);
+    this.y += 3;
+    this.drawWrappedLines(detailLayout.lines, x + 14, 8.1, FONT.regular, PDF_THEME.muted, detailLayout.lineHeight);
+    this.y += 5;
+    this.drawWrappedLines(quoteLayout.lines, x + 14, 8.5, FONT.italic, PDF_THEME.mutedDark, quoteLayout.lineHeight);
+    this.y += 12;
+  }
+
+  public addQuotedItem(label: string, quote: string, index: number): void {
+    const titleLayout = this.wrapText(`${index + 1}. ${label}`, this.contentWidth - 28, 9.8, FONT.bold, 1.35);
+    const quoteLayout = this.wrapText(`Original request: "${quote}"`, this.contentWidth - 42, 8.6, FONT.italic, 1.35);
+    const cardHeight = titleLayout.height + quoteLayout.height + 29;
+    this.ensureSpace(cardHeight + 5);
+
+    const x = PAGE.marginX;
+    this.doc.setFillColor(...PDF_THEME.bluePale2);
+    this.doc.setDrawColor(...PDF_THEME.borderLight);
+    this.doc.roundedRect(x, this.y, this.contentWidth, cardHeight, 5, 5, "FD");
+    this.y += 13;
+    this.drawWrappedLines(titleLayout.lines, x + 13, 9.8, FONT.bold, PDF_THEME.navy, titleLayout.lineHeight);
+    this.y += 4;
+    this.drawWrappedLines(quoteLayout.lines, x + 13, 8.6, FONT.italic, PDF_THEME.mutedDark, quoteLayout.lineHeight);
+    this.y += 11;
+  }
+
+  public setFooterText(text: string): void {
+    this.footerText = text;
+  }
+
+  /** Draw a repeating branded header and footer after all pages are created. */
+  public addFooter(footerText?: string): void {
+    if (footerText) this.footerText = footerText;
+    const totalPages = this.doc.getNumberOfPages();
+
+    for (let page = 1; page <= totalPages; page += 1) {
+      this.doc.setPage(page);
+
+      // Repeating header
+      const logoX = PAGE.marginX;
+      const logoY = 25;
+      this.doc.setFillColor(...PDF_THEME.navy);
+      this.doc.roundedRect(logoX, logoY, 25, 25, 5, 5, "F");
+      this.drawText("BR", logoX + 12.5, logoY + 16.5, 9, FONT.bold, PDF_THEME.white, {
+        align: "center",
+      });
+      this.drawText("BriefReady", logoX + 34, logoY + 17, 13, FONT.bold, PDF_THEME.navy);
+      this.drawText(
+        this.headerLabel,
+        this.pageWidth - PAGE.marginX,
+        logoY + 16.5,
+        8.2,
+        FONT.bold,
+        PDF_THEME.mutedDark,
+        { align: "right" }
+      );
+
+      this.doc.setDrawColor(...PDF_THEME.border);
+      this.doc.setLineWidth(0.75);
+      this.doc.line(PAGE.marginX, 66, this.pageWidth - PAGE.marginX, 66);
+      this.doc.setDrawColor(...PDF_THEME.accent);
+      this.doc.setLineWidth(2.2);
+      this.doc.line(PAGE.marginX, 66, PAGE.marginX + 54, 66);
+
+      // Repeating footer
+      this.doc.setDrawColor(...PDF_THEME.border);
+      this.doc.setLineWidth(0.65);
+      this.doc.line(PAGE.marginX, PAGE.footerLineY, this.pageWidth - PAGE.marginX, PAGE.footerLineY);
+
+      const footer = this.clean(this.footerText);
+      const footerLines = this.doc.splitTextToSize(footer, this.contentWidth - 88) as string[];
+      const visibleFooterLines = footerLines.slice(0, 2);
+      this.setFont(FONT.regular, 7.2);
+      this.doc.setTextColor(...PDF_THEME.muted);
+      this.doc.text(visibleFooterLines, PAGE.marginX, PAGE.footerTextY);
+      this.drawText(
+        `Page ${page} of ${totalPages}`,
+        this.pageWidth - PAGE.marginX,
+        PAGE.footerTextY,
+        7.5,
+        FONT.bold,
+        PDF_THEME.mutedDark,
+        { align: "right" }
+      );
+    }
+  }
+}
+
+function buildSubtitle(parts: Array<string | undefined | null>): string {
+  return parts.map((part) => normalizeTypography(part ?? "")).filter(Boolean).join("   |   ");
+}
+
+export function buildStandardBriefPdfDoc(input: StandardBriefPdfInput): {
+  doc: jsPDF;
+  containsNonLatinNotice: boolean;
+} {
+  const b = new WordStylePdfBuilder("VERIFIED PROJECT BRIEF");
+  const subtitle = buildSubtitle([
+    input.clientName ? `Client: ${input.clientName}` : undefined,
+    input.projectType ? `Project type: ${input.projectType}` : undefined,
+    `Date: ${input.date}`,
+    input.version ? `Version: ${input.version}` : undefined,
+  ]);
+
+  b.doc.setProperties({ title: `${input.projectTitle || "Project"} - Verified Project Brief` });
+  b.addDocumentHeader(input.projectTitle || "Project Brief", subtitle);
+  b.addNonLatinBannerIfNeeded([
+    input.projectTitle,
+    input.date,
+    input.clientName ?? "",
+    input.projectType ?? "",
+    input.overviewSummary ?? "",
+    ...(input.metadata ?? []).flatMap((row) => [row.label, row.value]),
+    ...(input.confirmedDeliverables ?? []),
+    ...(input.responsibilitiesAndNotes ?? []),
+    ...(input.questions ?? []).flatMap((q) => [
+      q.question,
+      ...(q.options ?? []),
+      q.chosenAnswer ?? "",
+    ]),
+  ]);
+
+  b.addSectionHeading("Project overview");
+  b.addParagraph(
+    input.overviewSummary || "Scope summary pending final client confirmation.",
+    { fontSize: 9.8, spaceAfter: 11 }
+  );
+
+  const metadata = input.metadata ?? [];
+  if (metadata.length) b.addMetadataGrid(metadata);
+
+  b.addSectionHeading(
+    "Confirmed deliverables",
+    `${input.confirmedDeliverables?.length ?? 0} ITEMS`
+  );
+  if (!input.confirmedDeliverables?.length) {
+    b.addParagraph("No deliverables have been confirmed yet.", {
+      italic: true,
+      color: PDF_THEME.muted,
+      indent: 5,
+      spaceAfter: 8,
+    });
+  } else {
+    input.confirmedDeliverables.forEach((item) => b.addBulletLine(item));
+  }
+
+  if (input.responsibilitiesAndNotes?.length) {
+    b.addSectionHeading("Responsibilities, exclusions & notes");
+    input.responsibilitiesAndNotes.forEach((note) => b.addBulletLine(note));
+  }
+
+  if (input.questions?.length) {
+    b.addSectionHeading("Client questions & selected answers", `${input.questions.length} QUESTIONS`);
+    input.questions.forEach((question, index) => b.addQuestionBlock(question, index));
+  }
+
+  b.addFooter(
+    `Generated ${input.date} by BriefReady. Unanswered items remain subject to client confirmation.`
+  );
+  return { doc: b.doc, containsNonLatinNotice: b.containsNonLatinNotice };
 }
 
 export function buildAgreedBriefPdfDoc(input: AgreedBriefPdfInput): {
   doc: jsPDF;
   containsNonLatinNotice: boolean;
 } {
-  const doc = new jsPDF({ unit: "pt", format: "a4", orientation: "portrait" });
-  const margin = 48;
-  const width = doc.internal.pageSize.getWidth() - margin * 2;
-  let y = 54;
-  let containsNonLatinNotice = false;
+  const b = new WordStylePdfBuilder("AGREED PROJECT BRIEF");
+  b.doc.setProperties({ title: `${input.projectTitle || "Project"} - Agreed Brief` });
+  b.addDocumentHeader(
+    `${input.projectTitle || "Project Brief"} - Agreed Brief`,
+    buildSubtitle([`Date: ${input.date}`, `Version: ${input.version}`])
+  );
+  b.addNonLatinBannerIfNeeded([
+    input.projectTitle,
+    input.date,
+    input.version,
+    ...input.agreedWithClient.flatMap((item) => [
+      item.decision,
+      item.answer,
+      item.source,
+      item.date,
+      item.quote ?? "",
+    ]),
+    ...input.confirmedFromOriginal.flatMap((item) => [item.label, item.quote]),
+    ...input.stillToBeConfirmed,
+    ...(input.questions ?? []).flatMap((q) => [
+      q.question,
+      ...(q.options ?? []),
+      q.chosenAnswer ?? "",
+    ]),
+  ]);
 
-  const addSection = (title: string) => {
-    if (y > 760) {
-      doc.addPage();
-      y = 54;
-    }
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(13);
-    doc.text(title, margin, y);
-    y += 22;
-  };
-
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(20);
-  doc.text("Agreed Brief", margin, y);
-  y += 26;
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(10);
-  doc.text(`${input.projectTitle} • ${input.date} • ${input.version}`, margin, y);
-  y += 30;
-
-  addSection("Agreed with client");
-  for (const item of input.agreedWithClient) {
-    const result = writeAgreedText(doc, `${item.decision}: ${item.answer}`, margin, y, width);
-    containsNonLatinNotice ||= result.containsNonLatin;
-    y = result.y;
-    const metadata = writeAgreedText(doc, `Source: ${item.source} | Date: ${item.date}`, margin + 12, y, width - 12, 9);
-    containsNonLatinNotice ||= metadata.containsNonLatin;
-    y = metadata.y + 2;
-    const quote = writeAgreedText(doc, `Quote: “${item.quote}”`, margin + 12, y, width - 12, 9);
-    containsNonLatinNotice ||= quote.containsNonLatin;
-    y = quote.y + 10;
+  b.addSectionHeading(
+    "Agreed with the client",
+    `${input.agreedWithClient.length} DECISIONS`
+  );
+  if (!input.agreedWithClient.length) {
+    b.addParagraph("No client replies have been confirmed yet.", {
+      italic: true,
+      color: PDF_THEME.muted,
+      indent: 5,
+    });
+  } else {
+    input.agreedWithClient.forEach((item, index) => b.addDecisionCard(item, index));
   }
 
-  addSection("Confirmed from original request");
-  for (const item of input.confirmedFromOriginal) {
-    const result = writeAgreedText(doc, `• ${item.label}`, margin, y, width);
-    containsNonLatinNotice ||= result.containsNonLatin;
-    y = result.y;
-    const quote = writeAgreedText(doc, `Quote: “${item.quote}”`, margin + 12, y, width - 12, 9);
-    containsNonLatinNotice ||= quote.containsNonLatin;
-    y = quote.y + 10;
-  }
-
-  addSection("Still to be confirmed");
-  for (const item of input.stillToBeConfirmed) {
-    const result = writeAgreedText(doc, `• ${item}`, margin, y, width);
-    containsNonLatinNotice ||= result.containsNonLatin;
-    y = result.y + 4;
-  }
-
-  if (containsNonLatinNotice) {
-    doc.setFont("helvetica", "italic");
-    doc.setFontSize(9);
-    doc.text(
-      "Some non-Latin text is shown as a placeholder. View the original in BriefReady app.",
-      margin,
-      Math.min(y + 18, 790)
+  b.addSectionHeading(
+    "Confirmed from the original request",
+    `${input.confirmedFromOriginal.length} ITEMS`
+  );
+  if (!input.confirmedFromOriginal.length) {
+    b.addParagraph("No original-request items are listed.", {
+      italic: true,
+      color: PDF_THEME.muted,
+      indent: 5,
+    });
+  } else {
+    input.confirmedFromOriginal.forEach((item, index) =>
+      b.addQuotedItem(item.label, item.quote, index)
     );
   }
 
-  return { doc, containsNonLatinNotice };
+  b.addSectionHeading(
+    "Still to be confirmed",
+    `${input.stillToBeConfirmed.length} OPEN ITEMS`
+  );
+  if (!input.stillToBeConfirmed.length) {
+    b.addParagraph("No open items remain.", {
+      italic: true,
+      color: PDF_THEME.success,
+      indent: 5,
+    });
+  } else {
+    input.stillToBeConfirmed.forEach((item) => b.addBulletLine(`${item} - To be confirmed`));
+  }
+
+  if (input.questions?.length) {
+    b.addSectionHeading("Question & answer record", `${input.questions.length} QUESTIONS`);
+    input.questions.forEach((question, index) => b.addQuestionBlock(question, index));
+  }
+
+  b.addFooter(
+    `Recorded from client replies on ${input.date}. This document records clarifications and is not a signed agreement.`
+  );
+  return { doc: b.doc, containsNonLatinNotice: b.containsNonLatinNotice };
+}
+
+function adaptLegacyBriefPdfInput(input: LegacyBriefPdfInput): StandardBriefPdfInput {
+  const responsibilitiesAndNotes = [
+    ...input.brief.clientResponsibilities.map((item) => `Client responsibility: ${item}`),
+    input.exclusions.trim() ? `Exclusions / out of scope: ${input.exclusions.trim()}` : "",
+    input.notes.trim() ? `Freelancer notes: ${input.notes.trim()}` : "",
+  ].filter(Boolean);
+
+  return {
+    projectTitle: input.brief.projectType || "Project Brief",
+    date: new Date().toISOString().slice(0, 10),
+    clientName: input.clientName,
+    projectType: input.brief.projectType,
+    overviewSummary: input.brief.summary,
+    metadata: [
+      { label: "Timeline", value: input.brief.timeline },
+      { label: "Budget", value: input.brief.budget },
+      { label: "Detected language", value: input.detectedLanguage },
+      { label: "Output language", value: input.outputLanguage },
+    ],
+    confirmedDeliverables: input.deliverables.map((item) => item.text),
+    responsibilitiesAndNotes,
+    questions: input.questions.map((question, index) => ({
+      number: index + 1,
+      question: question.question,
+      options: question.options,
+      chosenAnswer: input.selectedAnswers?.[question.id],
+      priority: question.priority,
+    })),
+  };
+}
+
+export function exportBriefToPdf(input: StandardBriefPdfInput): void;
+export function exportBriefToPdf(input: LegacyBriefPdfInput): void;
+export function exportBriefToPdf(
+  input: StandardBriefPdfInput | LegacyBriefPdfInput
+): void {
+  const standardInput = "brief" in input
+    ? adaptLegacyBriefPdfInput(input)
+    : input;
+  const { doc } = buildStandardBriefPdfDoc(standardInput);
+  const slug = cleanFileName(standardInput.projectTitle || "project-brief");
+  doc.save(`${slug || "briefready"}-brief.pdf`);
 }
 
 export function exportAgreedBriefToPdf(input: AgreedBriefPdfInput): void {
   const { doc } = buildAgreedBriefPdfDoc(input);
-  doc.save("briefready-agreed-brief.pdf");
+  const slug = cleanFileName(input.projectTitle || "agreed-brief");
+  const version = cleanFileName(input.version || "latest");
+  doc.save(`${slug || "briefready"}-agreed-brief-${version || "latest"}.pdf`);
 }
+
+/*
+ * IMPORTANT FONT NOTE
+ * -------------------
+ * This module keeps the existing jsPDF approach and uses Helvetica by default.
+ * jsPDF's built-in fonts are not full Unicode fonts. If clients can enter Hindi,
+ * Marathi, or other complex scripts, embed suitable fonts and verify shaping,
+ * ligatures, and line wrapping. For reliable complex-script rendering, prefer
+ * generating the PDF from HTML/CSS using Chromium (Playwright/Puppeteer) with
+ * web fonts loaded and print CSS applied.
+ */

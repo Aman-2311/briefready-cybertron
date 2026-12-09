@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import Link from "next/link";
 import {
   Activity,
   Bookmark,
@@ -343,6 +344,13 @@ export function AppShell({
                 Guide
               </button>
             )}
+
+            <Link
+              href="/"
+              className="text-sm font-medium underline-offset-4 hover:underline"
+            >
+              Product tour
+            </Link>
 
             {/* Focus Mode Toggle */}
             <button
