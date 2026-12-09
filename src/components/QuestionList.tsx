@@ -313,7 +313,7 @@ export function QuestionList({
           <button
             type="button"
             onClick={() => setIsLinkModalOpen(true)}
-            className="btn-secondary rounded-pill px-4 py-2 text-sm font-medium"
+            className="answer-link-cta rounded-pill px-4 py-2 text-sm font-semibold text-white shadow-md transition-colors"
           >
             Create answer link
           </button>

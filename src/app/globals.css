@@ -345,8 +345,33 @@
 }
 
 /* Opaque pill surfaces keep workbench tab labels readable over theme backdrops. */
+.answer-link-cta {
+  border: 1px solid #c2410c;
+  background-color: #ea580c;
+  color: #ffffff;
+  outline-color: #f97316;
+}
+
+.answer-link-cta:hover:not(:disabled) {
+  background-color: #c2410c;
+}
+
+.answer-link-cta:focus-visible {
+  outline: 2px solid #f97316;
+  outline-offset: 2px;
+}
+
 .workbench-tab {
   background-color: rgba(255, 255, 255, 0.92);
+}
+
+[data-theme="editorial"] .answer-link-cta {
+  background-color: #1e3a5f;
+  border-color: #152b47;
+}
+
+[data-theme="editorial"] .answer-link-cta:hover:not(:disabled) {
+  background-color: #152b47;
 }
 
 [data-theme="editorial"] .workbench-tab,
@@ -636,4 +661,16 @@ aside,
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* Keep the featured answer-link CTA blue in Editorial even with glass-pill defaults. */
+[data-theme="editorial"] button.answer-link-cta {
+  background-color: #1e3a5f !important;
+  border-color: #152b47 !important;
+  color: #ffffff !important;
+}
+
+[data-theme="editorial"] button.answer-link-cta:hover:not(:disabled),
+[data-theme="editorial"] button.answer-link-cta:active:not(:disabled) {
+  background-color: #152b47 !important;
 }
