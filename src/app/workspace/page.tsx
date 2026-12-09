@@ -727,10 +727,10 @@ function WorkspaceApp() {
                               setActiveTab(tab.id);
                             }
                           }}
-                          className={`min-h-[44px] shrink-0 border-b-2 px-3 text-[14px] font-semibold transition-colors ${
+                          className={`workbench-tab min-h-[44px] shrink-0 rounded-control border border-border px-3 text-[14px] font-semibold shadow-sm transition-colors ${
                             isSelected
                               ? "border-brand text-brand"
-                              : "border-transparent text-secondary hover:text-ink"
+                              : "border-transparent text-body hover:text-ink"
                           }`}
                         >
                           {tab.label}
@@ -788,10 +788,10 @@ function WorkspaceApp() {
                                 setActiveTab(tab.id);
                                 setMobileTab(tab.id);
                               }}
-                              className={`min-h-[44px] border-b-2 px-4 text-[15px] font-semibold transition-colors ${
+                              className={`workbench-tab min-h-[44px] rounded-control border border-border px-4 text-[15px] font-semibold shadow-sm transition-colors ${
                                 isSelected
                                   ? "border-brand text-brand"
-                                  : "border-transparent text-secondary hover:text-ink"
+                                  : "border-transparent text-body hover:text-ink"
                               }`}
                             >
                               {tab.label}

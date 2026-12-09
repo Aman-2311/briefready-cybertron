@@ -344,6 +344,20 @@
   color: var(--color-brand-hover);
 }
 
+/* Opaque pill surfaces keep workbench tab labels readable over theme backdrops. */
+.workbench-tab {
+  background-color: rgba(255, 255, 255, 0.92);
+}
+
+[data-theme="editorial"] .workbench-tab,
+[data-theme="minimal"] .workbench-tab {
+  background-color: rgba(255, 255, 255, 0.92);
+}
+
+[data-theme="dark"] .workbench-tab {
+  background-color: rgba(18, 14, 12, 0.96);
+}
+
 .btn-icon {
   display: inline-flex;
   align-items: center;

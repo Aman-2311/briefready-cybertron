@@ -100,23 +100,23 @@ export function RecordReplyPanel({ questions, onApply }: RecordReplyPanelProps) 
   }
 
   return (
-    <section className="rounded-card border p-4 space-y-4">
+    <section className="rounded-card border border-border bg-surface p-4 space-y-4 text-body">
       <div>
-        <h3 className="text-base font-semibold">Record client reply</h3>
-        <p className="text-xs opacity-75">
+        <h3 className="text-base font-semibold text-ink">Record client reply</h3>
+        <p className="text-xs text-secondary">
           Paste the client&apos;s reply below. Nothing is saved until you review and click Apply.
         </p>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
-          <label className="block text-xs font-medium mb-1">
+          <label className="mb-1 block text-xs font-medium text-secondary">
             Source (required)
           </label>
           <select
             value={source}
             onChange={(e) => setSource(e.target.value as ReplySource)}
-            className="w-full rounded-lg border px-3 py-2 text-sm"
+            className="w-full rounded-lg border border-border-strong bg-page px-3 py-2 text-sm text-body"
             required
           >
             <option value="">Select source…</option>
@@ -129,18 +129,18 @@ export function RecordReplyPanel({ questions, onApply }: RecordReplyPanelProps) 
         </div>
 
         <div>
-          <label className="block text-xs font-medium mb-1">Date</label>
+          <label className="mb-1 block text-xs font-medium text-secondary">Date</label>
           <input
             type="date"
             value={date}
             onChange={(e) => setDate(e.target.value)}
-            className="w-full rounded-lg border px-3 py-2 text-sm"
+            className="w-full rounded-lg border border-border-strong bg-page px-3 py-2 text-sm text-body"
           />
         </div>
       </div>
 
       <div>
-        <label className="block text-xs font-medium mb-1">
+        <label className="mb-1 block text-xs font-medium text-secondary">
           Client reply text
         </label>
         <textarea
@@ -151,7 +151,7 @@ export function RecordReplyPanel({ questions, onApply }: RecordReplyPanelProps) 
             setAppliedCount(null);
           }}
           placeholder="Paste WhatsApp/email reply (e.g. Code: 1a 2b or 1) Deadline: b) within 1 month)"
-          className="w-full rounded-lg border px-3 py-2 text-sm"
+          className="w-full rounded-lg border border-border-strong bg-page px-3 py-2 text-sm text-body placeholder:text-muted"
         />
       </div>
 
@@ -209,7 +209,7 @@ export function RecordReplyPanel({ questions, onApply }: RecordReplyPanelProps) 
                               [row.n]: "accept",
                             }));
                           }}
-                          className="mt-1 block w-full rounded border px-2 py-1 text-xs"
+                          className="mt-1 block w-full rounded border border-border-strong bg-page px-2 py-1 text-xs text-body"
                         >
                           <option value="">Select option…</option>
                           {q.options.map((opt, idx) => (
@@ -239,7 +239,7 @@ export function RecordReplyPanel({ questions, onApply }: RecordReplyPanelProps) 
                             className={`rounded px-2 py-1 ${
                               decision === "accept"
                                 ? "bg-emerald-600 text-white"
-                                : "border"
+                                : "border border-border-strong bg-surface text-ink hover:bg-surface-subtle"
                             }`}
                           >
                             Accept
@@ -255,7 +255,7 @@ export function RecordReplyPanel({ questions, onApply }: RecordReplyPanelProps) 
                             className={`rounded px-2 py-1 ${
                               decision === "skip"
                                 ? "bg-neutral-700 text-white"
-                                : "border"
+                                : "border border-border-strong bg-surface text-ink hover:bg-surface-subtle"
                             }`}
                           >
                             Skip
@@ -272,8 +272,8 @@ export function RecordReplyPanel({ questions, onApply }: RecordReplyPanelProps) 
       )}
 
       {parsed && parsed.unmatched.length > 0 && (
-        <div className="rounded-lg border p-3 space-y-2">
-          <p className="text-xs font-semibold">
+        <div className="space-y-2 rounded-lg border border-border bg-surface-subtle p-3 text-body">
+          <p className="text-xs font-semibold text-ink">
             Unmatched text (never auto-applied — optionally attach as a note)
           </p>
           {parsed.unmatched.map((seg, idx) => {
@@ -281,7 +281,7 @@ export function RecordReplyPanel({ questions, onApply }: RecordReplyPanelProps) 
             return (
               <label
                 key={idx}
-                className="flex items-start gap-2 text-xs cursor-pointer"
+                className="flex cursor-pointer items-start gap-2 text-xs text-body"
               >
                 <input
                   type="checkbox"
@@ -312,7 +312,7 @@ export function RecordReplyPanel({ questions, onApply }: RecordReplyPanelProps) 
           Apply
         </button>
         {appliedCount !== null && (
-          <span className="text-xs text-emerald-700">
+          <span className="text-xs text-confirmed-text">
             Applied {appliedCount} confirmed answer(s).
           </span>
         )}
