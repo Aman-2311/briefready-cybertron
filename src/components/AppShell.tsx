@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { BrandLogo } from "./BrandLogo";
 import { FooterModals, type FooterModalType } from "./FooterModals";
+import { ThemeBackdrop } from "./ThemeBackdrop";
 import type { ThemeMode, WorkspaceSettings } from "@/lib/workspaceStore";
 
 export type AppPageId =
@@ -214,6 +215,8 @@ export function AppShell({
 
   return (
     <div className="flex min-h-screen bg-page text-body">
+      <ThemeBackdrop theme={theme} />
+
       {/* Desktop Persistent Sidebar (hidden in Focus Mode) */}
       {!focusMode && (
         <aside
@@ -241,7 +244,7 @@ export function AppShell({
       )}
 
       {/* Main Column: Top Bar + Page Body + Footer */}
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="relative z-10 flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-border bg-surface px-4 sm:px-6">
           {/* Left: Mobile Menu + Search Bar */}
           <div className="flex min-w-0 flex-1 items-center gap-2.5">
