@@ -1,4 +1,4 @@
-/* Strictly scoped to /welcome via CSS Modules — zero global leakage */
+/* Strictly scoped to the landing page via CSS Modules — zero global leakage */
 
 .lpRoot {
   --lp-bg: var(--bg-canvas, #fafaf9);
@@ -20,6 +20,18 @@
   scroll-behavior: smooth;
   font-family: inherit;
   -webkit-font-smoothing: antialiased;
+}
+
+.lpChatFrame,
+.lpStepCard,
+.lpWidgetBox,
+.lpRankCard,
+.lpSliderShell,
+.lpUseCard,
+.lpFeatureItem {
+  background: rgba(255, 255, 255, 0.78);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
 }
 
 /* First-load animated loader */

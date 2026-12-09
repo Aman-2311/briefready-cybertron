@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   ArrowLeft,
@@ -28,7 +29,6 @@ import {
   loadContacts,
   loadSavedBriefs,
   loadScopeVersions,
-  loadStoredTheme,
   loadWorkspaceSettings,
   clearScopeVersions,
   saveBriefToHistory,
@@ -68,6 +68,7 @@ import {
   SettingsView,
 } from "@/components/SettingsAndIntegrations";
 import rawExamples from "../../../data/examples.json";
+import { hasWorkspaceEntry } from "@/lib/landingGate";
 
 const EXAMPLES: Record<ExampleKey, unknown> = rawExamples;
 
@@ -82,11 +83,11 @@ const PROJECT_LABELS: Record<AuditResult["projectType"], string> = {
 type WorkbenchTab = "review" | "brief" | "questions";
 type MobileTab = "original" | WorkbenchTab;
 
-export default function HomePage() {
+function WorkspaceApp() {
   // Multi-page navigation & shell state
   const [activePage, setActivePage] = useState<AppPageId>("workbench");
   const [showSplash, setShowSplash] = useState(true);
-  const [theme, setTheme] = useState<ThemeMode>("editorial");
+  const [theme, setTheme] = useState<ThemeMode>("minimal");
   const [focusMode, setFocusMode] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [tourStep, setTourStep] = useState<number | null>(null);
@@ -134,7 +135,6 @@ export default function HomePage() {
       const storedContacts = loadContacts();
       const storedSettings = loadWorkspaceSettings();
       const storedScopeVersions = loadScopeVersions();
-      const storedTheme = loadStoredTheme();
 
       setSavedBriefs(storedBriefs);
       setContacts(storedContacts);
@@ -146,14 +146,6 @@ export default function HomePage() {
         setShowSplash(false);
       }
 
-      if (storedTheme) {
-        setTheme(storedTheme);
-      } else if (
-        typeof window !== "undefined" &&
-        window.matchMedia?.("(prefers-color-scheme: dark)").matches
-      ) {
-        setTheme("dark");
-      }
     }, 0);
 
     return () => clearTimeout(timer);
@@ -1019,4 +1011,18 @@ export default function HomePage() {
       <SpotlightTour stepIndex={tourStep} onStepChange={setTourStep} />
     </>
   );
+}
+
+export default function HomePage() {
+  const router = useRouter();
+  const workspaceAllowed = hasWorkspaceEntry();
+
+  useEffect(() => {
+    if (!hasWorkspaceEntry()) {
+      router.replace("/");
+    }
+  }, [router]);
+
+  if (!workspaceAllowed) return null;
+  return <WorkspaceApp />;
 }

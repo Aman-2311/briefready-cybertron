@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { grantWorkspaceEntry } from "@/lib/landingGate";
 import styles from "./landing.module.css";
 
 const LiveVagueDemo = dynamic(
@@ -302,7 +303,11 @@ export function LandingPage() {
           <a href="#try-live" className={styles.lpBtnGhost}>
             Live Demo
           </a>
-          <Link href="/workspace" className={styles.lpBtnPrimary}>
+          <Link
+            href="/workspace"
+            className={styles.lpBtnPrimary}
+            onClick={grantWorkspaceEntry}
+          >
             Get Started
           </Link>
         </div>
@@ -327,7 +332,11 @@ export function LandingPage() {
                   Marathi—before work begins.
                 </p>
                 <div>
-                  <Link href="/workspace" className={styles.lpBtnPrimary}>
+                  <Link
+                    href="/workspace"
+                    className={styles.lpBtnPrimary}
+                    onClick={grantWorkspaceEntry}
+                  >
                     Get Started →
                   </Link>
                 </div>
@@ -516,7 +525,11 @@ export function LandingPage() {
                 Open BriefReady in your browser. No login, no setup.
               </p>
               <div style={{ marginTop: "2rem" }}>
-                <Link href="/workspace" className={styles.lpBtnPrimary}>
+                <Link
+                  href="/workspace"
+                  className={styles.lpBtnPrimary}
+                  onClick={grantWorkspaceEntry}
+                >
                   Get Started →
                 </Link>
               </div>
