@@ -55,20 +55,27 @@ export function AnswerLinkModal({
   }
 
   return (
-    <div className="relative z-40 mt-2 flex justify-start">
+    <div
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-[3px]"
+      role="presentation"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
       <div
         role="dialog"
+        aria-modal="true"
         aria-label="Share answer link"
-        className="w-full max-w-sm rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-4 shadow-xl space-y-3"
+        className="answer-link-modal-panel w-full max-w-lg space-y-4 rounded-2xl border border-slate-200 bg-white p-5 text-slate-900 shadow-2xl"
       >
         {/* Upper half: small BriefReady logo + title + short description */}
         <div className="space-y-2">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <span className="flex h-6 w-6 items-center justify-center rounded-md bg-[var(--brand)] text-[11px] font-bold text-white">
+              <span className="flex h-7 w-7 items-center justify-center rounded-md bg-slate-900 text-[11px] font-bold text-white">
                 BR
               </span>
-              <span className="text-sm font-semibold text-[var(--text-ink)]">
+              <span className="text-base font-bold text-slate-900">
                 BriefReady Link
               </span>
             </div>
@@ -76,26 +83,26 @@ export function AnswerLinkModal({
               type="button"
               onClick={onClose}
               aria-label="Close"
-              className="rounded-md px-2 py-0.5 text-xs text-[var(--text-secondary)] hover:bg-[var(--bg-surface-subtle)]"
+              className="rounded-md px-2 py-1 text-sm font-semibold text-slate-500 hover:bg-slate-100 hover:text-slate-900"
             >
               ✕
             </button>
           </div>
 
-          <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+          <p className="text-sm leading-relaxed text-slate-700">
             Send this link on WhatsApp so your client can tap their answers on
             their phone and send back a reply.
           </p>
         </div>
 
         {/* Below upper half: generated link shown in blue */}
-        <div className="rounded-lg border border-[var(--border-color)] bg-[var(--bg-surface-subtle)] px-3 py-2">
+        <div className="rounded-lg border border-slate-300 bg-slate-50 px-3 py-2">
           {encoded ? (
             <p className="break-all font-mono text-xs font-medium text-blue-600 dark:text-blue-400">
               {encoded.url}
             </p>
           ) : (
-            <p className="text-xs text-[var(--text-muted)]">
+            <p className="text-xs text-slate-500">
               Add at least one question to generate a link.
             </p>
           )}
