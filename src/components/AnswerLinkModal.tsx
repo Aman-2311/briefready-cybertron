@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   buildAnswerLinkPayload,
   encodeAnswerLink,
@@ -54,9 +55,9 @@ export function AnswerLinkModal({
     window.setTimeout(() => setCopied(false), 2000);
   }
 
-  return (
+  const modal = (
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-[3px]"
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-white/25 p-4 backdrop-blur-xl"
       role="presentation"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
@@ -148,4 +149,6 @@ export function AnswerLinkModal({
       </div>
     </div>
   );
+
+  return typeof document === "undefined" ? null : createPortal(modal, document.body);
 }
