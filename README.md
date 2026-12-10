@@ -28,7 +28,7 @@
 
 | Home and input | Review result |
 |---|---|
-| <PLACEHOLDER: add `docs/assets/screenshot-home.png`> | <PLACEHOLDER: add `docs/assets/screenshot-review.png`> |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshot-home-dark.png"><img src="docs/assets/screenshot-home.png" alt="BriefReady home screen with a pasted client request" width="420"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshot-review-dark.png"><img src="docs/assets/screenshot-review.png" alt="BriefReady review showing Confirmed, Unclear and Missing items with quotes" width="420"></picture> |
 
 ## Problem and users
 
@@ -236,5 +236,5 @@ No `LICENSE` file was present in the repository at the time of inspection. Runti
 - Reworded browser voice privacy language because the app cannot guarantee browser-vendor processing.
 - Limited import claims to `.txt`, `.md`, `.eml`, PNG, JPEG/JPG, and WEBP, matching the code.
 - Added the `/answer` route, workspace gate, rule-only fallback, exact limits, and actual test count.
-- No screenshot files were found. Add these exact files under `docs/assets/` before presenting: `screenshot-home.png` and `screenshot-review.png`.
+- Light and dark screenshots are stored under `docs/assets/`: `screenshot-home.png`, `screenshot-home-dark.png`, `screenshot-review.png`, and `screenshot-review-dark.png`.
 - Remaining placeholders: live demo URL, three roadmap items, development-tool disclosure, and team names/roles.
