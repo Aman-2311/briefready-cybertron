@@ -53,8 +53,8 @@ export function BeforeAfterSlider() {
             <span className={styles.lpVagueMark}>modern</span> bakery website{" "}
             <span className={styles.lpVagueMark}>quickly</span>. Add menu and order
             button. Need it{" "}
-            <span className={styles.lpVagueMark}>before festival</span>.{" "}
-            <span className={styles.lpVagueMark}>Budget not problem</span>.&rdquo;
+            <span className={styles.lpVagueMark}>before the festival</span>.{" "}
+            <span className={styles.lpVagueMark}>Budget is not a problem</span>.&rdquo;
           </p>
         </div>
       </div>

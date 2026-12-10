@@ -22,14 +22,14 @@ const BeforeAfterSlider = dynamic(
 );
 
 const PROBLEM_MESSAGE =
-  "make me moder fashon desiner landoing page fast, modern look, budget not problem, need before festival";
+  "Make me a modern fashion designer landing page fast, clean look, budget is not a problem, need it before the festival.";
 
 const PROBLEM_VAGUE_TERMS = [
-  "moder",
+  "modern",
   "fast",
-  "modern look",
-  "budget not problem",
-  "before festival",
+  "clean look",
+  "budget is not a problem",
+  "before the festival",
 ];
 
 const WORKFLOW_STEPS = [
@@ -42,7 +42,7 @@ const WORKFLOW_STEPS = [
   {
     index: "02",
     title: "Detect vague words",
-    desc: "Spot risky phrases like “fast”, “modern”, or “budget flexible” instantly.",
+    desc: "Spot risky phrases like “fast,” “modern,” or “a flexible budget” instantly.",
     sample: "Flagged terms: “modern” (no style reference) · “quickly” (no launch date).",
   },
   {
@@ -94,7 +94,10 @@ const FEATURES_RECAP = [
 ];
 
 function renderHighlightedProblem(text: string) {
-  const regex = new RegExp(`(${PROBLEM_VAGUE_TERMS.join("|")})`, "gi");
+  const escapedTerms = PROBLEM_VAGUE_TERMS.map((term) =>
+    term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+  );
+  const regex = new RegExp(`\\b(${escapedTerms.join("|")})\\b`, "gi");
   const parts = text.split(regex);
   return parts.map((part, idx) => {
     const isVague = PROBLEM_VAGUE_TERMS.some(
@@ -337,7 +340,7 @@ export function LandingPage() {
                     className={styles.lpBtnPrimary}
                     onClick={grantWorkspaceEntry}
                   >
-                    Get Started →
+                    Get Started
                   </Link>
                 </div>
               </div>
@@ -530,7 +533,7 @@ export function LandingPage() {
                   className={styles.lpBtnPrimary}
                   onClick={grantWorkspaceEntry}
                 >
-                  Get Started →
+                  Get Started
                 </Link>
               </div>
             </RevealBlock>

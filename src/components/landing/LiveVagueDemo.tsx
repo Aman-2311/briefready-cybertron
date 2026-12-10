@@ -11,12 +11,12 @@ interface VagueRule {
 
 const VAGUE_RULES: VagueRule[] = [
   {
-    pattern: /\b(modern|moder|clean|simple|premium|nice|good looking|stylish)\b/gi,
+    pattern: /\b(modern|clean|simple|premium|nice|good looking|stylish)\b/gi,
     label: "Unclear visual style",
     question: "Can you share 1 or 2 reference websites whose layout you like?",
   },
   {
-    pattern: /\b(fast|quickly|jaldi|urgent|asap|before festival|soon)\b/gi,
+    pattern: /\b(fast|quickly|jaldi|urgent|asap|before the festival|soon)\b/gi,
     label: "Missing exact deadline",
     question: "What exact date do you need the first version live?",
   },
@@ -35,15 +35,15 @@ const VAGUE_RULES: VagueRule[] = [
 const SAMPLE_PROMPTS = [
   {
     label: "Bakery (English)",
-    text: "Need a modern website for my bakery fast. Budget not problem, need before festival.",
+    text: "I need a modern website for my bakery fast. Budget is not a problem; I need it before the festival.",
   },
   {
     label: "Fashion (Hinglish)",
-    text: "Mujhe jaldi ek modern fashion site chahiye, sab kuch simple aur premium look hona chahiye.",
+    text: "Mujhe jaldi ek modern fashion site chahiye; sab kuch simple aur premium look hona chahiye.",
   },
   {
     label: "Clinic (Marathi mix)",
-    text: "Mala urgent clinic website havi ahe, clean look aani booking form, budget flexible ahe.",
+    text: "Mala urgent clinic website havi ahe, clean look aani booking form; budget is flexible.",
   },
 ];
 
@@ -112,7 +112,7 @@ export function LiveVagueDemo() {
         className={styles.lpTextarea}
         value={input}
         onChange={(e) => setInput(e.target.value)}
-        placeholder="Type a client message with vague terms like modern, fast, or budget flexible..."
+        placeholder="Type a client message with vague terms like modern, fast, or a flexible budget..."
       />
 
       <div className={styles.lpDemoGrid}>
@@ -147,7 +147,7 @@ export function LiveVagueDemo() {
           ) : (
             <p style={{ margin: 0, fontSize: "0.92rem", color: "var(--lp-muted)" }}>
               No vague phrases detected yet. Try adding words like &ldquo;fast&rdquo;,
-              &ldquo;modern&rdquo;, or &ldquo;budget flexible&rdquo;.
+              &ldquo;modern&rdquo;, or &ldquo;a flexible budget&rdquo;.
             </p>
           )}
         </div>
