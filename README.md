@@ -215,19 +215,27 @@ Set `GOOGLE_GENERATIVE_AI_API_KEY` or `GEMINI_API_KEY` for Gemini and `GROQ_API_
 > - The workspace entry gate is client-side memory, not server authorization.
 > - Formal authenticated or signed client approval is not implemented.
 
-## Roadmap
+### Three Major Improvements in BriefReady
 
-1. <PLACEHOLDER: add your first Round 3 improvement.>
-2. <PLACEHOLDER: add your second Round 3 improvement.>
-3. <PLACEHOLDER: add your third Round 3 improvement.>
+1. Scope Change Detection & Version Tracking: Compares updated client requirements with the original project brief to identify newly added, removed, or modified features. Highlights scope changes, prevents misunderstandings, and maintains version history to track how project requirements evolve over time.
+
+2. Multi-Platform Chat Import & Consolidation: Allows users to manually export WhatsApp chats and email conversations and upload them to BriefReady. AI analyzes the conversations, extracts important requirements, deadlines, and client expectations, and combines everything into one structured project brief.
+
+3. Multilingual Language Support: Supports English, Hindi, and Hinglish conversations. Understands mixed-language inputs and converts informal communication into a clear, systematic, and professional project brief in English without losing the original meaning.
 
 ## AI and tools disclosure
 
 Product AI features use the AI SDK with Google Gemini and Groq. The repository also contains deterministic local analysis and rule-only fallback behavior. Development-tool disclosure: <PLACEHOLDER: add the AI tools used by the team to build this repository, if required by the hackathon.>
 
-## Team
+## Team Members & Roles
 
-<PLACEHOLDER: add team member names and roles.>
+1. Aman Singh – Backend Developer Responsible for complete backend development and server-side functionality.
+
+2. Mamta Yadav – Quality Assurance (QA) Responsible for testing, identifying bugs, and ensuring project quality.
+
+3. Anirudh Garve – Research & Presentation Lead Responsible for research, project documentation, and PPT preparation.
+
+4. Jay Eswalkar – Frontend & UI/UX Developer Responsible for frontend development, interface design, and user experience.
 
 ## Licences and credits
 
