@@ -217,11 +217,11 @@ Set `GOOGLE_GENERATIVE_AI_API_KEY` or `GEMINI_API_KEY` for Gemini and `GROQ_API_
 
 ### Three Major Improvements in BriefReady
 
-1. Scope Change Detection & Version Tracking: Compares updated client requirements with the original project brief to identify newly added, removed, or modified features. Highlights scope changes, prevents misunderstandings, and maintains version history to track how project requirements evolve over time.
+1. Scope Change Detection & Version Tracking: Compares updated client requirements with the original project brief to automatically identify newly added, removed, or modified features. It highlights changes in project scope, helps developers understand how client expectations have evolved, prevents misunderstandings, and maintains version history so users can track previous and updated project requirements.
 
-2. Multi-Platform Chat Import & Consolidation: Allows users to manually export WhatsApp chats and email conversations and upload them to BriefReady. AI analyzes the conversations, extracts important requirements, deadlines, and client expectations, and combines everything into one structured project brief.
+2. Chat Import & AI-Powered Requirement Extraction: Allows users to export client conversations from platforms like WhatsApp or email, manually convert them into PDF files, and upload those PDFs to BriefReady. The platform uses AI to analyze the uploaded conversations, understand the context, extract important project requirements, client expectations, deadlines, and requested changes, and organize all the scattered information into a comprehensive project brief. This reduces manual effort and ensures important details are not missed.
 
-3. Multilingual Language Support: Supports English, Hindi, and Hinglish conversations. Understands mixed-language inputs and converts informal communication into a clear, systematic, and professional project brief in English without losing the original meaning.
+3. Multilingual Language Support: Enables users to communicate with BriefReady in multiple languages, including English, Hindi, and Hinglish. The platform understands mixed-language conversations, extracts important information without losing the original context, and converts informal or multilingual inputs into a clear, systematic, and professional project brief in English. This makes BriefReady more accessible to users who are not comfortable communicating entirely in English.
 
 ## AI and tools disclosure
 
