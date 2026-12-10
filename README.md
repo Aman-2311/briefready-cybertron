@@ -26,9 +26,12 @@
 
 ## Screenshots
 
-| Home and input | Review result |
+| Dark theme — Home and input | Dark theme — Review result |
 |---|---|
-| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshot-home-dark.png"><img src="docs/assets/screenshot-home.png" alt="BriefReady home screen with a pasted client request" width="420"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshot-review-dark.png"><img src="docs/assets/screenshot-review.png" alt="BriefReady review showing Confirmed, Unclear and Missing items with quotes" width="420"></picture> |
+| <img src="docs/assets/screenshot-home-dark.png" alt="BriefReady dark theme home screen with a pasted client request" width="420"> | <img src="docs/assets/screenshot-review-dark.png" alt="BriefReady dark theme review showing Confirmed, Unclear and Missing items with quotes" width="420"> |
+| Minimal theme — Home and input | Minimal theme — Review result |
+|---|---|
+| <img src="docs/assets/screenshot-home.png" alt="BriefReady Minimal theme home screen with a pasted client request" width="420"> | <img src="docs/assets/screenshot-review.png" alt="BriefReady Minimal theme review showing Confirmed, Unclear and Missing items with quotes" width="420"> |
 
 ## Problem and users
 
