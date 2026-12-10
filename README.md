@@ -1,39 +1,240 @@
-# BriefReady — Client Request Auditor
+<p align="center">
+  <img src="docs/assets/banner.svg" alt="BriefReady banner" width="900">
+</p>
 
-> **From vague requests to verified project scope.**  
-> Built by **Team Cybertron** for **HackWithPune Round 2**.
+<h1 align="center">BriefReady</h1>
 
-**Live Demo:** https://briefready-cybertron.vercel.app  
-**Repository:** https://github.com/Aman-2311/briefready-cybertron
+<p align="center">Every requirement traced to the client's own words.</p>
 
----
+<p align="center">
+  <a href="https://github.com/Aman-2311/briefready-cybertron/actions/workflows/ci.yml"><img src="https://github.com/Aman-2311/briefready-cybertron/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
+  <img src="https://img.shields.io/badge/Next.js-16.5.1-000000" alt="Next.js 16.5.1">
+  <img src="https://img.shields.io/badge/TypeScript-5-3178C6" alt="TypeScript 5">
+</p>
 
-## Problem
-Freelancers and small studios routinely receive unstructured client messages across WhatsApp, email, and voice calls (*"make a modern site like Swiggy, simple, before the festival, low budget"*). Jumping straight into quoting or building from ambiguous requests causes scope creep, missed expectations, and unpaid rework.
+<p align="center">
+  Live demo: <PLACEHOLDER: confirm live demo URL> ·
+  <a href="#workflow">Workflow</a> ·
+  <a href="#features">Features</a> ·
+  <a href="#architecture">Architecture</a> ·
+  <a href="#privacy-and-security">Privacy</a> ·
+  <a href="#run-locally">Run locally</a>
+</p>
 
-## What BriefReady Does
-BriefReady audits messy client requests into **Confirmed Requirements**, **Unclear Wording & Contradictions**, **Missing Decisions**, **Prioritized Client Questions**, and an **Editable Project Brief + PDF** — without inventing requirements.
+> [!NOTE]
+> **At a glance:** BriefReady audits client requests, verifies evidence, ranks missing decisions, and builds an editable project brief. It is for freelancers and small studios; the client can answer selected questions through a shareable link. Its core rule is: **never present an assumption as a fact.**
 
-### Shipped Features
-* **Quote-Verified Evidence Engine (`verify.ts`):** Every AI-extracted claim is checked against the exact original client text. Unverified or fabricated quotes are automatically demoted to `Missing` (`Needs review`).
-* **3-Tier Resilient Backend (`llm.ts`):** Google Gemini (`gemini-3.5-flash-lite`) → automatic Groq failover (`openai/gpt-oss-20b`) → deterministic **Rule-Only** fallback so the app stays usable even if external AI APIs are down.
-* **Multilingual & Code-Mixed Analysis:** Accepts English, Hinglish, Hindi, and Marathi requests, preserves exact verbatim quotes in their original script, and outputs structured briefs/questions in the user's chosen language.
-* **Voice Input & Chat Import:** Dictate requests directly via browser microphone (Web Speech API: EN/Hinglish, Hindi, Marathi) or import & chronologically consolidate exported WhatsApp/email `.txt` threads.
-* **Interactive Scope Workbench:** Scope Readiness Meter, inline Add/Edit/Delete for prioritized questions, checkable Confirmed Deliverables (kept visibly separate from unconfirmed suggestions), Exclusions & Notes, one-click Copy, and **Start New Analysis** without refresh.
-* **Live Edited PDF Export (`pdfExport.ts`):** Generates a branded PDF directly from the user's *current* edited brief, checked deliverables, and edited questions.
-* **Privacy & Guardrails (`guard.ts`):** Stateless (no database logging of client text), per-IP rate limiting, prompt-injection delimiters (`<client_request>`), and automatic email/phone redaction before external LLM calls.
+## Screenshots
 
----
+| Home and input | Review result |
+|---|---|
+| <PLACEHOLDER: add `docs/assets/screenshot-home.png`> | <PLACEHOLDER: add `docs/assets/screenshot-review.png`> |
 
-## Architecture Pipeline
+## Problem and users
+
+| Person | Role |
+|---|---|
+| Client | Sends an unstructured request through text, chat, voice, or an image. |
+| Freelancer | Audits the request before quoting or building. |
+| BriefReady user | Uses the workspace to verify scope, ask questions, record replies, and export a brief. |
+
+| What the client wrote | What BriefReady can show |
+|---|---|
+| “Make a modern site before the festival.” | `Confirmed` only for evidence found in the request; “modern” and the date become `Unclear` or a question. |
+| “Add login and payments.” | A verified deliverable or feature when the quote matches; checklist gaps remain visible when details are missing. |
+| “Simple, low budget, like another app.” | Vague wording and scope tension become `Unclear`/`Missing` decisions instead of invented requirements. |
+
+## Workflow
+
+1. Open `/` and enter the workspace through a Get Started CTA.
+2. Paste, type, dictate, import supported text, or add a screenshot.
+3. Validate and normalize the request; email and phone patterns are masked for text AI calls.
+4. Run local vague-word, fact, project-type, tension, and checklist analysis.
+5. Try Gemini, then Groq, then deterministic rule-only analysis.
+6. Verify extracted quotes against the original request.
+7. Review ranked questions, client answers, and the editable brief.
+8. Export the standard or agreed PDF, Markdown, or JSON backup.
+
+```mermaid
+flowchart LR
+  A[Client request] --> B[Guard and local checks]
+  B --> C[Gemini or Groq]
+  C --> D[Quote verification]
+  D --> E[Questions and brief]
+  E --> F[Client answers]
+  F --> G[Scope version]
+  G --> H[PDF export]
+```
+
+## Features
+
+### Main
+
+| Feature | What it does |
+|---|---|
+| Evidence audit | Separates Confirmed, Unclear, and Missing decisions. |
+| Question ranking | Turns missing checklist decisions into prioritized questions. |
+| Editable brief | Builds a brief from confirmed items and supports edits to deliverables, responsibilities, exclusions, and notes. |
+| Client answer link | Encodes up to 12 questions in `/answer#d=...` and supports returned answers. |
+| Scope versions | Stores snapshots and compares deliverables, responsibilities, timeline, budget, and audit items. |
+| PDF export | Generates standard and agreed Word-style PDFs from current workspace data. |
+
+<details><summary>How the main features work</summary>
+
+`src/lib/verify.ts` checks every extracted quote against the original request. `src/lib/gaps.ts` combines verified items with deterministic facts, vague terms, tensions, and checklist requirements. `src/lib/questions.ts` ranks missing decisions. `src/lib/brief.ts` includes only Confirmed or Confirmed-by-client-reply items. `src/lib/answerLink.ts` compresses answer data with `lz-string`. `src/lib/scopeVersioning.ts` creates and compares snapshots. `src/lib/pdfExport.ts` uses jsPDF for local PDF creation.
+
+</details>
+
+### Supporting
+
+| Feature | What it does |
+|---|---|
+| Text input | Accepts 3–5,000 characters. |
+| Voice input | Uses browser Speech Recognition when available, with English, Hindi, and Marathi locales. |
+| Screenshot reader | Accepts PNG, JPEG/JPG, and WEBP images up to 5 MB. |
+| Text/chat import | Accepts `.txt`, `.md`, and `.eml`; WhatsApp-style messages are consolidated chronologically. |
+| WhatsApp copy | Formats up to 8 questions and adds “Not sure.” |
+| Client reply recording | Parses compact codes, full option text, conflicts, stale references, and unsure answers. |
+| Saved briefs and contacts | Stores validated records in browser localStorage; saved briefs are capped at 25. |
+
+<details><summary>Input and client-reply details</summary>
+
+The browser input adapters are in `src/components/PasteBox.tsx` and `src/components/SettingsAndIntegrations.tsx`. Chat consolidation is in `src/lib/chatImport.ts`. Reply parsing is in `src/lib/replyParser.ts`, and the client page is `src/app/answer/page.tsx`.
+
+</details>
+
+### Minor
+
+| Feature | What it does |
+|---|---|
+| Three themes | Provides Editorial, Minimal, and Dark; fresh workspace visits default to Minimal. |
+| Live Guide | Runs local hints after 20 characters with a 300 ms debounce. |
+| Focus mode | Hides workspace presentation chrome. |
+| Spotlight tour | Shows four guided steps for the workspace. |
+| Loading and empty states | Covers analysis progress, invalid links, unavailable voice, upload errors, and empty lists. |
+
+## How it avoids guessing
+
+1. `src/lib/guard.ts` normalizes input, enforces the 3–5,000 character limit, masks email and 10–13 digit phone patterns for text AI calls, and applies an in-memory rate limit.
+2. `src/lib/vague.ts`, `src/lib/prescan.ts`, `src/lib/detectType.ts`, and `data/checklists.json` run deterministic local checks.
+3. `src/lib/llm.ts` asks Gemini for structured output, then tries Groq if Gemini fails, while treating client content as untrusted.
+4. `src/lib/schema.ts` validates the structured extraction shape.
+5. `src/lib/verify.ts` checks each returned quote against the original request.
+6. `src/lib/gaps.ts` combines verified evidence with local facts, tensions, and checklist gaps.
+7. `src/lib/questions.ts` and `src/lib/brief.ts` create ranked questions and a template-built brief.
+
+> [!IMPORTANT]
+> The quote verifier does not accept a model statement merely because it sounds plausible. A quote must match the original request exactly or pass the implemented tolerant multi-word match; otherwise the item is demoted to `Missing` and is excluded from confirmed brief content.
+
+## Architecture
+
+```mermaid
+flowchart TD
+  UI[Next.js browser UI] --> Analyze["/api/analyze"]
+  UI --> Image["/api/extract-image"]
+  Analyze --> Guard[Guard and rate limit]
+  Guard --> Local[Local analysis modules]
+  Local --> AI[Gemini then Groq]
+  AI --> Verify[Quote verification]
+  Local --> Verify
+  AI --> Rules[Rule-only fallback]
+  Rules --> Verify
+  Verify --> Brief[Questions and brief]
+  Brief --> Store[(Browser localStorage)]
+  Brief --> Export[jsPDF and Markdown]
+  UI --> Answer["/answer hash link"]
+  Image --> Vision[Gemini Vision]
+```
+
+| Route | Input | Output and implementation |
+|---|---|---|
+| `POST /api/analyze` | JSON `{ text, outputLanguage? }` | `AuditResult` JSON after guard, local analysis, AI failover, quote verification, gap analysis, questions, brief construction, and Zod validation. |
+| `POST /api/extract-image` | Multipart `file` | `{ text, truncated }` after MIME/size checks and Gemini Vision extraction. |
+
+| Layer | Technology | Version |
+|---|---|---:|
+| Framework | Next.js | 16.5.1 |
+| UI | React / React DOM | 19.3.1 |
+| Language | TypeScript | `^5` |
+| AI SDK | `ai` | `^7.1.1` |
+| AI providers | `@ai-sdk/google`, `@ai-sdk/groq` | `^4.0.133`, `^4.0.91` |
+| Validation | Zod | `^4.6.7` |
+| PDF | jsPDF | `^4.2.1` |
+| Compression | lz-string | `^1.5.0` |
+| Testing | Vitest | `^5.1.2` |
+| Linting | ESLint / eslint-config-next | `^10` / `16.5.1` |
+
+## Privacy and security
+
+> [!IMPORTANT]
+> Text analysis sends the masked text copy to the configured AI providers. Uploaded screenshot bytes are sent to Gemini Vision and are not passed through the text PII masker. Provider retention is not controlled by this repository.
+
+> [!NOTE]
+> Saved briefs, contacts, settings, themes, scope versions, and project backups use browser localStorage. The repository contains no database integration for those records. The rate limiter is server memory only and is per server instance.
+
+- Email and 10–13 digit phone patterns are masked before text AI calls (`src/lib/guard.ts`).
+- Client text and image text are marked as untrusted in the model prompts (`src/lib/llm.ts`, `src/app/api/extract-image/route.ts`).
+- Zod validates checklist data, AI output, answer links, and final results.
+- Environment variables provide provider keys; they are not hard-coded.
+- `next.config.ts` configures `nosniff`, `DENY`, a strict-origin referrer policy, and a Permissions Policy.
+
+## Testing and CI
+
+The latest local verification passed:
 
 ```text
-Input (Paste / Mic / WhatsApp .txt)
-  └─> guard.ts (normalize, length cap, rate limit, PII redaction)
-        ├─> vague.ts (English/Hinglish/Hindi/Marathi vague lexicon)
-        ├─> prescan.ts (dates, budgets, scope contradictions)
-        ├─> detectType.ts (Zod-validated checklists.json + feature triggers)
-        └─> llm.ts (Gemini -> Groq -> Rule-Only, Zod Output.object)
-              └─> verify.ts (exact substring & Indic-safe quote verification)
-                    └─> gaps.ts -> questions.ts -> brief.ts (pure TS template)
-                          └─> UI Workbench + Live Edited PDF Export
+npm test       6 test files passed, 32 tests passed
+npm run lint   passed, exit 0
+```
+
+The GitHub Actions workflow also runs TypeScript type checking, linting, tests, and a production build (`.github/workflows/ci.yml`).
+
+## Run locally
+
+```bash
+npm install
+copy .env.example .env.local
+npm test
+npm run lint
+npm run dev
+```
+
+Set `GOOGLE_GENERATIVE_AI_API_KEY` or `GEMINI_API_KEY` for Gemini and `GROQ_API_KEY` for the fallback provider in `.env.local`. Without provider keys, text analysis can use rule-only mode; screenshot extraction requires Gemini credentials.
+
+## Known limitations
+
+> [!WARNING]
+> - Importers support only `.txt`, `.md`, and `.eml` text files, plus PNG/JPEG/JPG/WEBP screenshots.
+> - PDF generation uses built-in jsPDF fonts and warns that Hindi, Marathi, and other complex scripts may need embedded fonts.
+> - Rate limiting is in-memory and per server instance, not a distributed production limiter.
+> - AI availability depends on provider keys, provider errors, timeouts, and available quota.
+> - Voice input depends on browser Speech Recognition support and permissions.
+> - The workspace entry gate is client-side memory, not server authorization.
+> - Formal authenticated or signed client approval is not implemented.
+
+## Roadmap
+
+1. <PLACEHOLDER: add your first Round 3 improvement.>
+2. <PLACEHOLDER: add your second Round 3 improvement.>
+3. <PLACEHOLDER: add your third Round 3 improvement.>
+
+## AI and tools disclosure
+
+Product AI features use the AI SDK with Google Gemini and Groq. The repository also contains deterministic local analysis and rule-only fallback behavior. Development-tool disclosure: <PLACEHOLDER: add the AI tools used by the team to build this repository, if required by the hackathon.>
+
+## Team
+
+<PLACEHOLDER: add team member names and roles.>
+
+## Licences and credits
+
+No `LICENSE` file was present in the repository at the time of inspection. Runtime and development dependencies are listed in `package.json`; their respective licences should be reviewed before distribution.
+
+## README verification notes
+
+- Removed the unsupported “zero-storage” framing and replaced it with precise browser-storage and external-provider wording.
+- Reworded browser voice privacy language because the app cannot guarantee browser-vendor processing.
+- Limited import claims to `.txt`, `.md`, `.eml`, PNG, JPEG/JPG, and WEBP, matching the code.
+- Added the `/answer` route, workspace gate, rule-only fallback, exact limits, and actual test count.
+- No screenshot files were found. Add these exact files under `docs/assets/` before presenting: `screenshot-home.png` and `screenshot-review.png`.
+- Remaining placeholders: live demo URL, three roadmap items, development-tool disclosure, and team names/roles.

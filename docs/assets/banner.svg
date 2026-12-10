@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="300" viewBox="0 0 1200 300" role="img" aria-labelledby="title desc">
+  <title id="title">BriefReady</title>
+  <desc id="desc">BriefReady — Every requirement traced to the client's own words.</desc>
+  <rect width="1200" height="300" rx="24" fill="#faf7f2"/>
+  <rect x="88" y="74" width="16" height="150" rx="8" fill="#c2410c"/>
+  <text x="144" y="155" fill="#172036" font-family="Inter, system-ui, Arial, sans-serif" font-size="72" font-weight="700" letter-spacing="-2">BriefReady</text>
+  <text x="148" y="205" fill="#57534e" font-family="Inter, system-ui, Arial, sans-serif" font-size="24">Every requirement traced to the client's own words.</text>
+</svg>
