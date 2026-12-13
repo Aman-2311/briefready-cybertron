@@ -1,7 +1,45 @@
+
 import type { AuditItem, BriefDraft } from "./schema";
 import { getChecklists, type ProjectType } from "./detectType";
 
 const TBC = "To be confirmed";
+
+function isConfirmed(item: AuditItem): boolean {
+  return (
+    item.status === "Confirmed" ||
+    (
+      item.status === "Confirmed by client reply" &&
+      Boolean(item.answer?.trim())
+    )
+  );
+}
+
+function confirmedValue(
+  item: AuditItem,
+  preferQuote = false
+): string {
+  if (
+    item.status === "Confirmed by client reply" &&
+    item.answer?.trim()
+  ) {
+    return item.answer.trim();
+  }
+
+  return preferQuote
+    ? item.quote?.trim() || item.label
+    : item.label;
+}
+
+function describeDecision(item: AuditItem): string {
+  if (
+    item.status === "Confirmed by client reply" &&
+    item.answer?.trim()
+  ) {
+    return `${item.label}: ${item.answer.trim()}`;
+  }
+
+  return item.label;
+}
 
 export function groupConfirmedClientReplies(
   items: Array<{
@@ -14,10 +52,15 @@ export function groupConfirmedClientReplies(
   }>
 ) {
   const confirmedByReply = items.filter(
-    (item) => item.status === "Confirmed by client reply" && item.answer
+    (item) =>
+      item.status === "Confirmed by client reply" &&
+      item.answer?.trim()
   );
+
   const openItems = items.filter(
-    (item) => item.status === "Missing" || item.status === "Unclear"
+    (item) =>
+      item.status === "Missing" ||
+      item.status === "Unclear"
   );
 
   return {
@@ -29,59 +72,79 @@ export function groupConfirmedClientReplies(
   };
 }
 
-/**
- * Pure code template: fills the draft brief ONLY from verified Confirmed items.
- * Unconfirmed fields always default to "To be confirmed" so nothing is ever invented.
- */
 export function buildBriefDraft(
   projectType: ProjectType,
   items: AuditItem[]
 ): BriefDraft {
-  const projectLabel = getChecklists().projectTypes[projectType].label;
+  const projectLabel =
+    getChecklists().projectTypes[projectType].label;
 
-  const confirmed = items.filter(
-    (i) =>
-      i.status === "Confirmed" || i.status === "Confirmed by client reply"
-  );
+  const confirmed = items.filter(isConfirmed);
+
   const contextLabels = confirmed
-    .filter((i) => i.category === "context")
-    .map((i) => i.label);
+    .filter((item) => item.category === "context")
+    .map(describeDecision);
 
   const confirmedDeliverables = confirmed
-    .filter((i) => i.category === "deliverable" || i.category === "feature")
-    .map((i) => i.label);
+    .filter(
+      (item) =>
+        item.category === "deliverable" ||
+        item.category === "feature"
+    )
+    .map(describeDecision);
 
-  const confirmedDate = confirmed.find((i) => i.category === "date");
+  const confirmedDate = confirmed.find(
+    (item) => item.category === "date"
+  );
+
   const timeline = confirmedDate
-    ? confirmedDate.quote ?? confirmedDate.label
+    ? confirmedValue(confirmedDate, true)
     : TBC;
 
-  const confirmedBudget = confirmed.find(
-    (i) =>
-      i.category === "constraint" &&
-      /\b(budget|rs|inr|₹|\$|lakh|cost|price|k)\b/i.test(
-        `${i.label} ${i.quote ?? ""}`
-      )
-  );
+  const confirmedBudget = confirmed.find((item) => {
+    if (item.category !== "constraint") return false;
+
+    const text = `${item.label} ${item.quote ?? ""} ${
+      item.answer ?? ""
+    }`;
+
+    return (
+      /\b(budget|rs|inr|lakh|cost|price)\b/i.test(text) ||
+      /[₹$]\s*\d/.test(text)
+    );
+  });
+
   const budget = confirmedBudget
-    ? confirmedBudget.quote ?? confirmedBudget.label
+    ? confirmedValue(confirmedBudget, true)
     : TBC;
 
   const clientResponsibilities = confirmed
-    .filter((i) => i.category === "responsibility")
-    .map((i) => i.label);
+    .filter((item) => item.category === "responsibility")
+    .map(describeDecision);
 
   const openQuestions = items
-    .filter((i) => i.status === "Missing")
-    .slice(0, 6)
-    .map((i) => i.label);
+    .filter(
+      (item) =>
+        item.status === "Missing" ||
+        item.status === "Unclear"
+    )
+    .map((item) => item.label);
 
   const contextSuffix =
-    contextLabels.length > 0 ? ` (${contextLabels.join("; ")})` : "";
+    contextLabels.length > 0
+      ? ` (${contextLabels.join("; ")})`
+      : "";
+
   const summary =
     confirmedDeliverables.length > 0
-      ? `${projectLabel}${contextSuffix} with ${confirmedDeliverables.length} confirmed scope item(s); remaining decisions pending client confirmation.`
-      : `${projectLabel}${contextSuffix} — scope, timeline, and deliverables are pending client confirmation.`;
+      ? `${projectLabel}${contextSuffix} with ${
+          confirmedDeliverables.length
+        } confirmed scope item(s). ${
+          openQuestions.length > 0
+            ? "Remaining decisions pending client confirmation."
+            : "No outstanding requirement items identified."
+        }`
+      : `${projectLabel}${contextSuffix} — deliverables are pending confirmation.`;
 
   return {
     projectType: projectLabel,
@@ -90,7 +153,9 @@ export function buildBriefDraft(
     timeline,
     budget,
     clientResponsibilities:
-      clientResponsibilities.length > 0 ? clientResponsibilities : [TBC],
+      clientResponsibilities.length > 0
+        ? clientResponsibilities
+        : [TBC],
     openQuestions,
   };
 }
