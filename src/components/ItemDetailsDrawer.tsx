@@ -32,11 +32,16 @@ function StatusBadge({ item }: { item: AuditItem }) {
       </span>
     );
   }
-  if (item.status === "Confirmed") {
+  if (
+    item.status === "Confirmed" ||
+    item.status === "Confirmed by client reply"
+  ) {
     return (
       <span className="inline-flex h-6 items-center gap-1 rounded-pill border border-confirmed-border bg-confirmed-bg px-2.5 text-[12px] font-semibold text-confirmed-text">
         <Check className="h-3.5 w-3.5" aria-hidden="true" />
-        Confirmed
+        {item.status === "Confirmed by client reply"
+          ? "Confirmed by reply"
+          : "Confirmed"}
       </span>
     );
   }
@@ -278,20 +283,61 @@ export function ItemDetailsDrawer({
                 </h2>
               </div>
 
-              {/* Exact Verbatim Quote */}
-              <div className="space-y-1.5">
-                <p className="type-label text-secondary">Verbatim evidence</p>
-                {currentItem.quote ? (
-                  <blockquote className="type-mono-quote rounded-control border border-border border-l-[3px] border-l-brand bg-page p-3.5 text-body">
-                    &ldquo;{currentItem.quote}&rdquo;
-                  </blockquote>
-                ) : (
-                  <p className="type-small rounded-control border border-border bg-surface-subtle p-3 text-muted">
-                    No direct quote found in the client message. Kept out of
-                    confirmed deliverables until clarified.
-                  </p>
-                )}
-              </div>
+              {/* Requirement evidence */}
+<div className="space-y-1.5">
+  <p className="type-label text-secondary">
+    {currentItem.status === "Confirmed by client reply"
+      ? "Client reply evidence"
+      : "Verbatim evidence"}
+  </p>
+
+  {currentItem.status === "Confirmed by client reply" ? (
+    <div className="space-y-2">
+      <p className="type-body font-medium text-ink">
+        {currentItem.answer ?? "Answer not recorded"}
+      </p>
+
+      {currentItem.replyQuote ? (
+        <blockquote className="type-mono-quote rounded-control border border-border border-l-[3px] border-l-brand bg-page p-3.5 text-body">
+          &ldquo;{currentItem.replyQuote}&rdquo;
+        </blockquote>
+      ) : (
+        <p className="type-small text-muted">
+          No verbatim client reply was recorded.
+        </p>
+      )}
+
+      <p className="type-small text-muted">
+        Source: {currentItem.source ?? "Not recorded"}
+      </p>
+
+      {currentItem.date && (
+        <p className="type-small text-muted">
+          Date: {currentItem.date}
+        </p>
+      )}
+
+      {currentItem.quote && (
+        <div className="space-y-1">
+          <p className="type-label text-secondary">
+            Original request
+          </p>
+          <blockquote className="type-mono-quote rounded-control border border-border bg-page p-3 text-body">
+            &ldquo;{currentItem.quote}&rdquo;
+          </blockquote>
+        </div>
+      )}
+    </div>
+  ) : currentItem.quote ? (
+    <blockquote className="type-mono-quote rounded-control border border-border border-l-[3px] border-l-brand bg-page p-3.5 text-body">
+      &ldquo;{currentItem.quote}&rdquo;
+    </blockquote>
+  ) : (
+    <p className="type-small rounded-control border border-border bg-surface-subtle p-3 text-muted">
+      No direct quote found in the original client message.
+    </p>
+  )}
+</div>
 
               {/* Why it was flagged */}
               <div className="space-y-1.5">

@@ -476,18 +476,28 @@ function WorkspaceApp() {
   }
 
   function handleOpenSavedBrief(entry: SavedBriefEntry) {
-    if (!canLeaveProject()) return;
-    requestGeneration.current++;
-    pendingInsert.current = false;
-    setSaveFailed(false);
-    setProject(entry);
-    setIsEditingInput(false);
-    setActiveQuoteId(null);
-    setDrawerItemId(null);
-    setInputText(entry.result.originalText);
-    setOutputLanguage(entry.result.outputLanguage);
-    setActivePage("workbench");
-  }
+  if (!canLeaveProject()) return;
+
+  requestGeneration.current++;
+  pendingInsert.current = false;
+
+  setSaveFailed(false);
+  setErrorMessage(null);
+  setIsLoading(false);
+  setLoadingStage(0);
+
+  setProject(entry);
+  setIsEditingInput(false);
+  setActiveQuoteId(null);
+  setDrawerItemId(null);
+
+  setInputText(entry.result.originalText);
+  setOutputLanguage(entry.result.outputLanguage);
+
+  setActiveTab("review");
+  setMobileTab("review");
+  setActivePage("workbench");
+}
 
   const confirmedCount = result
     ? result.items.filter(
