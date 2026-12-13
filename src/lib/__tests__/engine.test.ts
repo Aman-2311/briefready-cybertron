@@ -3,6 +3,7 @@ import {
   clearSavedBriefs,
   deleteSavedBrief,
   loadContacts,
+  loadSavedBrief,
   loadSavedBriefs,
   loadStoredTheme,
   loadWorkspaceSettings,
@@ -10,6 +11,7 @@ import {
   saveContact,
   saveStoredTheme,
   saveWorkspaceSettings,
+  updateSavedBrief,
   type StorageLike,
 } from "../workspaceStore";
 import { describe, expect, it } from "vitest";
@@ -246,9 +248,8 @@ describe("workspaceStore (Saved Briefs, Contacts, Settings & Themes)", () => {
     };
   }
 
-  it("saves, deduplicates, deletes, and clears briefs and contacts in localStorage", () => {
-    const storage = createMemoryStorage();
-    const sample = AuditResultSchema.parse({
+  const key = "briefready_saved_briefs_v1";
+  const sample = AuditResultSchema.parse({
       originalText: "We need a bakery website with a menu page.",
       projectType: "website",
       mode: "gemini",
@@ -264,17 +265,16 @@ describe("workspaceStore (Saved Briefs, Contacts, Settings & Themes)", () => {
         clientResponsibilities: ["To be confirmed"],
         openQuestions: [],
       },
-    });
+  });
 
+  it("saves, deletes, and clears briefs and saves contacts in localStorage", () => {
+    const storage = createMemoryStorage();
     const afterSave = saveBriefToHistory(sample, "Rohan Bakery", storage);
     expect(afterSave).toHaveLength(1);
     expect(afterSave[0].clientName).toBe("Rohan Bakery");
     expect(loadSavedBriefs(storage)).toHaveLength(1);
 
-    const afterResave = saveBriefToHistory(sample, "Rohan Bakery", storage);
-    expect(afterResave).toHaveLength(1);
-
-    const afterDelete = deleteSavedBrief(afterResave[0].id, storage);
+    const afterDelete = deleteSavedBrief(afterSave[0].id, storage);
     expect(afterDelete).toHaveLength(0);
 
     saveBriefToHistory(sample, "Rohan Bakery", storage);
@@ -291,6 +291,106 @@ describe("workspaceStore (Saved Briefs, Contacts, Settings & Themes)", () => {
     );
     expect(contacts).toHaveLength(1);
     expect(loadContacts(storage)[0].company).toBe("Pune Bakes");
+  });
+
+  it("creates separate projects with identical requests and updates only the specified ID", () => {
+    const storage = createMemoryStorage();
+    const [first] = saveBriefToHistory(sample, "First", storage);
+    const [second] = saveBriefToHistory(sample, "Second", storage);
+    expect(first.id).not.toBe(second.id);
+    expect(loadSavedBriefs(storage)).toHaveLength(2);
+    const [updated] = updateSavedBrief(first.id, { title: "Revised" }, storage);
+    expect(updated).toMatchObject({ id: first.id, createdAt: first.createdAt, title: "Revised" });
+    expect(loadSavedBrief(second.id, storage)).toEqual(second);
+    expect(() => updateSavedBrief("unknown", {}, storage)).toThrow("not found");
+  });
+
+  it("round-trips a complete record and isolates scope versions", () => {
+    const storage = createMemoryStorage();
+    const [first] = saveBriefToHistory(sample, "First", storage);
+    const [second] = saveBriefToHistory(sample, "Second", storage);
+    const result = AuditResultSchema.parse({
+      ...sample,
+      brief: { ...sample.brief, summary: "Approved brief" },
+      items: [{
+        id: "menu", category: "deliverable", status: "Confirmed by client reply",
+        label: "Menu page", quote: null, start: null, end: null, note: null,
+        confidence: "high", why: "Client reply", answer: "Yes",
+        source: "Client's email (pasted)", date: "2026-12-14", replyQuote: "Yes, include menu",
+      }],
+      questions: [{
+        id: "q-menu", decisionKey: "menu", priority: "high", weight: 5,
+        question: "Include a menu?", why: "Confirm scope", options: ["Yes", "No"],
+        relatedQuote: null, linkedItemId: "menu",
+      }],
+    });
+    const changes = {
+      result,
+      deliverableCompletion: [true],
+      exclusions: "Online orders",
+      notes: "Client provides photos",
+      selectedAnswers: { "q-menu": "Yes" },
+      scopeVersions: [{
+        version: 1, createdAt: first.createdAt, label: "Approved scope",
+        sourceText: sample.originalText, items: result.items, brief: result.brief,
+        deliverables: [{ text: "Menu page", completed: true }],
+        exclusions: "Online orders", notes: "Client provides photos",
+      }],
+    };
+    updateSavedBrief(first.id, changes, storage);
+    expect(loadSavedBrief(first.id, storage)).toMatchObject({
+      ...changes, schemaVersion: 2, originalAnalysis: sample,
+    });
+    expect(loadSavedBrief(second.id, storage)?.scopeVersions).toEqual([]);
+  });
+
+  it("preserves legacy IDs and analysis without adopting global scope history", () => {
+    const storage = createMemoryStorage();
+    const savedAt = "2026-01-01T00:00:00.000Z";
+    const legacy = JSON.stringify([{ id: "legacy-id", savedAt, title: "Bakery", result: sample }]);
+    const globalKey = "briefready_scope_versions_v1";
+    storage.setItem(key, legacy);
+    storage.setItem(globalKey, JSON.stringify([{
+      version: 1, createdAt: savedAt, label: "Unassigned",
+      sourceText: sample.originalText, items: sample.items, brief: sample.brief, deliverables: [],
+    }]));
+    const globalHistory = storage.getItem(globalKey);
+    expect(loadSavedBrief("legacy-id", storage)).toMatchObject({
+      id: "legacy-id", savedAt, createdAt: savedAt, originalAnalysis: sample, result: sample,
+      deliverableCompletion: [false], exclusions: "", notes: "", selectedAnswers: {}, scopeVersions: [],
+    });
+    expect(storage.getItem(key)).toBe(legacy);
+    updateSavedBrief("legacy-id", { notes: "Updated" }, storage);
+    expect(loadSavedBrief("legacy-id", storage)?.notes).toBe("Updated");
+    expect(storage.getItem(globalKey)).toBe(globalHistory);
+  });
+
+  it("preserves malformed storage and skips invalid or unknown-version rows", () => {
+    const storage = createMemoryStorage();
+    storage.setItem(key, "{bad json");
+    expect(loadSavedBriefs(storage)).toEqual([]);
+    expect(() => saveBriefToHistory(sample, "Client", storage)).toThrow();
+    expect(storage.getItem(key)).toBe("{bad json");
+
+    const invalid = { id: "bad", savedAt: "yesterday", title: "Bad", result: {} };
+    const future = { ...invalid, id: "future", schemaVersion: 99, result: sample };
+    storage.setItem(key, JSON.stringify([invalid, future]));
+    const [saved] = saveBriefToHistory(sample, "Client", storage);
+    expect(loadSavedBriefs(storage)).toEqual([saved]);
+    expect(JSON.parse(storage.getItem(key) ?? "[]")).toEqual(
+      expect.arrayContaining([invalid, future])
+    );
+  });
+
+  it("reports failed writes without changing persisted history", () => {
+    const storage = createMemoryStorage();
+    const [saved] = saveBriefToHistory(sample, "Client", storage);
+    const before = storage.getItem(key);
+    const failing = { ...storage, setItem: () => { throw new Error("Quota exceeded"); } };
+    expect(() => saveBriefToHistory(sample, "Client", failing)).toThrow("Quota exceeded");
+    expect(() => updateSavedBrief(saved.id, { notes: "Unsaved" }, failing)).toThrow("Quota exceeded");
+    expect(() => saveBriefToHistory(sample, "Client", null)).toThrow("unavailable");
+    expect(storage.getItem(key)).toBe(before);
   });
 
   it("persists theme and workspace settings safely", () => {

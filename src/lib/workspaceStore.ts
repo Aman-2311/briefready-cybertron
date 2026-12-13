@@ -1,3 +1,4 @@
+import { z } from "zod";
 import {
   AuditItemSchema,
   BriefDraftSchema,
@@ -10,17 +11,54 @@ import type { BriefSnapshot } from "./scopeVersioning";
 
 export type ThemeMode = "editorial" | "minimal" | "dark";
 
-export interface SavedBriefEntry {
-  id: string;
-  savedAt: string;
-  title: string;
-  clientName: string;
+const legacyBriefSchema = z.object({
+  id: z.string().min(1),
+  savedAt: z.string(),
+  title: z.string(),
+  clientName: z.unknown().optional(),
+  result: AuditResultSchema,
+});
+
+const snapshotSchema = z.object({
+  version: z.number().int().positive(),
+  createdAt: z.string(),
+  label: z.string(),
+  sourceText: z.string(),
+  brief: BriefDraftSchema,
+  deliverables: z.array(z.object({ text: z.string(), completed: z.boolean() })),
+  items: z.array(AuditItemSchema),
+  exclusions: z.string().optional(),
+  notes: z.string().optional(),
+});
+
+const projectRecordSchema = legacyBriefSchema.extend({
+  schemaVersion: z.literal(2),
+  clientName: z.string(),
+  createdAt: z.string(),
+  originalAnalysis: AuditResultSchema,
+  // Indexed by result.brief.confirmedDeliverables. Reply evidence and the
+  // editable brief and questions already live in the current result.
+  deliverableCompletion: z.array(z.boolean()),
+  exclusions: z.string(),
+  notes: z.string(),
+  selectedAnswers: z.record(z.string(), z.string()),
+  scopeVersions: z.array(snapshotSchema),
+}).refine(
+  (entry) => entry.deliverableCompletion.length === entry.result.brief.confirmedDeliverables.length,
+  { path: ["deliverableCompletion"], message: "Completion must align with deliverables." }
+);
+
+type ProjectRecord = z.infer<typeof projectRecordSchema>;
+export type SavedBriefEntry = ProjectRecord & {
   projectType: AuditResult["projectType"];
   confirmedCount: number;
   unclearCount: number;
   missingCount: number;
-  result: AuditResult;
-}
+};
+
+type ProjectUpdate = Partial<Omit<
+  ProjectRecord, "id" | "schemaVersion" | "createdAt" | "savedAt" | "originalAnalysis"
+>>;
 
 export interface ClientContact {
   id: string;
@@ -46,7 +84,6 @@ const CONTACTS_KEY = "briefready_contacts_v1";
 const SETTINGS_KEY = "briefready_settings_v1";
 const THEME_KEY = "briefready_theme_v1";
 const SCOPE_VERSIONS_KEY = "briefready_scope_versions_v1";
-const MAX_SAVED_BRIEFS = 25;
 
 function isBriefSnapshot(value: unknown): value is BriefSnapshot {
   if (typeof value !== "object" || value === null) return false;
@@ -139,114 +176,143 @@ function buildTitleFromText(text: string): string {
   return `${singleLine.slice(0, 53)}...`;
 }
 
+function defaultsForResult(result: AuditResult) {
+  return {
+    deliverableCompletion: result.brief.confirmedDeliverables.map(() => false),
+    exclusions: "",
+    notes: "",
+    selectedAnswers: {},
+    scopeVersions: [],
+  };
+}
+
+function parseProject(value: unknown): ProjectRecord | null {
+  if (typeof value === "object" && value !== null && "schemaVersion" in value) {
+    const parsed = projectRecordSchema.safeParse(value);
+    return parsed.success ? parsed.data : null;
+  }
+  const legacy = legacyBriefSchema.safeParse(value);
+  if (!legacy.success) return null;
+  const { clientName, ...entry } = legacy.data;
+  return {
+    ...entry,
+    schemaVersion: 2,
+    clientName: typeof clientName === "string" && clientName.trim()
+      ? clientName : "Walk-in Client",
+    createdAt: entry.savedAt,
+    originalAnalysis: entry.result,
+    ...defaultsForResult(entry.result),
+  };
+}
+
+function readProjectEntries(storage: StorageLike): unknown[] {
+  const raw = storage.getItem(HISTORY_KEY);
+  return raw === null ? [] : z.array(z.unknown()).parse(JSON.parse(raw));
+}
+
+function visibleProjects(entries: unknown[]): SavedBriefEntry[] {
+  return entries.flatMap((value) => {
+    const record = parseProject(value);
+    if (!record) return [];
+    const { items, projectType } = record.result;
+    return [{
+      ...record,
+      projectType,
+      confirmedCount: items.filter(
+        (item) => (item.status === "Confirmed" || item.status === "Confirmed by client reply") &&
+          item.category !== "context"
+      ).length,
+      unclearCount: items.filter((item) => item.status === "Unclear").length,
+      missingCount: items.filter((item) => item.status === "Missing").length,
+    }];
+  });
+}
+
 export function loadSavedBriefs(
   storage: StorageLike | null = getDefaultStorage()
 ): SavedBriefEntry[] {
-  if (!storage) return [];
   try {
-    const raw = storage.getItem(HISTORY_KEY);
-    if (!raw) return [];
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-
-    const valid: SavedBriefEntry[] = [];
-    for (const entry of parsed) {
-      if (
-        typeof entry === "object" &&
-        entry !== null &&
-        "id" in entry &&
-        "savedAt" in entry &&
-        "title" in entry &&
-        "result" in entry
-      ) {
-        const record = entry as Record<string, unknown>;
-        const resultCheck = AuditResultSchema.safeParse(record.result);
-        if (
-          resultCheck.success &&
-          typeof record.id === "string" &&
-          typeof record.savedAt === "string" &&
-          typeof record.title === "string"
-        ) {
-          const items = resultCheck.data.items;
-          valid.push({
-            id: record.id,
-            savedAt: record.savedAt,
-            title: record.title,
-            clientName:
-              typeof record.clientName === "string" && record.clientName.trim()
-                ? record.clientName
-                : "Walk-in Client",
-            projectType: resultCheck.data.projectType,
-            confirmedCount: items.filter(
-              (i) =>
-                (i.status === "Confirmed" ||
-                  i.status === "Confirmed by client reply") &&
-                i.category !== "context"
-            ).length,
-            unclearCount: items.filter((i) => i.status === "Unclear").length,
-            missingCount: items.filter((i) => i.status === "Missing").length,
-            result: resultCheck.data,
-          });
-        }
-      }
-    }
-    return valid;
+    return storage ? visibleProjects(readProjectEntries(storage)) : [];
   } catch {
     return [];
   }
 }
 
-export function saveBriefToHistory(
+export function loadSavedBrief(
+  id: string,
+  storage: StorageLike | null = getDefaultStorage()
+): SavedBriefEntry | undefined {
+  return loadSavedBriefs(storage).find((entry) => entry.id === id);
+}
+
+// Mutations propagate validation and storage errors. Read the raw collection
+// so an unreadable collection cannot be overwritten and unrecognized rows survive.
+export function createSavedBrief(
   result: AuditResult,
   clientName = "Walk-in Client",
-  storage: StorageLike | null = getDefaultStorage()
+  storage: StorageLike | null = getDefaultStorage(),
+  scopeVersions: BriefSnapshot[] = []
 ): SavedBriefEntry[] {
-  const existing = loadSavedBriefs(storage);
-  const entry: SavedBriefEntry = {
-    id: `brief-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-    savedAt: new Date().toISOString(),
+  if (!storage) throw new Error("Project storage is unavailable.");
+  const entries = readProjectEntries(storage);
+  const timestamp = new Date().toISOString();
+  const entry = projectRecordSchema.parse({
+    ...defaultsForResult(result),
+    schemaVersion: 2,
+    id: globalThis.crypto.randomUUID(),
+    createdAt: timestamp,
+    savedAt: timestamp,
     title: buildTitleFromText(result.originalText),
     clientName: clientName.trim() || "Walk-in Client",
-    projectType: result.projectType,
-    confirmedCount: result.items.filter(
-      (i) =>
-        (i.status === "Confirmed" ||
-          i.status === "Confirmed by client reply") &&
-        i.category !== "context"
-    ).length,
-    unclearCount: result.items.filter((i) => i.status === "Unclear").length,
-    missingCount: result.items.filter((i) => i.status === "Missing").length,
+    originalAnalysis: result,
     result,
-  };
-
-  const deduped = existing.filter(
-    (item) => item.result.originalText !== result.originalText
-  );
-  const next = [entry, ...deduped].slice(0, MAX_SAVED_BRIEFS);
-
-  if (storage) {
-    try {
-      storage.setItem(HISTORY_KEY, JSON.stringify(next));
-    } catch {
-      // Ignore storage quota or private-mode restrictions
-    }
-  }
-  return next;
+    scopeVersions,
+  });
+  const next = [entry, ...entries];
+  storage.setItem(HISTORY_KEY, JSON.stringify(next));
+  return visibleProjects(next);
 }
+
+export function updateSavedBrief(
+  id: string,
+  patch: ProjectUpdate,
+  storage: StorageLike | null = getDefaultStorage()
+): SavedBriefEntry[] {
+  if (!storage) throw new Error("Project storage is unavailable.");
+  const entries = readProjectEntries(storage);
+  const index = entries.findIndex((value) => parseProject(value)?.id === id);
+  const existing = parseProject(entries[index]);
+  if (!existing) throw new Error("Saved project was not found.");
+
+  const entry = projectRecordSchema.parse({
+    ...existing,
+    ...patch,
+    id: existing.id,
+    schemaVersion: existing.schemaVersion,
+    originalAnalysis: existing.originalAnalysis,
+    createdAt: existing.createdAt,
+    savedAt: new Date().toISOString(),
+  });
+  const next = [entry, ...entries.filter((_, i) => i !== index)];
+  storage.setItem(HISTORY_KEY, JSON.stringify(next));
+  return visibleProjects(next);
+}
+
+/** Compatibility entry point for callers saving a new analysis. */
+export const saveBriefToHistory = createSavedBrief;
 
 export function deleteSavedBrief(
   id: string,
   storage: StorageLike | null = getDefaultStorage()
 ): SavedBriefEntry[] {
-  const next = loadSavedBriefs(storage).filter((entry) => entry.id !== id);
-  if (storage) {
-    try {
-      storage.setItem(HISTORY_KEY, JSON.stringify(next));
-    } catch {
-      // Ignore storage errors
-    }
+  if (!storage) return [];
+  try {
+    const next = readProjectEntries(storage).filter((entry) => parseProject(entry)?.id !== id);
+    storage.setItem(HISTORY_KEY, JSON.stringify(next));
+    return visibleProjects(next);
+  } catch {
+    return loadSavedBriefs(storage);
   }
-  return next;
 }
 
 export function clearSavedBriefs(

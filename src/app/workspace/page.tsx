@@ -28,11 +28,9 @@ import {
   DEFAULT_SETTINGS,
   loadContacts,
   loadSavedBriefs,
-  loadScopeVersions,
   loadWorkspaceSettings,
-  clearScopeVersions,
-  saveBriefToHistory,
-  saveScopeVersions,
+  createSavedBrief,
+  updateSavedBrief,
   saveStoredTheme,
   type ClientContact,
   type SavedBriefEntry,
@@ -94,6 +92,8 @@ function WorkspaceApp() {
 
   // Persisted browser-only workspace data
   const [savedBriefs, setSavedBriefs] = useState<SavedBriefEntry[]>([]);
+  const [projectId, setProjectId] = useState<string | null>(null);
+  const [saveFailed, setSaveFailed] = useState(false);
   const [contacts, setContacts] = useState<ClientContact[]>([]);
   const [settings, setSettings] = useState<WorkspaceSettings>(DEFAULT_SETTINGS);
   const [scopeVersions, setScopeVersions] = useState<BriefSnapshot[]>([]);
@@ -134,12 +134,10 @@ function WorkspaceApp() {
       const storedBriefs = loadSavedBriefs();
       const storedContacts = loadContacts();
       const storedSettings = loadWorkspaceSettings();
-      const storedScopeVersions = loadScopeVersions();
 
       setSavedBriefs(storedBriefs);
       setContacts(storedContacts);
       setSettings(storedSettings);
-      setScopeVersions(storedScopeVersions);
       setOutputLanguage(storedSettings.defaultOutputLanguage);
 
       if (!storedSettings.showSplashOnBoot) {
@@ -179,46 +177,65 @@ function WorkspaceApp() {
   function hydrateResult(
     next: AuditResult,
     shouldPersist = false,
-    versionBase?: BriefSnapshot[]
+    existing?: SavedBriefEntry
   ) {
+    let project = existing;
+    setSaveFailed(false);
+    if (shouldPersist) {
+      const deliverableCompletion = next.brief.confirmedDeliverables.map(
+        (text, index) => text === existing?.result.brief.confirmedDeliverables[index]
+          ? existing.deliverableCompletion[index] : false
+      );
+      const nextVersions = createNextSnapshot(existing?.scopeVersions ?? [], {
+        label: clientName.trim() || PROJECT_LABELS[next.projectType],
+        sourceText: next.originalText,
+        brief: next.brief,
+        deliverables: next.brief.confirmedDeliverables.map((text, index) => ({
+          text,
+          completed: deliverableCompletion[index],
+        })),
+        items: next.items,
+        exclusions: existing?.exclusions ?? "",
+        notes: existing?.notes ?? "",
+      });
+      try {
+        const name = clientName.trim() || "Walk-in Client";
+        const updated = existing
+          ? updateSavedBrief(existing.id, {
+              clientName: name,
+              result: next,
+              deliverableCompletion,
+              selectedAnswers: {},
+              scopeVersions: nextVersions,
+            })
+          : createSavedBrief(next, name, undefined, nextVersions);
+        project = updated[0];
+        setSavedBriefs(updated);
+      } catch {
+        setSaveFailed(true);
+      }
+    }
+    setProjectId(project?.id ?? null);
+    setScopeVersions(project?.scopeVersions ?? []);
     setIsEditingInput(false);
-    setSelectedAnswers({});
+    setSelectedAnswers(shouldPersist ? {} : project?.selectedAnswers ?? {});
     setResult(next);
     setLiveQuestions(next.questions);
     setDraft(next.brief);
     setDeliverables(
-      next.brief.confirmedDeliverables.map((text) => ({
+      next.brief.confirmedDeliverables.map((text, index) => ({
         text,
-        completed: false,
+        completed: text === project?.result.brief.confirmedDeliverables[index]
+          ? project.deliverableCompletion[index] : false,
       }))
     );
-    setExclusions("");
-    setNotes("");
+    setExclusions(project?.exclusions ?? "");
+    setNotes(project?.notes ?? "");
     setActiveQuoteId(null);
     setDrawerItemId(null);
     setActiveTab("review");
     setMobileTab("review");
 
-    if (shouldPersist) {
-      const nextVersions = createNextSnapshot(versionBase ?? scopeVersions, {
-        label: clientName.trim() || PROJECT_LABELS[next.projectType],
-        sourceText: next.originalText,
-        brief: next.brief,
-        deliverables: next.brief.confirmedDeliverables.map((text) => ({
-          text,
-          completed: false,
-        })),
-        items: next.items,
-        exclusions: "",
-        notes: "",
-      });
-      setScopeVersions(saveScopeVersions(nextVersions));
-      const updated = saveBriefToHistory(
-        next,
-        clientName.trim() || "Walk-in Client"
-      );
-      setSavedBriefs(updated);
-    }
   }
 
   function handleLoadExample(key: ExampleKey) {
@@ -228,15 +245,14 @@ function WorkspaceApp() {
       return;
     }
     setErrorMessage(null);
-    clearScopeVersions();
-    setScopeVersions([]);
     setInputText(parsed.data.originalText);
-    hydrateResult(parsed.data, true, []);
+    hydrateResult(parsed.data, true);
   }
 
   function handleNewRequest() {
     setActivePage("workbench");
-    clearScopeVersions();
+    setProjectId(null);
+    setSaveFailed(false);
     setScopeVersions([]);
     setInputText("");
     setIsEditingInput(false);
@@ -402,7 +418,7 @@ function WorkspaceApp() {
         return;
       }
 
-      hydrateResult(parsed.data, true);
+      hydrateResult(parsed.data, true, savedBriefs.find((entry) => entry.id === projectId));
     } catch {
       setErrorMessage(
         "Network error. Could not reach the server. Please retry."
@@ -511,12 +527,10 @@ function WorkspaceApp() {
   }
 
   function handleOpenSavedBrief(entry: SavedBriefEntry) {
-    clearScopeVersions();
-    setScopeVersions([]);
     setClientName(entry.clientName);
     setInputText(entry.result.originalText);
     setOutputLanguage(entry.result.outputLanguage);
-    hydrateResult(entry.result, false);
+    hydrateResult(entry.result, false, entry);
     setActivePage("workbench");
   }
 
@@ -575,6 +589,11 @@ function WorkspaceApp() {
         {/* PAGE 1: AUDIT WORKBENCH */}
         {activePage === "workbench" && (
           <div className="space-y-6">
+            {saveFailed && (
+              <p role="alert" className="text-sm text-red-600">
+                This analysis could not be saved to this browser. It is still open in the workbench.
+              </p>
+            )}
             {/* Landing / Input View (also shown when re-editing existing text) */}
             {(!result || isEditingInput) && !isLoading && (
               <div className="space-y-6">
@@ -963,6 +982,9 @@ function WorkspaceApp() {
             savedBriefs={savedBriefs}
             hasActiveBrief={Boolean(result && draft)}
             onImportTextToWorkbench={(text) => {
+              setProjectId(null);
+              setScopeVersions([]);
+              setSaveFailed(false);
               setInputText(text.slice(0, MAX_INPUT_CHARS));
               setResult(null);
               setActivePage("workbench");
