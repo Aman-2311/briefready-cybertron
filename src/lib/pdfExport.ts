@@ -72,6 +72,7 @@ export interface AgreedBriefPdfInput {
   confirmedFromOriginal: ConfirmedOriginalItem[];
   stillToBeConfirmed: string[];
   questions?: BriefQuestionForPdf[];
+  exclusions?: string;
 }
 
 type RGB = [number, number, number];
@@ -960,6 +961,7 @@ export function buildAgreedBriefPdfDoc(input: AgreedBriefPdfInput): {
     ]),
     ...input.confirmedFromOriginal.flatMap((item) => [item.label, item.quote]),
     ...input.stillToBeConfirmed,
+    input.exclusions ?? "",
     ...(input.questions ?? []).flatMap((q) => [
       q.question,
       ...(q.options ?? []),
@@ -995,6 +997,16 @@ export function buildAgreedBriefPdfDoc(input: AgreedBriefPdfInput): {
     input.confirmedFromOriginal.forEach((item, index) =>
       b.addQuotedItem(item.label, item.quote, index)
     );
+  }
+
+  if (input.exclusions?.trim()) {
+    b.addSectionHeading("Exclusions / Out of scope");
+
+    input.exclusions
+      .split(/\r?\n/)
+      .map((entry) => entry.trim())
+      .filter(Boolean)
+      .forEach((entry) => b.addBulletLine(entry));
   }
 
   b.addSectionHeading(

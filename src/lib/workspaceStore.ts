@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { buildBriefDraft } from "./brief";
 import { buildAnswerLinkPayload } from "./answerLink";
+import { deriveExclusions } from "./exclusions";
 import type { ConfirmedClientReply } from "./replyParser";
 import {
   AuditItemSchema,
@@ -196,7 +197,7 @@ function defaultsForResult(result: AuditResult) {
     sentQuestions: [],
     decisions: [],
     deliverableCompletion: result.brief.confirmedDeliverables.map(() => false),
-    exclusions: "",
+    exclusions: deriveExclusions(result.items),
     notes: "",
     selectedAnswers: {},
     scopeVersions: [],

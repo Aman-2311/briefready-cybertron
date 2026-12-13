@@ -1,6 +1,7 @@
 
 import type { AuditItem, BriefDraft } from "./schema";
 import { getChecklists, type ProjectType } from "./detectType";
+import { isExplicitExclusion } from "./exclusions";
 
 const TBC = "To be confirmed";
 
@@ -88,8 +89,9 @@ export function buildBriefDraft(
   const confirmedDeliverables = confirmed
     .filter(
       (item) =>
-        item.category === "deliverable" ||
-        item.category === "feature"
+        (item.category === "deliverable" ||
+          item.category === "feature") &&
+        !isExplicitExclusion(item)
     )
     .map(describeDecision);
 

@@ -55,6 +55,7 @@ import { QuestionList } from "@/components/QuestionList";
 import { RecordReplyPanel } from "@/components/RecordReplyPanel";
 import type { ConfirmedClientReply, ReplySource } from "@/lib/replyParser";
 import { buildBriefDraft } from "@/lib/brief";
+import { deriveExclusions } from "@/lib/exclusions";
 import { BriefEditor, formatBriefAsText } from "@/components/BriefEditor";
 import { ItemDetailsDrawer } from "@/components/ItemDetailsDrawer";
 import { ScopeVersionPanel } from "@/components/ScopeVersionPanel";
@@ -207,9 +208,22 @@ function WorkspaceApp() {
 
   function startAnalysis(next: AuditResult) {
     const versions = createNextSnapshot([], {
-      label: clientName.trim() || PROJECT_LABELS[next.projectType],
-      sourceText: next.originalText, brief: next.brief, items: next.items,
-      deliverables: next.brief.confirmedDeliverables.map((text) => ({ text, completed: false })),
+      label:
+        clientName.trim() ||
+        PROJECT_LABELS[next.projectType],
+
+      sourceText: next.originalText,
+      brief: next.brief,
+      items: next.items,
+
+      deliverables:
+        next.brief.confirmedDeliverables.map((text) => ({
+          text,
+          completed: false,
+        })),
+
+      exclusions: deriveExclusions(next.items),
+      notes: "",
     });
     pendingInsert.current = true;
     saveProject(newProjectRecord(next, clientName, versions));
@@ -261,9 +275,22 @@ function WorkspaceApp() {
 
   function handleResetBrief() {
     if (!project) return;
-    const brief = buildBriefDraft(project.result.projectType, project.result.items);
-    saveProject({ ...project, result: { ...project.result, brief }, exclusions: "", notes: "",
-      deliverableCompletion: brief.confirmedDeliverables.map(() => false) });
+    const brief = buildBriefDraft(
+      project.result.projectType,
+      project.result.items
+    );
+
+    saveProject({
+      ...project,
+
+      result: {
+        ...project.result,
+        brief,
+      },
+
+      deliverableCompletion:
+        brief.confirmedDeliverables.map(() => false),
+    });
   }
 
   function handleSelectQuote(id: string | null) {
@@ -535,6 +562,7 @@ function WorkspaceApp() {
           ),
         ]),
       ],
+      exclusions: project.exclusions,
     });
   }
 
