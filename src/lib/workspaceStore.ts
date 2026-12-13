@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { buildBriefDraft } from "./brief";
 import {
   AuditItemSchema,
   BriefDraftSchema,
@@ -247,14 +248,11 @@ export function loadSavedBrief(
 
 // Mutations propagate validation and storage errors. Read the raw collection
 // so an unreadable collection cannot be overwritten and unrecognized rows survive.
-export function createSavedBrief(
+export function newProjectRecord(
   result: AuditResult,
   clientName = "Walk-in Client",
-  storage: StorageLike | null = getDefaultStorage(),
   scopeVersions: BriefSnapshot[] = []
-): SavedBriefEntry[] {
-  if (!storage) throw new Error("Project storage is unavailable.");
-  const entries = readProjectEntries(storage);
+): SavedBriefEntry {
   const timestamp = new Date().toISOString();
   const entry = projectRecordSchema.parse({
     ...defaultsForResult(result),
@@ -268,9 +266,67 @@ export function createSavedBrief(
     result,
     scopeVersions,
   });
-  const next = [entry, ...entries];
+  return visibleProjects([entry])[0];
+}
+
+export function insertProjectRecord(project: SavedBriefEntry, storage = getDefaultStorage()) {
+  if (!storage) throw new Error("Project storage is unavailable.");
+  const entries = readProjectEntries(storage);
+  if (entries.some((row) => parseProject(row)?.id === project.id)) {
+    throw new Error("Project ID already exists.");
+  }
+  const next = [projectRecordSchema.parse(project), ...entries];
   storage.setItem(HISTORY_KEY, JSON.stringify(next));
   return visibleProjects(next);
+}
+
+export function createSavedBrief(
+  result: AuditResult,
+  clientName = "Walk-in Client",
+  storage: StorageLike | null = getDefaultStorage(),
+  scopeVersions: BriefSnapshot[] = []
+) {
+  return insertProjectRecord(newProjectRecord(result, clientName, scopeVersions), storage);
+}
+
+export function projectDeliverables(project: SavedBriefEntry) {
+  return project.result.brief.confirmedDeliverables.map((text, index) => ({
+    text, completed: project.deliverableCompletion[index],
+  }));
+}
+
+export function replaceDeliverables(project: SavedBriefEntry, rows: BriefSnapshot["deliverables"]) {
+  return {
+    ...project,
+    result: { ...project.result, brief: {
+      ...project.result.brief, confirmedDeliverables: rows.map((row) => row.text),
+    } },
+    deliverableCompletion: rows.map((row) => row.completed),
+  };
+}
+
+export function withAuditItems(project: SavedBriefEntry, items: AuditResult["items"]) {
+  const { result } = project;
+  const previous = buildBriefDraft(result.projectType, result.items);
+  const derived = buildBriefDraft(result.projectType, items);
+  const brief = { ...result.brief };
+  // Refresh generated fields only while the editor still matches their previous value.
+  for (const key of ["summary", "timeline", "budget"] as const) {
+    if (brief[key] === previous[key]) brief[key] = derived[key];
+  }
+  for (const key of ["clientResponsibilities", "openQuestions"] as const) {
+    if (JSON.stringify(brief[key]) === JSON.stringify(previous[key])) brief[key] = derived[key];
+  }
+  // Once a checklist is edited or checked, preserve its rows as a unit.
+  if (!project.deliverableCompletion.some(Boolean) &&
+      JSON.stringify(brief.confirmedDeliverables) === JSON.stringify(previous.confirmedDeliverables)) {
+    brief.confirmedDeliverables = derived.confirmedDeliverables;
+  }
+  return {
+    ...project, result: { ...result, items, brief },
+    deliverableCompletion: brief.confirmedDeliverables === result.brief.confirmedDeliverables
+      ? project.deliverableCompletion : brief.confirmedDeliverables.map(() => false),
+  };
 }
 
 export function updateSavedBrief(
@@ -291,8 +347,12 @@ export function updateSavedBrief(
     schemaVersion: existing.schemaVersion,
     originalAnalysis: existing.originalAnalysis,
     createdAt: existing.createdAt,
-    savedAt: new Date().toISOString(),
+    savedAt: existing.savedAt,
   });
+  if (JSON.stringify(entry) === JSON.stringify(projectRecordSchema.parse(existing))) {
+    return visibleProjects([entry, ...entries.filter((_, i) => i !== index)]);
+  }
+  entry.savedAt = new Date().toISOString();
   const next = [entry, ...entries.filter((_, i) => i !== index)];
   storage.setItem(HISTORY_KEY, JSON.stringify(next));
   return visibleProjects(next);

@@ -12,6 +12,11 @@ import {
   saveStoredTheme,
   saveWorkspaceSettings,
   updateSavedBrief,
+  newProjectRecord,
+  insertProjectRecord,
+  replaceDeliverables,
+  projectDeliverables,
+  withAuditItems,
   type StorageLike,
 } from "../workspaceStore";
 import { describe, expect, it } from "vitest";
@@ -391,6 +396,38 @@ describe("workspaceStore (Saved Briefs, Contacts, Settings & Themes)", () => {
     expect(() => updateSavedBrief(saved.id, { notes: "Unsaved" }, failing)).toThrow("Quota exceeded");
     expect(() => saveBriefToHistory(sample, "Client", null)).toThrow("unavailable");
     expect(storage.getItem(key)).toBe(before);
+  });
+
+  it("saves editor rows with their completion flags through reorder, deletion and reopen", () => {
+    const storage = createMemoryStorage();
+    const [saved] = saveBriefToHistory(sample, "First", storage);
+    const added = replaceDeliverables(saved, [
+      { text: "Menu", completed: true }, { text: "Delete", completed: true },
+      { text: "Menu", completed: false },
+    ]);
+    const rows = projectDeliverables(added);
+    const edited = replaceDeliverables(added, [rows[2], rows[0]]);
+    edited.result.brief.summary = "Manually agreed wording";
+    const updated = withAuditItems({ ...edited, notes: "My note", exclusions: "Delivery" }, []);
+    updateSavedBrief(saved.id, updated, storage);
+    const reopened = loadSavedBrief(saved.id, storage)!;
+    expect(projectDeliverables(reopened)).toEqual([rows[2], rows[0]]);
+    expect(reopened.result.brief.summary).toBe("Manually agreed wording");
+    expect(reopened).toMatchObject({ notes: "My note", exclusions: "Delivery", originalAnalysis: sample });
+  });
+
+  it("retries a failed first save with its edits and ID and preserves the source on reanalysis", () => {
+    const storage = createMemoryStorage();
+    const draft = { ...newProjectRecord(sample), notes: "Pending edit" };
+    const failing = { ...storage, setItem: () => { throw new Error("Quota"); } };
+    expect(() => insertProjectRecord(draft, failing)).toThrow("Quota");
+    expect(loadSavedBriefs(storage)).toHaveLength(0);
+    const [first] = insertProjectRecord(draft, storage);
+    expect(first).toMatchObject({ id: draft.id, notes: draft.notes });
+    const revised = newProjectRecord({ ...sample, originalText: "Revised request" });
+    insertProjectRecord(revised, storage);
+    updateSavedBrief(revised.id, { notes: "Separate revision" }, storage);
+    expect(loadSavedBrief(first.id, storage)).toEqual(first);
   });
 
   it("persists theme and workspace settings safely", () => {

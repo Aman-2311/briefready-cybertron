@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
@@ -13,23 +13,24 @@ import {
 } from "lucide-react";
 import {
   AuditResultSchema,
-  type AuditQuestion,
   type AuditResult,
-  type BriefDraft,
   type OutputLanguage,
 } from "@/lib/schema";
 import { MAX_INPUT_CHARS, MIN_INPUT_CHARS } from "@/lib/constants";
 import {
   exportAgreedBriefToPdf,
   exportBriefToPdf,
-  type DeliverableEntry,
 } from "@/lib/pdfExport";
 import {
   DEFAULT_SETTINGS,
   loadContacts,
   loadSavedBriefs,
   loadWorkspaceSettings,
-  createSavedBrief,
+  newProjectRecord,
+  insertProjectRecord,
+  replaceDeliverables,
+  withAuditItems,
+  projectDeliverables,
   updateSavedBrief,
   saveStoredTheme,
   type ClientContact,
@@ -39,7 +40,6 @@ import {
 } from "@/lib/workspaceStore";
 import {
   createNextSnapshot,
-  type BriefSnapshot,
 } from "@/lib/scopeVersioning";
 import { AppShell, type AppPageId } from "@/components/AppShell";
 import {
@@ -92,29 +92,29 @@ function WorkspaceApp() {
 
   // Persisted browser-only workspace data
   const [savedBriefs, setSavedBriefs] = useState<SavedBriefEntry[]>([]);
-  const [projectId, setProjectId] = useState<string | null>(null);
+  const [project, setProject] = useState<SavedBriefEntry | null>(null);
+  const pendingInsert = useRef(false);
+  const requestGeneration = useRef(0);
   const [saveFailed, setSaveFailed] = useState(false);
   const [contacts, setContacts] = useState<ClientContact[]>([]);
   const [settings, setSettings] = useState<WorkspaceSettings>(DEFAULT_SETTINGS);
-  const [scopeVersions, setScopeVersions] = useState<BriefSnapshot[]>([]);
+  const scopeVersions = project?.scopeVersions ?? [];
 
   // Workbench input & active audit state
   const [inputText, setInputText] = useState("");
   const [isEditingInput, setIsEditingInput] = useState(false);
-  const [clientName, setClientName] = useState("");
+  const [newClientName, setNewClientName] = useState("");
+  const clientName = project?.clientName ?? newClientName;
   const [outputLanguage, setOutputLanguage] =
     useState<OutputLanguage>("English");
-  const [result, setResult] = useState<AuditResult | null>(null);
-  const [liveQuestions, setLiveQuestions] = useState<AuditQuestion[]>([]);
-  const [selectedAnswers, setSelectedAnswers] = useState<Record<string, string>>({});
+  const result = project?.result ?? null;
+  const draft = result?.brief ?? null;
+  const liveQuestions = result?.questions ?? [];
+  const deliverables = project ? projectDeliverables(project) : [];
+  const selectedAnswers = project?.selectedAnswers ?? {};
+  const exclusions = project?.exclusions ?? "";
+  const notes = project?.notes ?? "";
 
-  // Lifted brief editor state so switching tabs preserves edits
-  const [draft, setDraft] = useState<BriefDraft | null>(null);
-  const [deliverables, setDeliverables] = useState<DeliverableEntry[]>([]);
-  const [exclusions, setExclusions] = useState("");
-  const [notes, setNotes] = useState("");
-
-  // Active tabs, quote spotlighting & keyboard details drawer
   const [activeTab, setActiveTab] = useState<WorkbenchTab>("review");
   const [mobileTab, setMobileTab] = useState<MobileTab>("review");
   const [activeQuoteId, setActiveQuoteId] = useState<string | null>(null);
@@ -174,63 +174,41 @@ function WorkspaceApp() {
     saveStoredTheme(next);
   }
 
-  function hydrateResult(
-    next: AuditResult,
-    shouldPersist = false,
-    existing?: SavedBriefEntry
-  ) {
-    let project = existing;
-    setSaveFailed(false);
-    if (shouldPersist) {
-      const deliverableCompletion = next.brief.confirmedDeliverables.map(
-        (text, index) => text === existing?.result.brief.confirmedDeliverables[index]
-          ? existing.deliverableCompletion[index] : false
-      );
-      const nextVersions = createNextSnapshot(existing?.scopeVersions ?? [], {
-        label: clientName.trim() || PROJECT_LABELS[next.projectType],
-        sourceText: next.originalText,
-        brief: next.brief,
-        deliverables: next.brief.confirmedDeliverables.map((text, index) => ({
-          text,
-          completed: deliverableCompletion[index],
-        })),
-        items: next.items,
-        exclusions: existing?.exclusions ?? "",
-        notes: existing?.notes ?? "",
-      });
-      try {
-        const name = clientName.trim() || "Walk-in Client";
-        const updated = existing
-          ? updateSavedBrief(existing.id, {
-              clientName: name,
-              result: next,
-              deliverableCompletion,
-              selectedAnswers: {},
-              scopeVersions: nextVersions,
-            })
-          : createSavedBrief(next, name, undefined, nextVersions);
-        project = updated[0];
-        setSavedBriefs(updated);
-      } catch {
-        setSaveFailed(true);
-      }
+  function saveProject(next: SavedBriefEntry) {
+    setProject(next);
+    try {
+      const entries = pendingInsert.current
+        ? insertProjectRecord(next)
+        : updateSavedBrief(next.id, next);
+      pendingInsert.current = false;
+      setSavedBriefs(entries);
+      setProject(entries[0]);
+      setSaveFailed(false);
+    } catch {
+      setSaveFailed(true);
     }
-    setProjectId(project?.id ?? null);
-    setScopeVersions(project?.scopeVersions ?? []);
+  }
+
+  useEffect(() => {
+    if (!saveFailed) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [saveFailed]);
+
+  function canLeaveProject() {
+    return !saveFailed || window.confirm("Discard the changes that could not be saved?");
+  }
+
+  function startAnalysis(next: AuditResult) {
+    const versions = createNextSnapshot([], {
+      label: clientName.trim() || PROJECT_LABELS[next.projectType],
+      sourceText: next.originalText, brief: next.brief, items: next.items,
+      deliverables: next.brief.confirmedDeliverables.map((text) => ({ text, completed: false })),
+    });
+    pendingInsert.current = true;
+    saveProject(newProjectRecord(next, clientName, versions));
     setIsEditingInput(false);
-    setSelectedAnswers(shouldPersist ? {} : project?.selectedAnswers ?? {});
-    setResult(next);
-    setLiveQuestions(next.questions);
-    setDraft(next.brief);
-    setDeliverables(
-      next.brief.confirmedDeliverables.map((text, index) => ({
-        text,
-        completed: text === project?.result.brief.confirmedDeliverables[index]
-          ? project.deliverableCompletion[index] : false,
-      }))
-    );
-    setExclusions(project?.exclusions ?? "");
-    setNotes(project?.notes ?? "");
     setActiveQuoteId(null);
     setDrawerItemId(null);
     setActiveTab("review");
@@ -239,6 +217,8 @@ function WorkspaceApp() {
   }
 
   function handleLoadExample(key: ExampleKey) {
+    if (!canLeaveProject()) return;
+    requestGeneration.current++;
     const parsed = AuditResultSchema.safeParse(EXAMPLES[key]);
     if (!parsed.success) {
       setErrorMessage("Could not load sample data.");
@@ -246,28 +226,24 @@ function WorkspaceApp() {
     }
     setErrorMessage(null);
     setInputText(parsed.data.originalText);
-    hydrateResult(parsed.data, true);
+    startAnalysis(parsed.data);
   }
 
   function handleNewRequest() {
+    if (!canLeaveProject()) return false;
     setActivePage("workbench");
-    setProjectId(null);
+    setProject(null);
+    setNewClientName("");
+    requestGeneration.current++;
     setSaveFailed(false);
-    setScopeVersions([]);
     setInputText("");
     setIsEditingInput(false);
-    setSelectedAnswers({});
-    setResult(null);
-    setLiveQuestions([]);
-    setDraft(null);
-    setDeliverables([]);
-    setExclusions("");
-    setNotes("");
     setActiveQuoteId(null);
     setDrawerItemId(null);
     setErrorMessage(null);
     setActiveTab("review");
     setMobileTab("review");
+    return true;
   }
 
   function handleHeaderAction() {
@@ -279,16 +255,10 @@ function WorkspaceApp() {
   }
 
   function handleResetBrief() {
-    if (!result) return;
-    setDraft(result.brief);
-    setDeliverables(
-      result.brief.confirmedDeliverables.map((text) => ({
-        text,
-        completed: false,
-      }))
-    );
-    setExclusions("");
-    setNotes("");
+    if (!project) return;
+    const brief = buildBriefDraft(project.result.projectType, project.result.items);
+    saveProject({ ...project, result: { ...project.result, brief }, exclusions: "", notes: "",
+      deliverableCompletion: brief.confirmedDeliverables.map(() => false) });
   }
 
   function handleSelectQuote(id: string | null) {
@@ -303,27 +273,16 @@ function WorkspaceApp() {
     id: string,
     patch: { label: string; why: string }
   ) {
-    setResult((prev) => {
-      if (!prev) return prev;
-      return {
-        ...prev,
-        items: prev.items.map((item) =>
-          item.id === id
-            ? { ...item, label: patch.label, why: patch.why, note: patch.why }
-            : item
-        ),
-      };
-    });
+    if (!project) return;
+    const items = project.result.items.map((item) => item.id === id
+      ? { ...item, ...patch, note: patch.why } : item);
+    saveProject(withAuditItems(project, items));
   }
 
   function handleRemoveAuditItem(id: string) {
-    setResult((prev) => {
-      if (!prev) return prev;
-      return {
-        ...prev,
-        items: prev.items.filter((item) => item.id !== id),
-      };
-    });
+    if (!project) return;
+    const items = project.result.items.filter((item) => item.id !== id);
+    saveProject(withAuditItems(project, items));
     if (activeQuoteId === id) setActiveQuoteId(null);
   }
 
@@ -336,7 +295,7 @@ function WorkspaceApp() {
       date: string;
     }>
   ) {
-    if (!result) return;
+    if (!project || !result) return;
 
     const confirmedByQuestion = new Map(
       confirmed.map((reply) => [reply.linkedItemId, reply])
@@ -358,9 +317,7 @@ function WorkspaceApp() {
       const note = attachedNotes.find((entry) => entry.quote === item.quote);
       return note ? { ...item, note: note.text } : item;
     });
-    const nextBrief = buildBriefDraft(result.projectType, withNotes);
-    setResult((prev) => (prev ? { ...prev, items: withNotes, brief: nextBrief } : prev));
-    setDraft(nextBrief);
+    saveProject(withAuditItems(project, withNotes));
   }
 
   async function handleAnalyze() {
@@ -386,6 +343,9 @@ function WorkspaceApp() {
     }
 
     setErrorMessage(null);
+    if (!canLeaveProject()) return;
+    if (project && !window.confirm("Analyze as a separate project? Your current saved brief and decisions will be kept.")) return;
+    const generation = ++requestGeneration.current;
     setLoadingStage(0);
     setIsLoading(true);
 
@@ -397,6 +357,7 @@ function WorkspaceApp() {
       });
 
       const data: unknown = await response.json();
+      if (generation !== requestGeneration.current) return;
 
       if (!response.ok) {
         const apiError =
@@ -418,7 +379,7 @@ function WorkspaceApp() {
         return;
       }
 
-      hydrateResult(parsed.data, true, savedBriefs.find((entry) => entry.id === projectId));
+      startAnalysis(parsed.data);
     } catch {
       setErrorMessage(
         "Network error. Could not reach the server. Please retry."
@@ -432,13 +393,9 @@ function WorkspaceApp() {
   async function handleCopyCurrentBrief() {
     if (!draft) return;
     try {
-      const syncedBrief: BriefDraft = {
-        ...draft,
-        confirmedDeliverables: deliverables.map((d) => d.text),
-      };
       await navigator.clipboard.writeText(
         formatBriefAsText(
-          syncedBrief,
+          draft,
           deliverables,
           exclusions,
           notes,
@@ -454,12 +411,8 @@ function WorkspaceApp() {
 
   function handleExportPdf() {
     if (!result || !draft) return;
-    const syncedBrief: BriefDraft = {
-      ...draft,
-      confirmedDeliverables: deliverables.map((d) => d.text),
-    };
     exportBriefToPdf({
-      brief: syncedBrief,
+      brief: draft,
       deliverables,
       questions: liveQuestions,
       items: result.items,
@@ -506,12 +459,8 @@ function WorkspaceApp() {
 
   function handleExportMarkdown() {
     if (!draft) return;
-    const syncedBrief: BriefDraft = {
-      ...draft,
-      confirmedDeliverables: deliverables.map((d) => d.text),
-    };
     const md = formatBriefAsText(
-      syncedBrief,
+      draft,
       deliverables,
       exclusions,
       notes,
@@ -527,10 +476,16 @@ function WorkspaceApp() {
   }
 
   function handleOpenSavedBrief(entry: SavedBriefEntry) {
-    setClientName(entry.clientName);
+    if (!canLeaveProject()) return;
+    requestGeneration.current++;
+    pendingInsert.current = false;
+    setSaveFailed(false);
+    setProject(entry);
+    setIsEditingInput(false);
+    setActiveQuoteId(null);
+    setDrawerItemId(null);
     setInputText(entry.result.originalText);
     setOutputLanguage(entry.result.outputLanguage);
-    hydrateResult(entry.result, false, entry);
     setActivePage("workbench");
   }
 
@@ -591,7 +546,8 @@ function WorkspaceApp() {
           <div className="space-y-6">
             {saveFailed && (
               <p role="alert" className="text-sm text-red-600">
-                This analysis could not be saved to this browser. It is still open in the workbench.
+                Changes could not be saved to this browser.{" "}
+                <button type="button" onClick={() => project && saveProject(project)}>Retry save</button>
               </p>
             )}
             {/* Landing / Input View (also shown when re-editing existing text) */}
@@ -635,7 +591,7 @@ function WorkspaceApp() {
                   onOutputLanguageChange={setOutputLanguage}
                   onClear={handleNewRequest}
                   clientName={clientName}
-                  onClientNameChange={setClientName}
+                  onClientNameChange={(name) => project ? saveProject({ ...project, clientName: name }) : setNewClientName(name)}
                   isTourTarget={activeTourTarget === "pastebox"}
                 />
               </div>
@@ -846,13 +802,13 @@ function WorkspaceApp() {
                         {activeTab === "brief" && (
                           <BriefEditor
                             draft={draft}
-                            onDraftChange={setDraft}
+                            onDraftChange={(brief) => project && saveProject({ ...project, result: { ...project.result, brief } })}
                             deliverables={deliverables}
-                            onDeliverablesChange={setDeliverables}
+                            onDeliverablesChange={(rows) => project && saveProject(replaceDeliverables(project, rows))}
                             exclusions={exclusions}
-                            onExclusionsChange={setExclusions}
+                            onExclusionsChange={(exclusions) => project && saveProject({ ...project, exclusions })}
                             notes={notes}
-                            onNotesChange={setNotes}
+                            onNotesChange={(notes) => project && saveProject({ ...project, notes })}
                             items={result.items}
                             onReset={handleResetBrief}
                           />
@@ -861,9 +817,9 @@ function WorkspaceApp() {
                         {activeTab === "questions" && (
                           <QuestionList
                             questions={liveQuestions}
-                            onChange={setLiveQuestions}
+                            onChange={(questions) => project && saveProject({ ...project, result: { ...project.result, questions } })}
                             selectedAnswers={selectedAnswers}
-                            onSelectedAnswersChange={setSelectedAnswers}
+                            onSelectedAnswersChange={(selectedAnswers) => project && saveProject({ ...project, selectedAnswers })}
                           />
                         )}
                       </div>
@@ -946,8 +902,7 @@ function WorkspaceApp() {
             contacts={contacts}
             onContactsChange={setContacts}
             onStartAuditForClient={(label) => {
-              handleNewRequest();
-              setClientName(label);
+              if (handleNewRequest()) setNewClientName(label);
             }}
           />
         )}
@@ -960,8 +915,7 @@ function WorkspaceApp() {
               versions={scopeVersions}
               onRestoreVersion={(snapshot) => {
                 setInputText(snapshot.sourceText);
-                setResult(null);
-                setDraft(null);
+                setIsEditingInput(true);
                 setActivePage("workbench");
               }}
             />
@@ -969,7 +923,7 @@ function WorkspaceApp() {
               baselineText={result?.originalText ?? inputText}
               onSendRevisedToWorkbench={(revised) => {
                 setInputText(revised);
-                setResult(null);
+                setIsEditingInput(true);
                 setActivePage("workbench");
               }}
             />
@@ -982,11 +936,8 @@ function WorkspaceApp() {
             savedBriefs={savedBriefs}
             hasActiveBrief={Boolean(result && draft)}
             onImportTextToWorkbench={(text) => {
-              setProjectId(null);
-              setScopeVersions([]);
-              setSaveFailed(false);
+              if (!handleNewRequest()) return;
               setInputText(text.slice(0, MAX_INPUT_CHARS));
-              setResult(null);
               setActivePage("workbench");
             }}
             onExportCurrentPdf={handleExportPdf}

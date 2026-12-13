@@ -1,5 +1,24 @@
 # Round 3 engineering report
 
+## Phase 1B — Canonical Workspace State and Editor Persistence
+
+Task ID: Round 3 Phase 1B. Implemented on `round3-dev`.
+
+| Changed file | Implementation |
+| --- | --- |
+| `src/app/workspace/page.tsx` | Uses one active saved-brief record for edits, exports and reopening. The history list reflects successful saves. New requests and text imports start independently. Scope restore and revised input open the request editor. Analyzing an existing project asks for confirmation and creates a separate project. |
+| `src/lib/workspaceStore.ts` | Separates allocating a project ID from inserting the record so retry can reuse the ID. Stores checklist text and completion together in each edit. Refreshes generated brief fields that still match their previous generated value. Skips writes for equivalent updates. |
+| `src/lib/__tests__/engine.test.ts` | Adds regressions for duplicate checklist rows, reorder and removal, preserving a manual summary during item updates, failed initial save and retry, and isolation of a separate revision. Existing tests cover legacy migration and failed updates. |
+| `docs/ROUND3_PROGRESS.md` and `docs/ROUND3_REPORT.md` | Record phase status, verification and remaining work. |
+
+Writes run synchronously on editor changes. A failed write leaves the edited record in React state and displays a retry action. Leaving an unsaved project requires confirmation. The original analysis remains the baseline. Manual editor changes do not create approved scope snapshots.
+
+**Verification.** `npm test` passed all 39 tests across six files with the existing Vite config-loader warning. `npm run lint`, `npx tsc --noEmit`, `npm run build`, and `git diff --check` passed. The build generated nine static pages. Tests exercise record operations using in-memory storage.
+
+**Outstanding verification and limitations.** Browser testing is pending for refresh and reopen, switching while analysis is in flight, new requests, samples, text imports, restoring snapshot text, revised input, and the quota-failure retry and discard prompts. Changed text fields write synchronously on each change. Separate browser tabs can overwrite concurrent edits. Reanalysis starts a separate version history. Phase 5 owns reconciliation between revisions. Manual field preservation uses comparison with the previous generated value. Phase 1C still owns reply evidence semantics and answered-question filtering. PDF rendering and settings backup/import remain separate tasks.
+
+The following sections describe Phase 1A at the time of its implementation.
+
 ## Task ID
 
 Round 3 — Phase 1A: Stable Project Identity and Backward-Compatible Persistence Foundation.
