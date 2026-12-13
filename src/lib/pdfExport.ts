@@ -266,8 +266,14 @@ class WordStylePdfBuilder {
 
   private clean(value: string): string {
     const text = normalizeTypography(value);
-    if (hasNonLatinText(value)) this.containsNonLatinNotice = true;
-    return text;
+
+    if (!hasNonLatinText(text)) {
+      return text;
+    }
+
+    this.containsNonLatinNotice = true;
+
+    return text.replace(/[^\u0000-\u00FF]+/gu, "[Unicode text]");
   }
 
   private setFont(style: FontStyle, size: number): void {
@@ -396,7 +402,7 @@ class WordStylePdfBuilder {
     if (!texts.some(hasNonLatinText)) return;
     this.containsNonLatinNotice = true;
     this.addNotice(
-      "Language note: this PDF uses jsPDF's built-in fonts. Some non-Latin scripts may require an embedded Unicode font or a browser-based PDF renderer for accurate shaping. Verify the exported document before sending it to a client."
+      "Language note: unsupported Unicode characters have been replaced with placeholders in this PDF. The original text remains available in BriefReady. Do not treat this export as a complete multilingual record."
     );
   }
 

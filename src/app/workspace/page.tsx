@@ -417,67 +417,127 @@ function WorkspaceApp() {
   }
 
   
-function handleExportAgreedBriefPdf() {
-  if (!result || !project) return;
 
-  const latestVersion = project.scopeVersions.reduce(
-    (highest, snapshot) =>
-      Math.max(highest, snapshot.version),
-    0
-  );
+  function handleExportAgreedBriefPdf() {
+    if (!result || !project) return;
 
-  exportAgreedBriefToPdf({
-    projectTitle:
-      PROJECT_LABELS[result.projectType] || "Project Brief",
+    const latestVersion = project.scopeVersions.reduce(
+      (highest, snapshot) =>
+        Math.max(highest, snapshot.version),
+      0
+    );
 
-    date: new Date().toISOString().slice(0, 10),
+    const recordedDecisions = project.decisions.map(
+      (decision) => {
+        const question = result.questions.find(
+          (q) => q.id === decision.questionId
+        );
 
-    version:
-      latestVersion > 0
-        ? `v${latestVersion} - current record`
-        : "Draft",
+        const historicalQuestion = project.sentQuestions
+          .flatMap((snapshot) => snapshot.questions)
+          .find((q) => q.id === decision.questionId);
 
-    agreedWithClient: result.items
+        return {
+          decision:
+            question?.question ??
+            historicalQuestion?.question ??
+            "Recorded client decision",
+          answer: decision.answer,
+          source: decision.source,
+          date: decision.date || "Not recorded",
+          quote: decision.replyQuote,
+        };
+      }
+    );
+
+    const recordedQuestionIds = new Set(
+      project.decisions.map(
+        (decision) => decision.questionId
+      )
+    );
+
+    const recordedItemIds = new Set(
+      [
+        ...result.questions,
+        ...project.sentQuestions.flatMap(
+          (snapshot) => snapshot.questions
+        ),
+      ]
+        .filter((q) => recordedQuestionIds.has(q.id))
+        .map((q) => q.linkedItemId)
+        .filter(Boolean)
+    );
+
+    const legacyDecisions = result.items
       .filter(
         (item) =>
           item.status === "Confirmed by client reply" &&
-          Boolean(item.answer?.trim())
+          Boolean(item.answer?.trim()) &&
+          !recordedItemIds.has(item.id)
       )
       .map((item) => ({
         decision: item.label,
         answer: item.answer ?? "",
         source: item.source ?? "Source not recorded",
         date: item.date ?? "Not recorded",
-        quote: item.replyQuote ?? "",
-      })),
+        quote: item.replyQuote,
+      }));
 
-    confirmedFromOriginal: result.items
+    const openItemIds = new Set(
+      liveQuestions
+        .map((question) => question.linkedItemId)
+        .filter(Boolean)
+    );
+
+    const outstandingItems = result.items
       .filter(
         (item) =>
-          item.status === "Confirmed" &&
-          item.category !== "context" &&
-          Boolean(item.quote?.trim())
+          (item.status === "Missing" ||
+            item.status === "Unclear") &&
+          !openItemIds.has(item.id)
       )
-      .map((item) => ({
-        label: item.label,
-        quote: item.quote ?? "",
-      })),
+      .map((item) => item.label);
 
-    stillToBeConfirmed: [
-      ...new Set([
-        ...result.items
-          .filter(
-            (item) =>
-              item.status === "Missing" ||
-              item.status === "Unclear"
-          )
-          .map((item) => item.label),
+    exportAgreedBriefToPdf({
+      projectTitle:
+        PROJECT_LABELS[result.projectType] ||
+        "Project Brief",
 
-        ...liveQuestions.map((question) => question.question),
-      ]),
-    ],
-  });
-}
+      date: new Date().toISOString().slice(0, 10),
+
+      version:
+        latestVersion > 0
+          ? `Current record (baseline v${latestVersion})`
+          : "Draft",
+
+      agreedWithClient: [
+        ...recordedDecisions,
+        ...legacyDecisions,
+      ],
+
+      confirmedFromOriginal: result.items
+        .filter(
+          (item) =>
+            item.status === "Confirmed" &&
+            item.category !== "context" &&
+            Boolean(item.quote?.trim())
+        )
+        .map((item) => ({
+          label: item.label,
+          quote: item.quote ?? "",
+        })),
+
+      stillToBeConfirmed: [
+        ...new Set([
+          ...outstandingItems,
+          ...liveQuestions.map(
+            (question) => question.question
+          ),
+        ]),
+      ],
+    });
+  }
+
 
   function handleExportMarkdown() {
     if (!draft) return;
