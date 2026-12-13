@@ -137,8 +137,26 @@ export function analyzeGaps(params: {
         why: "Detected directly in client message via rule engine.",
       });
 
-      if (fact.kind === "date") coveredKeys.add("deadline");
-      if (fact.kind === "money") coveredKeys.add("budget_range");
+      const precedingText = cleanText.slice(
+  Math.max(0, fact.start - 70),
+  fact.start
+);
+
+if (
+  fact.kind === "date" &&
+  /\b(?:deadline|launch|deliver|delivery|due|finish|complete|by|before)\b/i
+    .test(precedingText)
+) {
+  coveredKeys.add("deadline");
+}
+
+if (
+  fact.kind === "money" &&
+  /\b(?:budget|spend|price|cost|quote|pay)\b/i
+    .test(precedingText)
+) {
+  coveredKeys.add("budget_range");
+}
     });
   }
 
@@ -194,15 +212,7 @@ export function analyzeGaps(params: {
 
   for (const checkItem of checklist) {
     // If a vague word directly targets this decision (e.g. "soon" -> deadline), it is NOT resolved
-    const blockedByVague = vagueByDecisionKey.has(checkItem.key);
-
-    const coveredByRule =
-      !blockedByVague &&
-      isRuleOnly &&
-      textMatchesAnyKeyword(cleanText, checkItem.keywords);
-
-    const isCovered =
-      !blockedByVague && (coveredKeys.has(checkItem.key) || coveredByRule);
+    const isCovered = coveredKeys.has(checkItem.key);
 
     if (!isCovered) {
       missingChecklistItems.push(checkItem);

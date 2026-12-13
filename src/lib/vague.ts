@@ -172,11 +172,11 @@ const VAGUE_LEXICON: VagueRule[] = [
     linkedDecisionKey: "page_list",
   },
   {
-    term: "simple",
-    category: "constraint",
-    reason: "'Simple' hides exact page and feature counts — clients and builders define it differently.",
-    linkedDecisionKey: "page_list",
-  },
+  term: "simple",
+  category: "constraint",
+  reason: "'Simple' may describe visual style or scope. Confirm the intended design direction.",
+  linkedDecisionKey: "reference_examples",
+},
   {
     term: "basic",
     category: "constraint",
