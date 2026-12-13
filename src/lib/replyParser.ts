@@ -9,6 +9,7 @@ export const REPLY_SOURCES = [
 export type ReplySource = (typeof REPLY_SOURCES)[number];
 
 export interface ParserQuestion {
+  id?: string;
   n: number;
   question: string;
   options: string[];
@@ -49,6 +50,7 @@ export interface ParseReplyResult {
 }
 
 export interface ConfirmedClientReply {
+  questionId?: string;
   n: number;
   question: string;
   answer: string;

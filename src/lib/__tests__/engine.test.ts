@@ -17,6 +17,9 @@ import {
   replaceDeliverables,
   projectDeliverables,
   withAuditItems,
+  questionSnapshot,
+  unresolvedQuestions,
+  recordQuestionDecisions,
   type StorageLike,
 } from "../workspaceStore";
 import { describe, expect, it } from "vitest";
@@ -428,6 +431,38 @@ describe("workspaceStore (Saved Briefs, Contacts, Settings & Themes)", () => {
     insertProjectRecord(revised, storage);
     updateSavedBrief(revised.id, { notes: "Separate revision" }, storage);
     expect(loadSavedBrief(first.id, storage)).toEqual(first);
+  });
+
+  it("maps old sent ordering and persists custom decisions without local approval or cross-project effects", () => {
+    const storage = createMemoryStorage();
+    const questions = ["First", "Second"].map((question, index) => ({
+      id: String(index), decisionKey: String(index), question, priority: "high" as const,
+      weight: 5, why: "Scope", options: ["Yes", "No"], relatedQuote: null,
+    }));
+    const project = newProjectRecord({ ...sample, questions });
+    project.selectedAnswers = { "0": "Yes" };
+    const sent = questionSnapshot(questions);
+    project.sentQuestions = [sent];
+    project.result.questions = [...questions].reverse();
+    expect(unresolvedQuestions(project)).toHaveLength(2);
+    const reply = {
+      n: 1, questionId: sent.questions[0].id, question: sent.questions[0].question,
+      answer: "Yes", source: "Client's email (pasted)" as const,
+      date: "2026-12-14", replyQuote: "1a",
+    };
+    const applied = recordQuestionDecisions(project, [reply]);
+    expect(applied.recorded).toBe(1);
+    expect(applied.project.result.items).toEqual(project.result.items);
+    expect(unresolvedQuestions(applied.project).map((q) => q.id)).toEqual(["1"]);
+    expect(recordQuestionDecisions(applied.project, [reply]).recorded).toBe(0);
+    expect(recordQuestionDecisions(applied.project, [{ ...reply, answer: "No" }]).conflicts).toBe(1);
+    expect(recordQuestionDecisions(project, [{ ...reply, answer: "Not sure" }]).recorded).toBe(0);
+    insertProjectRecord(applied.project, storage);
+    const reopened = loadSavedBrief(project.id, storage)!;
+    expect(reopened.sentQuestions[0]).toEqual(sent);
+    expect(unresolvedQuestions(reopened)).toHaveLength(1);
+    expect(unresolvedQuestions(newProjectRecord({ ...sample, questions }))).toHaveLength(2);
+    expect(questionSnapshot(project.result.questions).ref).not.toBe(sent.ref);
   });
 
   it("persists theme and workspace settings safely", () => {

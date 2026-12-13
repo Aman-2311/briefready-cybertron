@@ -17,8 +17,10 @@ import type { AuditQuestion } from "@/lib/schema";
 import { DEFAULT_VISIBLE_QUESTIONS } from "@/lib/constants";
 import { formatQuestionsForWhatsApp } from "@/lib/whatsapp";
 import { AnswerLinkModal } from "./AnswerLinkModal";
+import { questionSnapshot } from "@/lib/workspaceStore";
 
 interface QuestionListProps {
+  onPrepareSend: (questions: AuditQuestion[]) => boolean;
   questions: AuditQuestion[];
   onChange: (next: AuditQuestion[]) => void;
   selectedAnswers?: Record<string, string>;
@@ -58,49 +60,14 @@ function withNotSureOption(options: string[]): string[] {
 
 export function formatQuestionsForClient(
   questions: AuditQuestion[],
-  style: "plain" | "whatsapp" = "plain",
-  answers: Record<string, string> = {}
+  _style: "plain" | "whatsapp" = "plain",
+  _answers: Record<string, string> = {}
 ): string {
-  if (style === "whatsapp") {
-    const lines = [
-      "Hi! Thanks for sharing the project details. Before locking the scope & timeline, could you quickly confirm these points?",
-      "",
-    ];
-    questions.forEach((q, idx) => {
-      const label = PRIORITY_META[q.priority].label;
-      const chosen = answers[q.id];
-      lines.push(`*${idx + 1}. [${label}]* ${q.question}`);
-      if (chosen) {
-        lines.push(`   *Selected:* ${chosen}`);
-      } else {
-        const opts = withNotSureOption(q.options);
-        if (opts.length > 0) lines.push(`   _${opts.join(" • ")}_`);
-      }
-    });
-    lines.push("", "Feel free to reply with numbers (e.g., 1A, 2B)!");
-    return lines.join("\n");
-  }
-
-  const lines = [
-    "Hi! Thanks for sharing the project details. Before locking in the scope and timeline, could you confirm these points?",
-    "",
-  ];
-
-  questions.forEach((q, idx) => {
-    const label = PRIORITY_META[q.priority].label;
-    const chosen = answers[q.id];
-    lines.push(`${idx + 1}. [${label}] ${q.question}`);
-    if (chosen) {
-      lines.push(`   Selected answer: ${chosen}`);
-    } else {
-      const opts = withNotSureOption(q.options);
-      if (opts.length > 0) {
-        lines.push(`   Options: ${opts.join(" / ")}`);
-      }
-    }
-  });
-
-  return lines.join("\n");
+  void _style;
+  void _answers;
+  const snapshot = questionSnapshot(questions);
+  return `BriefReady questions (ref: ${snapshot.ref})\n` +
+    formatQuestionsForWhatsApp(snapshot.questions);
 }
 
 export function QuestionList({
@@ -108,6 +75,7 @@ export function QuestionList({
   onChange,
   selectedAnswers,
   onSelectedAnswersChange,
+  onPrepareSend,
 }: QuestionListProps) {
   const [showAll, setShowAll] = useState(false);
   const [copiedMode, setCopiedMode] = useState<"plain" | "whatsapp" | null>(
@@ -148,8 +116,11 @@ export function QuestionList({
 
   async function handleCopy(style: "plain" | "whatsapp") {
     try {
+      const snapshot = questionSnapshot(visibleQuestions);
+      if (!onPrepareSend(visibleQuestions)) throw new Error("Could not save question snapshot");
       await navigator.clipboard.writeText(
-        formatQuestionsForClient(visibleQuestions, style, answers)
+        `BriefReady questions (ref: ${snapshot.ref})\n` +
+        formatQuestionsForWhatsApp(snapshot.questions)
       );
       setCopiedMode(style);
       setCopyError(false);
@@ -160,13 +131,15 @@ export function QuestionList({
   }
 
   async function handleCopyForWhatsApp() {
+    const snapshot = questionSnapshot(visibleQuestions);
+    if (!onPrepareSend(visibleQuestions)) throw new Error("Could not save question snapshot");
     const text = formatQuestionsForWhatsApp(
-      questions.map((q) => ({
+      snapshot.questions.map((q) => ({
         question: q.question,
         options: q.options,
       }))
     );
-    await navigator.clipboard.writeText(text);
+    await navigator.clipboard.writeText(`BriefReady questions (ref: ${snapshot.ref})\n${text}`);
     // The modal uses this only as a fallback for links that are too long.
   }
 
@@ -312,7 +285,10 @@ export function QuestionList({
 
           <button
             type="button"
-            onClick={() => setIsLinkModalOpen(true)}
+            onClick={() => {
+              if (onPrepareSend(visibleQuestions)) setIsLinkModalOpen(true);
+              else setCopyError(true);
+            }}
             className="answer-link-cta rounded-pill px-4 py-2 text-sm font-semibold text-white shadow-md transition-colors"
           >
             Create answer link
@@ -321,14 +297,19 @@ export function QuestionList({
       </div>
 
       <AnswerLinkModal
+        onPrepareSend={() => onPrepareSend(visibleQuestions)}
         open={isLinkModalOpen}
         onClose={() => setIsLinkModalOpen(false)}
-        questions={questions.map((q) => ({
+        questions={visibleQuestions.filter((q) => q.question.trim()).slice(0, 8).map((q) => ({
           question: q.question,
           options: q.options,
         }))}
         onFallbackCopyWhatsApp={handleCopyForWhatsApp}
       />
+      <p className="text-xs text-secondary">
+        Each send includes the first 8 visible questions, with up to 5 choices plus Not sure.
+        Confirmed questions leave this list. Local selections remain pending client confirmation.
+      </p>
 
       {/* Add Question Form */}
       {isAdding && (

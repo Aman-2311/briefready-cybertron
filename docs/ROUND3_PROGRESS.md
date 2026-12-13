@@ -1,5 +1,9 @@
 # Round 3 progress
 
+## Phase 1C.3 — Reliable question resolution and reply mapping
+
+Implemented on `round3-dev`. Persisted decisions determine unresolved questions. Outgoing formats save question snapshots and include their reference. Reply review uses the selected historical snapshot. Automated tests pass, with browser workflow verification pending. See the Phase 1C.3 report below for details.
+
 ## Phase 1A — Stable project identity and persistence foundation
 
 Phase 1A was reviewed. Its storage model is the basis for Phase 1B.
@@ -14,3 +18,5 @@ Phase 1A was reviewed. Its storage model is the basis for Phase 1B.
 Implemented on `round3-dev`. The active project supplies editor and export values. Edits save by project ID, failed saves can be retried, and reanalysis creates a separate project after confirmation. All 39 tests passed. Lint, type checking, the production build, and the whitespace check passed. Browser workflows still need verification.
 
 Phase 1C and later tasks include reply reconciliation, resolved-question filtering, evidence attribution, backup/import integration, export fixes, and scope-change reconciliation.
+
+Follow-up syntax repair completed in the item details status badge. Lint and TypeScript checks passed after the repair. Browser verification remains pending.

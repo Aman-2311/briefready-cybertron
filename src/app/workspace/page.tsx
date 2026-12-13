@@ -30,6 +30,9 @@ import {
   insertProjectRecord,
   replaceDeliverables,
   withAuditItems,
+  unresolvedQuestions,
+  questionSnapshot,
+  recordQuestionDecisions,
   projectDeliverables,
   updateSavedBrief,
   saveStoredTheme,
@@ -109,7 +112,7 @@ function WorkspaceApp() {
     useState<OutputLanguage>("English");
   const result = project?.result ?? null;
   const draft = result?.brief ?? null;
-  const liveQuestions = result?.questions ?? [];
+  const liveQuestions = project ? unresolvedQuestions(project) : [];
   const deliverables = project ? projectDeliverables(project) : [];
   const selectedAnswers = project?.selectedAnswers ?? {};
   const exclusions = project?.exclusions ?? "";
@@ -184,8 +187,10 @@ function WorkspaceApp() {
       setSavedBriefs(entries);
       setProject(entries[0]);
       setSaveFailed(false);
+      return true;
     } catch {
       setSaveFailed(true);
+      return false;
     }
   }
 
@@ -295,29 +300,12 @@ function WorkspaceApp() {
       date: string;
     }>
   ) {
-    if (!project || !result) return;
-
-    const confirmedByQuestion = new Map(
-      confirmed.map((reply) => [reply.linkedItemId, reply])
-    );
-    const nextItems = result.items.map((item) => {
-      const reply = confirmedByQuestion.get(item.id);
-      if (!reply) return item;
-      return {
-        ...item,
-        status: "Confirmed by client reply" as const,
-        answer: reply.answer,
-        source: reply.source,
-        date: reply.date,
-        replyQuote: reply.replyQuote,
-        note: `Confirmed by client reply: ${reply.answer}`,
-      };
-    });
-    const withNotes = nextItems.map((item) => {
-      const note = attachedNotes.find((entry) => entry.quote === item.quote);
-      return note ? { ...item, note: note.text } : item;
-    });
-    saveProject(withAuditItems(project, withNotes));
+    if (!project) return { recorded: 0, conflicts: 0, saved: false };
+    const outcome = recordQuestionDecisions(project, confirmed);
+    const next = { ...outcome.project, notes: [
+      outcome.project.notes, ...attachedNotes.map((note) => note.text),
+    ].filter(Boolean).join("\n") };
+    return { ...outcome, saved: saveProject(next) };
   }
 
   async function handleAnalyze() {
@@ -789,6 +777,8 @@ function WorkspaceApp() {
                         {activeTab === "review" && (
                           <div className="space-y-6">
                             <RecordReplyPanel
+                              key={project?.id}
+                              snapshots={project?.sentQuestions ?? []}
                               questions={liveQuestions.map((q, index) => ({
                                 n: index + 1,
                                 question: q.question,
@@ -826,8 +816,22 @@ function WorkspaceApp() {
 
                         {activeTab === "questions" && (
                           <QuestionList
+                            key={project?.id}
+                            onPrepareSend={(questions) => {
+                              if (!project) return false;
+                              const snapshot = questionSnapshot(questions);
+                              const exists = project.sentQuestions.some((sent) =>
+                                JSON.stringify(sent) === JSON.stringify(snapshot));
+                              return saveProject({ ...project, sentQuestions: exists
+                                ? project.sentQuestions : [...project.sentQuestions, snapshot] });
+                            }}
                             questions={liveQuestions}
-                            onChange={(questions) => project && saveProject({ ...project, result: { ...project.result, questions } })}
+                            onChange={(questions) => project && saveProject({ ...project, result: {
+                              ...project.result, questions: [
+                                ...project.result.questions.filter((q) => !liveQuestions.some((open) => open.id === q.id)),
+                                ...questions,
+                              ],
+                            } })}
                             selectedAnswers={selectedAnswers}
                             onSelectedAnswersChange={(selectedAnswers) => project && saveProject({ ...project, selectedAnswers })}
                           />

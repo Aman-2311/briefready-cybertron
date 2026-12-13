@@ -1,5 +1,25 @@
 # Round 3 engineering report
 
+## Phase 1C.3 — Reliable question resolution and reply mapping
+
+Changed `workspaceStore.ts`, `replyParser.ts`, `workspace/page.tsx`, `QuestionList.tsx`, `RecordReplyPanel.tsx`, `AnswerLinkModal.tsx`, and `engine.test.ts`, plus these progress documents.
+
+Project records now default missing sent-question snapshots and decisions to empty arrays. Snapshots retain stable question IDs, linked item IDs, normalized question text, option order, numbering and a reference. All workspace outgoing formats use the answer-link normalization and an explicit eight-question batch limit. Locally selected options do not resolve questions. Confirmed decisions and legacy client-confirmed item answers resolve them, except Not sure. Historical questions remain on the record when resolved questions are filtered from the editor and active exports.
+
+Replies select the unique matching snapshot automatically. Missing, unknown or ambiguous references require the user to choose and verify a saved question set. Duplicate decisions record zero new answers. Conflicts preserve the existing decision and display a review count. Custom questions save a question-level decision without confirming an unrelated audit item. Reply feedback reports the recorded count only when persistence succeeds.
+
+Verification: 46 tests passed across seven files. Lint, standalone TypeScript checking and the production build passed. The existing Vite config-loader warning remains. The whitespace check passed.
+
+Limitations: browser copy, link sharing, explicit snapshot selection and storage-failure feedback still require manual verification. Snapshots are saved before copying so failed clipboard attempts can leave unused snapshots. Existing four-character references can collide, requiring manual snapshot verification. A reply without any saved snapshot must first have its original question set reconstructed and explicitly verified. Conflicts are reported for review and do not offer an automatic replacement action. Existing PDF rendering and backup/import limitations remain.
+
+## Follow-up — Item details parsing error
+
+Task ID: Round 3 status-badge syntax repair.
+
+Changed `src/components/ItemDetailsDrawer.tsx` to remove a duplicated confirmed-status return block and its extra closing brace. The function now handles both confirmed statuses before proceeding to the unclear and missing cases.
+
+Actual checks after this repair: `npm.cmd run lint` and `npx.cmd tsc --noEmit` both exited successfully. Tests and the production build were not rerun for this syntax-only repair. Browser rendering of the recent reply-evidence edits remains unverified. The progress and report documents were also updated.
+
 ## Phase 1B — Canonical Workspace State and Editor Persistence
 
 Task ID: Round 3 Phase 1B. Implemented on `round3-dev`.

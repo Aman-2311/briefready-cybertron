@@ -1,10 +1,13 @@
 import { z } from "zod";
 import { buildBriefDraft } from "./brief";
+import { buildAnswerLinkPayload } from "./answerLink";
+import type { ConfirmedClientReply } from "./replyParser";
 import {
   AuditItemSchema,
   BriefDraftSchema,
   AuditResultSchema,
   OutputLanguageSchema,
+  replySourceSchema,
   type AuditResult,
   type OutputLanguage,
 } from "./schema";
@@ -44,6 +47,17 @@ const projectRecordSchema = legacyBriefSchema.extend({
   notes: z.string(),
   selectedAnswers: z.record(z.string(), z.string()),
   scopeVersions: z.array(snapshotSchema),
+  sentQuestions: z.array(z.object({
+    ref: z.string(),
+    questions: z.array(z.object({
+      id: z.string(), n: z.number(), question: z.string(),
+      options: z.array(z.string()), linkedItemId: z.string().optional(),
+    })),
+  })).default([]),
+  decisions: z.array(z.object({
+    questionId: z.string(), answer: z.string(), source: replySourceSchema,
+    date: z.string(), replyQuote: z.string().optional(),
+  })).default([]),
 }).refine(
   (entry) => entry.deliverableCompletion.length === entry.result.brief.confirmedDeliverables.length,
   { path: ["deliverableCompletion"], message: "Completion must align with deliverables." }
@@ -179,12 +193,63 @@ function buildTitleFromText(text: string): string {
 
 function defaultsForResult(result: AuditResult) {
   return {
+    sentQuestions: [],
+    decisions: [],
     deliverableCompletion: result.brief.confirmedDeliverables.map(() => false),
     exclusions: "",
     notes: "",
     selectedAnswers: {},
     scopeVersions: [],
   };
+}
+
+export function unresolvedQuestions(project: SavedBriefEntry) {
+  return project.result.questions.filter((q) => {
+    const decision = project.decisions.find((d) => d.questionId === q.id);
+    const item = q.linkedItemId ? project.result.items.find((i) => i.id === q.linkedItemId) : undefined;
+    const answer = decision?.answer ??
+      (item?.status === "Confirmed by client reply" ? item.answer : undefined);
+    return !answer?.trim() || answer.trim().toLowerCase() === "not sure";
+  });
+}
+
+export function questionSnapshot(questions: AuditResult["questions"]) {
+  const eligible = questions.filter((q) => q.question.trim()).slice(0, 8);
+  const payload = buildAnswerLinkPayload({ questions: eligible });
+  return {
+    ref: payload.ref,
+    questions: payload.questions.map((q, index) => ({
+      id: eligible[index].id, n: q.n, question: q.q, options: q.options,
+      linkedItemId: eligible[index].linkedItemId,
+    })),
+  };
+}
+
+export function recordQuestionDecisions(project: SavedBriefEntry, replies: ConfirmedClientReply[]) {
+  const decisions = [...project.decisions];
+  let items = project.result.items;
+  let recorded = 0;
+  let conflicts = 0;
+  for (const reply of replies) {
+    const question = project.result.questions.find((q) => q.id === reply.questionId);
+    if (!question || !reply.answer.trim() || reply.answer.trim().toLowerCase() === "not sure") continue;
+    if (reply.linkedItemId !== question.linkedItemId) { conflicts++; continue; }
+    const item = question.linkedItemId ? items.find((i) => i.id === question.linkedItemId) : undefined;
+    const prior = decisions.find((d) => d.questionId === question.id)?.answer ??
+      (item?.status === "Confirmed by client reply" ? item.answer : undefined);
+    if (prior && prior.trim().toLowerCase() !== "not sure") {
+      if (prior.trim() !== reply.answer.trim()) conflicts++;
+      continue;
+    }
+    decisions.push({ questionId: question.id, answer: reply.answer, source: reply.source,
+      date: reply.date, replyQuote: reply.replyQuote });
+    if (item) items = items.map((i) => i.id === item.id ? {
+      ...i, status: "Confirmed by client reply", answer: reply.answer,
+      source: reply.source, date: reply.date, replyQuote: reply.replyQuote,
+    } : i);
+    recorded++;
+  }
+  return { project: { ...withAuditItems(project, items), decisions }, recorded, conflicts };
 }
 
 function parseProject(value: unknown): ProjectRecord | null {

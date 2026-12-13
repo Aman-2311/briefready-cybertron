@@ -9,6 +9,7 @@ import {
 } from "@/lib/answerLink";
 
 interface AnswerLinkModalProps {
+  onPrepareSend: () => boolean;
   open: boolean;
   onClose: () => void;
   questions: RawQuestionInput[];
@@ -20,8 +21,10 @@ export function AnswerLinkModal({
   onClose,
   questions,
   onFallbackCopyWhatsApp,
+  onPrepareSend,
 }: AnswerLinkModalProps) {
   const [copied, setCopied] = useState(false);
+  const [saveError, setSaveError] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -50,6 +53,7 @@ export function AnswerLinkModal({
 
   async function handleCopyLink() {
     if (!encoded) return;
+    if (!onPrepareSend()) { setSaveError(true); return; }
     await navigator.clipboard.writeText(encoded.url);
     setCopied(true);
     window.setTimeout(() => setCopied(false), 2000);
@@ -97,6 +101,8 @@ export function AnswerLinkModal({
         </div>
 
         {/* Below upper half: generated link shown in blue */}
+        <p className="text-xs">Each send includes up to 8 questions and 5 choices plus Not sure.</p>
+        {saveError && <p role="alert">Could not save the question set. Retry saving before sharing.</p>}
         <div className="rounded-lg border border-slate-300 bg-slate-50 px-3 py-2">
           {encoded ? (
             <p className="break-all font-mono text-xs font-medium text-blue-600 dark:text-blue-400">

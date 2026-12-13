@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import type { SavedBriefEntry } from "@/lib/workspaceStore";
 import {
   parseClientReply,
   REPLY_SOURCES,
@@ -10,11 +11,12 @@ import {
 } from "@/lib/replyParser";
 
 interface RecordReplyPanelProps {
+  snapshots: SavedBriefEntry["sentQuestions"];
   questions: ParserQuestion[];
   onApply: (
     confirmed: ConfirmedClientReply[],
     attachedNotes: Array<{ text: string; quote: string; source: ReplySource; date: string }>
-  ) => void;
+  ) => { recorded: number; conflicts: number; saved: boolean };
 }
 
 type RowDecision = "accept" | "skip";
@@ -23,7 +25,8 @@ function getTodayIso(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
-export function RecordReplyPanel({ questions, onApply }: RecordReplyPanelProps) {
+export function RecordReplyPanel({ questions: currentQuestions, snapshots, onApply }: RecordReplyPanelProps) {
+  const [verifiedRef, setVerifiedRef] = useState("");
   const [rawText, setRawText] = useState("");
   const [source, setSource] = useState<ReplySource | "">("");
   const [date, setDate] = useState<string>(getTodayIso);
@@ -31,6 +34,13 @@ export function RecordReplyPanel({ questions, onApply }: RecordReplyPanelProps) 
   const [overrides, setOverrides] = useState<Record<number, number>>({});
   const [selectedNoteIndices, setSelectedNoteIndices] = useState<number[]>([]);
   const [appliedCount, setAppliedCount] = useState<number | null>(null);
+  const [feedback, setFeedback] = useState("");
+  const ref = rawText.match(/\(ref:\s*([0-9a-f]{4})\)/i)?.[1].toUpperCase();
+  const candidates = snapshots.filter((snapshot) => snapshot.ref === ref);
+  const automatic = candidates.length === 1 ? candidates[0] : undefined;
+  const chosen = verifiedRef ? snapshots[Number(verifiedRef) - 1] : automatic;
+  const questions = chosen?.questions ?? currentQuestions;
+  const verified = Boolean(chosen);
 
   const parsed = useMemo(() => {
     if (!rawText.trim()) return null;
@@ -40,7 +50,7 @@ export function RecordReplyPanel({ questions, onApply }: RecordReplyPanelProps) 
   const isAfterCall = source === "Entered by me after a call";
 
   const canApply = useMemo(() => {
-    if (!source || !parsed) return false;
+    if (!source || !parsed || !verified) return false;
     const hasAccepted = parsed.matches.some((m) => {
       const decision =
         decisions[m.n] ??
@@ -51,10 +61,10 @@ export function RecordReplyPanel({ questions, onApply }: RecordReplyPanelProps) 
       return chosenIdx !== null;
     });
     return hasAccepted || selectedNoteIndices.length > 0;
-  }, [source, parsed, decisions, overrides, selectedNoteIndices]);
+  }, [source, parsed, decisions, overrides, selectedNoteIndices, verified]);
 
   function handleApply() {
-    if (!source || !parsed) return;
+    if (!source || !parsed || !verified) return;
 
     const confirmed: ConfirmedClientReply[] = [];
     for (const m of parsed.matches) {
@@ -76,6 +86,7 @@ export function RecordReplyPanel({ questions, onApply }: RecordReplyPanelProps) 
 
       confirmed.push({
         n: m.n,
+        questionId: q.id,
         question: m.question,
         answer: answerText,
         source,
@@ -95,8 +106,11 @@ export function RecordReplyPanel({ questions, onApply }: RecordReplyPanelProps) 
         date,
       }));
 
-    onApply(confirmed, attachedNotes);
-    setAppliedCount(confirmed.length);
+    const outcome = onApply(confirmed, attachedNotes);
+    setAppliedCount(outcome.saved ? outcome.recorded : null);
+    setFeedback(outcome.saved
+      ? `${outcome.conflicts} conflicting answer(s) require review. Existing decisions were preserved.`
+      : "Save failed. Decisions remain in memory. Use Retry save in the workbench.");
   }
 
   return (
@@ -148,12 +162,36 @@ export function RecordReplyPanel({ questions, onApply }: RecordReplyPanelProps) 
           value={rawText}
           onChange={(e) => {
             setRawText(e.target.value);
+            setVerifiedRef("");
+            setDecisions({});
+            setOverrides({});
+            setSelectedNoteIndices([]);
+            setFeedback("");
             setAppliedCount(null);
           }}
           placeholder="Paste WhatsApp/email reply (e.g. Code: 1a 2b or 1) Deadline: b) within 1 month)"
           className="w-full rounded-lg border border-border-strong bg-page px-3 py-2 text-sm text-body placeholder:text-muted"
         />
       </div>
+
+      {!automatic && (
+        <label className="block text-xs">
+          Verify the exact sent question set before applying this reply
+          <select value={verifiedRef} onChange={(e) => {
+            setVerifiedRef(e.target.value);
+            setDecisions({});
+            setOverrides({});
+          }}>
+            <option value="">Select the question set you sent</option>
+            {snapshots.map((snapshot, index) => (
+              <option key={index} value={String(index + 1)}>
+                {snapshot.ref} — {snapshot.questions.map((q) => q.question).join(" / ")}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {feedback && <p role="status" className="text-xs">{feedback}</p>}
 
       {parsed?.refMismatch && (
         <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
