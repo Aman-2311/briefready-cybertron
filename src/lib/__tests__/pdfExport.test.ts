@@ -65,3 +65,39 @@ describe("Agreed Brief PDF export", () => {
     }).not.toThrow();
   });
 });
+
+describe("PDF currency normalization", () => {
+  it("preserves Indian currency amounts", () => {
+    const result = sanitizeForLatinPdf("Budget: ₹45,000");
+
+    expect(result.safeText).toBe("Budget: INR 45,000");
+    expect(result.hadNonLatin).toBe(false);
+  });
+
+  it("normalizes currency with extra spacing", () => {
+    const result = sanitizeForLatinPdf("₹ 55,000");
+
+    expect(result.safeText).toBe("INR 55,000");
+  });
+
+  it("preserves the currency amount in PDF content", () => {
+    const { doc } = buildAgreedBriefPdfDoc({
+      projectTitle: "Test Website",
+      date: "2026-12-14",
+      version: "v1",
+      agreedWithClient: [
+        {
+          decision: "Budget",
+          answer: "₹50,000",
+          source: "Client reply",
+          date: "2026-12-14",
+        },
+      ],
+      confirmedFromOriginal: [],
+      stillToBeConfirmed: [],
+    });
+
+    expect(doc.internal.pages.flat().join("\n")).toContain("INR 50,000");
+  });
+});
+

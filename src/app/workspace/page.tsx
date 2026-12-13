@@ -177,7 +177,7 @@ function WorkspaceApp() {
     saveStoredTheme(next);
   }
 
-  function saveProject(next: SavedBriefEntry) {
+  function saveProject(next: SavedBriefEntry): boolean {
     setProject(next);
     try {
       const entries = pendingInsert.current
@@ -416,34 +416,68 @@ function WorkspaceApp() {
     setTimeout(() => setPdfSaved(false), 2500);
   }
 
-  function handleExportAgreedBriefPdf() {
-    if (!result) return;
-    exportAgreedBriefToPdf({
-      projectTitle: PROJECT_LABELS[result.projectType] || "Project Brief",
-      date: new Date().toISOString().slice(0, 10),
-      version: "v1",
-      agreedWithClient: result.items
-        .filter((item) => item.status === "Confirmed by client reply" && item.answer)
-        .map((item) => ({
-          decision: item.label,
-          answer: item.answer ?? "",
-          source: item.source ?? "Entered by me after a call",
-          date: item.date ?? new Date().toISOString().slice(0, 10),
-          quote: item.replyQuote ?? item.quote ?? "",
-        })),
-      confirmedFromOriginal: result.items
-        .filter(
-          (item) =>
-            (item.status === "Confirmed" ||
-              item.status === "Confirmed by client reply") &&
-            item.category !== "context"
-        )
-        .map((item) => ({ label: item.label, quote: item.quote ?? "" })),
-      stillToBeConfirmed: result.items
-        .filter((item) => item.status === "Missing" || item.status === "Unclear")
-        .map((item) => item.label),
-    });
-  }
+  
+function handleExportAgreedBriefPdf() {
+  if (!result || !project) return;
+
+  const latestVersion = project.scopeVersions.reduce(
+    (highest, snapshot) =>
+      Math.max(highest, snapshot.version),
+    0
+  );
+
+  exportAgreedBriefToPdf({
+    projectTitle:
+      PROJECT_LABELS[result.projectType] || "Project Brief",
+
+    date: new Date().toISOString().slice(0, 10),
+
+    version:
+      latestVersion > 0
+        ? `v${latestVersion} - current record`
+        : "Draft",
+
+    agreedWithClient: result.items
+      .filter(
+        (item) =>
+          item.status === "Confirmed by client reply" &&
+          Boolean(item.answer?.trim())
+      )
+      .map((item) => ({
+        decision: item.label,
+        answer: item.answer ?? "",
+        source: item.source ?? "Source not recorded",
+        date: item.date ?? "Not recorded",
+        quote: item.replyQuote ?? "",
+      })),
+
+    confirmedFromOriginal: result.items
+      .filter(
+        (item) =>
+          item.status === "Confirmed" &&
+          item.category !== "context" &&
+          Boolean(item.quote?.trim())
+      )
+      .map((item) => ({
+        label: item.label,
+        quote: item.quote ?? "",
+      })),
+
+    stillToBeConfirmed: [
+      ...new Set([
+        ...result.items
+          .filter(
+            (item) =>
+              item.status === "Missing" ||
+              item.status === "Unclear"
+          )
+          .map((item) => item.label),
+
+        ...liveQuestions.map((question) => question.question),
+      ]),
+    ],
+  });
+}
 
   function handleExportMarkdown() {
     if (!draft) return;

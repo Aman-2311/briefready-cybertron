@@ -120,7 +120,7 @@ const FONT = {
 const NON_LATIN_REGEX = /[^\u0000-\u00FF]/u;
 
 export function hasNonLatinText(text: string): boolean {
-  return NON_LATIN_REGEX.test(text);
+  return NON_LATIN_REGEX.test(normalizeTypography(text));
 }
 
 /**
@@ -145,6 +145,7 @@ export function sanitizeForLatinPdf(text: string): {
 function normalizeTypography(value: string): string {
   return String(value ?? "")
     .normalize("NFC")
+    .replace(/\u20B9\s*/g, "INR ")
     .replace(/\u00A0/g, " ")
     .replace(/[\u2010-\u2015]/g, "-")
     .replace(/[\u2018\u2019]/g, "'")
@@ -753,7 +754,9 @@ class WordStylePdfBuilder {
     const titleLayout = this.wrapText(title, this.contentWidth - 28, 9.8, FONT.bold, 1.35);
     const detail = `Source: ${item.source}   |   Date: ${item.date}`;
     const detailLayout = this.wrapText(detail, this.contentWidth - 28, 8.1, FONT.regular, 1.35);
-    const quoteText = item.quote?.trim() || "Quote: entered by freelancer";
+    const quoteText = item.quote?.trim()
+      ? `Client reply: "${item.quote.trim()}"`
+      : "No verbatim client reply recorded.";
     const quoteLayout = this.wrapText(quoteText, this.contentWidth - 42, 8.5, FONT.italic, 1.35);
     const cardHeight = titleLayout.height + detailLayout.height + quoteLayout.height + 35;
     this.ensureSpace(cardHeight + 5);
