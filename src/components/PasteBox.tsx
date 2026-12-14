@@ -86,6 +86,7 @@ interface PasteBoxProps {
   isLoading: boolean;
   loadingStage?: number;
   errorMessage: string | null;
+  requestValidationError: string | null;
   outputLanguage?: OutputLanguage;
   onOutputLanguageChange?: (lang: OutputLanguage) => void;
   onClear?: () => void;
@@ -109,6 +110,7 @@ export function PasteBox({
   isLoading,
   loadingStage = 0,
   errorMessage,
+  requestValidationError,
   outputLanguage = "English",
   onOutputLanguageChange,
   onClear,
@@ -362,10 +364,10 @@ export function PasteBox({
           onKeyDown={handleKeyDown}
           onPaste={handlePaste}
           placeholder="Paste a chat, drop PDF, TXT, EML or MD files, or paste a screenshot."
-          aria-invalid={Boolean(errorMessage) || isOverLimit}
-          aria-describedby="input-meta"
+          aria-invalid={Boolean(requestValidationError) || isOverLimit}
+          aria-describedby={`input-meta${requestValidationError ? " request-validation-error" : ""}${isOverLimit ? " request-over-limit-error" : ""}`}
           className={`type-mono-quote w-full resize-y rounded-control border bg-page p-4 text-body placeholder:font-sans placeholder:text-muted ${
-            isOverLimit || errorMessage
+            isOverLimit || requestValidationError || errorMessage
               ? "border-missing-text"
               : "border-border-strong"
           }`}
@@ -595,7 +597,12 @@ export function PasteBox({
         Your browser may send audio to its speech provider. BriefReady does not store recordings.
       </p>
       <p className="type-small mt-3 text-secondary">{DOCUMENT_PRIVACY}</p>
-      {isOverLimit && <p role="alert" className="text-missing-text">Edit the preview down to {MAX_INPUT_CHARS.toLocaleString()} characters before analysis.</p>}
+      {requestValidationError && (
+        <p id="request-validation-error" role="alert" className="mt-3 text-missing-text">
+          {requestValidationError}
+        </p>
+      )}
+      {isOverLimit && <p id="request-over-limit-error" role="alert" className="text-missing-text">Edit the preview down to {MAX_INPUT_CHARS.toLocaleString()} characters before analysis.</p>}
       {(helperNotice || importNotice) && (
         <p
           role="status"

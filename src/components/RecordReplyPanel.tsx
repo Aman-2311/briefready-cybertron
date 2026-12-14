@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import type { SavedBriefEntry } from "@/lib/workspaceStore";
 import {
   parseClientReply,
@@ -26,6 +26,11 @@ function getTodayIso(): string {
 }
 
 export function RecordReplyPanel({ questions: currentQuestions, snapshots, onApply }: RecordReplyPanelProps) {
+  const fieldIdPrefix = useId().replace(/:/g, "");
+  const sourceId = `${fieldIdPrefix}-reply-source`;
+  const dateId = `${fieldIdPrefix}-reply-date`;
+  const replyTextId = `${fieldIdPrefix}-reply-text`;
+  const questionSetId = `${fieldIdPrefix}-question-set`;
   const [verifiedRef, setVerifiedRef] = useState("");
   const [rawText, setRawText] = useState("");
   const [source, setSource] = useState<ReplySource | "">("");
@@ -125,10 +130,11 @@ export function RecordReplyPanel({ questions: currentQuestions, snapshots, onApp
 
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
-          <label className="mb-1 block text-xs font-medium text-secondary">
+          <label htmlFor={sourceId} className="mb-1 block text-xs font-medium text-secondary">
             Source (required)
           </label>
           <select
+            id={sourceId}
             value={source}
             onChange={(e) => setSource(e.target.value as ReplySource)}
             className="w-full rounded-lg border border-border-strong bg-page px-3 py-2 text-sm text-body"
@@ -144,8 +150,9 @@ export function RecordReplyPanel({ questions: currentQuestions, snapshots, onApp
         </div>
 
         <div>
-          <label className="mb-1 block text-xs font-medium text-secondary">Date</label>
+          <label htmlFor={dateId} className="mb-1 block text-xs font-medium text-secondary">Date</label>
           <input
+            id={dateId}
             type="date"
             value={date}
             onChange={(e) => setDate(e.target.value)}
@@ -155,10 +162,11 @@ export function RecordReplyPanel({ questions: currentQuestions, snapshots, onApp
       </div>
 
       <div>
-        <label className="mb-1 block text-xs font-medium text-secondary">
+        <label htmlFor={replyTextId} className="mb-1 block text-xs font-medium text-secondary">
           Client reply text
         </label>
         <textarea
+          id={replyTextId}
           rows={4}
           value={rawText}
           onChange={(e) => {
@@ -178,7 +186,7 @@ export function RecordReplyPanel({ questions: currentQuestions, snapshots, onApp
       {!automatic && (
         <label className="block text-xs">
           Verify the exact sent question set before applying this reply
-          <select value={verifiedRef} onChange={(e) => {
+          <select id={questionSetId} value={verifiedRef} onChange={(e) => {
             setVerifiedRef(e.target.value);
             setDecisions({});
             setOverrides({});
@@ -220,6 +228,7 @@ export function RecordReplyPanel({ questions: currentQuestions, snapshots, onApp
                     ? "skip"
                     : "accept");
                 const selectedIdx = overrides[row.n] ?? row.selectedOptionIndex;
+                const answerId = `${fieldIdPrefix}-answer-${row.n}`;
 
                 return (
                   <tr key={row.n} className="border-b align-top">
@@ -238,7 +247,12 @@ export function RecordReplyPanel({ questions: currentQuestions, snapshots, onApp
                         </span>
                       )}
                       {q && row.status !== "unsure" && (
+                        <>
+                        <label htmlFor={answerId} className="sr-only">
+                          Selected answer for question {row.n}: {row.question}
+                        </label>
                         <select
+                          id={answerId}
                           value={selectedIdx ?? ""}
                           onChange={(e) => {
                             const val = Number(e.target.value);
@@ -257,6 +271,7 @@ export function RecordReplyPanel({ questions: currentQuestions, snapshots, onApp
                             </option>
                           ))}
                         </select>
+                        </>
                       )}
                     </td>
                     <td className="py-2 pr-3 font-mono">
@@ -323,6 +338,7 @@ export function RecordReplyPanel({ questions: currentQuestions, snapshots, onApp
                 className="flex cursor-pointer items-start gap-2 text-xs text-body"
               >
                 <input
+                  id={`${fieldIdPrefix}-reply-note-${idx}`}
                   type="checkbox"
                   checked={checked}
                   onChange={() =>

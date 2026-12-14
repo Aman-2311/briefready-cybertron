@@ -1,5 +1,11 @@
 # Round 3 progress
 
+## QA repair batch F4.3 - BUG-13
+
+On `round3-dev` at expected HEAD `64616a8`, corrected the theme card descriptions and swatches, separated stale request-validation feedback from operational errors, added accessible action-specific feedback for PDF, Agreed PDF and Markdown exports, and delayed Markdown blob URL revocation while cleaning up its temporary anchor. Reply and scope approval controls now have unique IDs and explicit accessible names. Theme IDs/palettes, exported contents, evidence, request ownership and existing error handling are preserved.
+
+Verification: 212 tests passed across 22 files. Lint, TypeScript, production build and `git diff --check` passed. Vitest emitted its existing Vite config-loader warning. No browser session was run; theme appearance, assistive-technology announcements and native download behavior remain for manual browser checks documented in `ROUND3_REPORT.md`. README test counts were updated. Changes are uncommitted; the untracked `phase-1a-review.txt` was left untouched.
+
 ## QA repair batch F4.2 — BUG-08
 
 Removed the module-memory workspace gate while preserving the landing page’s `/workspace` CTAs. Added a separate active-project ID key, set only after successful saves or when opening a saved project. Refresh resolves the pointer against validated canonical records and restores the whole saved project, request text and project output language without running analysis or writing new records/snapshots. New blank requests and active-project deletion clear it; unrelated deletion preserves it. Missing/stale IDs and unavailable storage are handled safely. No schema or backup changes and no BUG-13 work.

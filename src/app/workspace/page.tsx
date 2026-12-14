@@ -16,6 +16,12 @@ import {
   type OutputLanguage,
 } from "@/lib/schema";
 import { latestRequest } from "@/lib/latestRequest";
+import {
+  clearExportFeedbackTimer,
+  downloadTextFile,
+  runExportWithFeedback,
+  type ExportFeedback,
+} from "@/lib/exportFeedback";
 import { MAX_INPUT_CHARS, MIN_INPUT_CHARS } from "@/lib/constants";
 import {
   exportAgreedBriefToPdf,
@@ -163,8 +169,12 @@ function WorkspaceApp() {
   const [isLoading, setIsLoading] = useState(false);
   const [loadingStage, setLoadingStage] = useState(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [requestValidationError, setRequestValidationError] = useState<string | null>(null);
   const [copiedBrief, setCopiedBrief] = useState(false);
-  const [pdfSaved, setPdfSaved] = useState(false);
+  const [exportFeedback, setExportFeedback] = useState<ExportFeedback>(null);
+  const exportFeedbackTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => () => clearExportFeedbackTimer(exportFeedbackTimer), []);
 
   // Hydrate browser-only localStorage preferences after mount (no SSR mismatch)
   useEffect(() => {
@@ -281,6 +291,7 @@ function WorkspaceApp() {
     if (!canLeaveProject()) return;
     requestGeneration.current++;
     setIsLoading(false);
+    setRequestValidationError(null);
     const parsed = AuditResultSchema.safeParse(EXAMPLES[key]);
     if (!parsed.success) {
       setErrorMessage("Could not load sample data.");
@@ -305,7 +316,13 @@ function WorkspaceApp() {
     setActiveQuoteId(null);
     setDrawerItemId(null);
     setErrorMessage(null);
+    setRequestValidationError(null);
     setActiveTab("Requirements");
+  }
+
+  function handleRequestTextChange(next: string) {
+    setRequestValidationError(null);
+    setInputText(next);
   }
 
   function handleNewRequest() {
@@ -341,7 +358,7 @@ function WorkspaceApp() {
   function previewImport(text: string, notice = "") {
     if (!handleNewRequest()) return;
     if (!project) setNewClientName(newClientName);
-    setInputText(text);
+    handleRequestTextChange(text);
     setImportNotice(notice);
   }
 
@@ -413,24 +430,25 @@ function WorkspaceApp() {
     const trimmed = inputText.trim();
 
     if (trimmed.length === 0) {
-      setErrorMessage(
+      setRequestValidationError(
         "Paste, speak, or import a client message first, or try a sample above."
       );
       return;
     }
     if (trimmed.length < MIN_INPUT_CHARS) {
-      setErrorMessage(
+      setRequestValidationError(
         "That message is too short to review. Paste at least a few words."
       );
       return;
     }
     if (trimmed.length > MAX_INPUT_CHARS) {
-      setErrorMessage(
+      setRequestValidationError(
         `Please keep the request under ${MAX_INPUT_CHARS.toLocaleString()} characters.`
       );
       return;
     }
 
+    setRequestValidationError(null);
     setErrorMessage(null);
     if (!canLeaveProject()) return;
     if (project && !window.confirm("Analyze as a separate project? Your current saved brief and decisions will be kept.")) return;
@@ -498,13 +516,12 @@ function WorkspaceApp() {
     }
   }
 
-  function runExport(action: () => void) {
-    setPdfSaved(false);
-    try { action(); } catch { window.alert("Export failed. Please retry."); }
+  function runExport(action: () => void | boolean, successMessage: string) {
+    runExportWithFeedback(action, setExportFeedback, exportFeedbackTimer, successMessage);
   }
 
-  function handleExportPdf() {
-    if (!result || !draft) return;
+  function handleExportPdf(): boolean {
+    if (!result || !draft) return false;
     exportBriefToPdf({
       version: documentVersion,
       brief: draft,
@@ -520,14 +537,13 @@ function WorkspaceApp() {
       clientName,
       confirmedClientDecisions,
     });
-    setPdfSaved(true);
-    setTimeout(() => setPdfSaved(false), 2500);
+    return true;
   }
 
   
 
-  function handleExportAgreedBriefPdf() {
-    if (!result || !project) return;
+  function handleExportAgreedBriefPdf(): boolean {
+    if (!result || !project) return false;
 
     const openItemIds = new Set(
       liveQuestions
@@ -584,11 +600,12 @@ function WorkspaceApp() {
       ],
       exclusions: project.exclusions,
     });
+    return true;
   }
 
 
-  function handleExportMarkdown() {
-    if (!draft) return;
+  function handleExportMarkdown(): boolean {
+    if (!draft) return false;
     const md = documentVersion + "\n\n" + formatBriefAsText(
       draft,
       deliverables,
@@ -597,13 +614,8 @@ function WorkspaceApp() {
       liveQuestions,
       confirmedClientDecisions
     );
-    const blob = new Blob([md], { type: "text/markdown;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "briefready-project-brief.md";
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadTextFile("briefready-project-brief.md", md, "text/markdown;charset=utf-8");
+    return true;
   }
 
   function handleOpenSavedBrief(entry: SavedBriefEntry) {
@@ -615,6 +627,7 @@ function WorkspaceApp() {
 
   setSaveFailed(false);
   setErrorMessage(null);
+  setRequestValidationError(null);
   setIsLoading(false);
   setLoadingStage(0);
 
@@ -624,7 +637,7 @@ function WorkspaceApp() {
   setActiveQuoteId(null);
   setDrawerItemId(null);
 
-  setInputText(entry.result.originalText);
+  handleRequestTextChange(entry.result.originalText);
   setOutputLanguage(entry.result.outputLanguage);
 
   setActiveTab("Requirements");
@@ -667,6 +680,20 @@ function WorkspaceApp() {
         savedCount={savedBriefs.length}
         theme={theme}
       >
+        {exportFeedback && (
+          <p
+            role={exportFeedback.kind === "error" ? "alert" : "status"}
+            aria-live={exportFeedback.kind === "error" ? "assertive" : "polite"}
+            aria-atomic="true"
+            className={`mb-4 rounded-control border px-3 py-2 text-sm ${
+              exportFeedback.kind === "error"
+                ? "border-missing-border bg-missing-bg text-missing-text"
+                : "border-border bg-surface-subtle text-secondary"
+            }`}
+          >
+            {exportFeedback.message}
+          </p>
+        )}
         {/* PAGE 1: AUDIT WORKBENCH */}
         {activePage === "workbench" && (
           <div className="space-y-6">
@@ -710,12 +737,13 @@ function WorkspaceApp() {
                   onImport={previewImport}
                   importNotice={importNotice}
                   value={inputText}
-                  onChange={text => { setImportNotice(""); setInputText(text); }}
+                  onChange={text => { setImportNotice(""); handleRequestTextChange(text); }}
                   onAnalyze={handleAnalyze}
                   onLoadExample={handleLoadExample}
                   isLoading={isLoading}
                   loadingStage={loadingStage}
                   errorMessage={errorMessage}
+                  requestValidationError={requestValidationError}
                   outputLanguage={outputLanguage}
                   onOutputLanguageChange={setOutputLanguage}
                   onClear={handleNewRequest}
@@ -861,7 +889,7 @@ function WorkspaceApp() {
                         baselineText={result?.originalText ?? inputText}
                         onSendRevisedToWorkbench={(revised) => {
                           setImportNotice("");
-                          setInputText(revised);
+                          handleRequestTextChange(revised);
                           setIsEditingInput(true);
                           setActivePage("workbench");
                         }}
@@ -907,34 +935,22 @@ function WorkspaceApp() {
 
                         <button
                           type="button"
-                          onClick={() => runExport(handleExportPdf)}
+                          onClick={() => runExport(handleExportPdf, "PDF download requested.")}
                           className="btn-primary w-full sm:w-auto"
                         >
-                          {pdfSaved ? (
-                            <>
-                              <Check className="h-4 w-4" aria-hidden="true" />
-                              Download requested
-                            </>
-                          ) : (
-                            <>
-                              <FileDown
-                                className="h-4 w-4"
-                                aria-hidden="true"
-                              />
-                              Export PDF
-                            </>
-                          )}
+                          <FileDown className="h-4 w-4" aria-hidden="true" />
+                          Export PDF
                         </button>
 
                         <button
                           type="button"
-                          onClick={() => runExport(handleExportAgreedBriefPdf)}
+                          onClick={() => runExport(handleExportAgreedBriefPdf, "Agreed PDF download requested.")}
                           className="btn-secondary w-full rounded-pill sm:w-auto"
                         >
                           Agreed Brief (PDF)
                         </button>
 
-                      <button type="button" className="btn-secondary w-full sm:w-auto" onClick={() => runExport(handleExportMarkdown)}>Export Markdown</button>
+                      <button type="button" className="btn-secondary w-full sm:w-auto" onClick={() => runExport(handleExportMarkdown, "Markdown download requested.")}>Export Markdown</button>
                     </div>
                   </section>
                 </div>
@@ -975,8 +991,8 @@ function WorkspaceApp() {
             savedBriefs={savedBriefs}
             hasActiveBrief={Boolean(result && draft)}
             onImportTextToWorkbench={previewImport}
-            onExportCurrentPdf={() => runExport(handleExportPdf)}
-            onExportCurrentMarkdown={() => runExport(handleExportMarkdown)}
+            onExportCurrentPdf={() => runExport(handleExportPdf, "PDF download requested.")}
+            onExportCurrentMarkdown={() => runExport(handleExportMarkdown, "Markdown download requested.")}
           />
         )}
 

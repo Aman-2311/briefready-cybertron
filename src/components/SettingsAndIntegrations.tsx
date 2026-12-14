@@ -396,20 +396,20 @@ const THEME_CARDS: Array<{
   {
     id: "editorial",
     name: "Warm Editorial",
-    desc: "Warm paper canvas, crisp borders, and burnt orange accents.",
-    swatches: ["#FAF7F2", "#FFFFFF", "#C2410C"],
+    desc: "Ivory canvas, cool blue accents, and navy controls.",
+    swatches: ["#FAF7F2", "#DCE8F2", "#1E3A5F"],
   },
   {
     id: "minimal",
     name: "Minimalist Light",
-    desc: "Softer borders and slightly larger 16px body text for calm reading.",
-    swatches: ["#FDFCFA", "#F7F5F0", "#C2410C"],
+    desc: "Cream canvas, a peach backdrop, and terracotta accents.",
+    swatches: ["#FDFCFA", "#F4E8E1", "#C85A32"],
   },
   {
     id: "dark",
     name: "Midnight Focus (Dark)",
-    desc: "Deep warm charcoal surfaces with high-contrast amber-orange controls.",
-    swatches: ["#14110F", "#1C1917", "#FB923C"],
+    desc: "Warm charcoal surfaces with high-contrast orange controls.",
+    swatches: ["#14110F", "#241B17", "#FB923C"],
   },
 ];
 

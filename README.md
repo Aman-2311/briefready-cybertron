@@ -194,7 +194,7 @@ The workspace keeps the active saved project ID in a separate browser storage ke
 The latest local verification passed:
 
 ```text
-npm test           20 test files passed, 202 tests passed
+npm test           22 test files passed, 212 tests passed
 npm run lint       passed
 npx tsc --noEmit   passed
 npm run build      passed

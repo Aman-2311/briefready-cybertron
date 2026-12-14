@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { SavedBriefEntry as Project } from "@/lib/workspaceStore";
 import { blocked } from "@/lib/scopeEvidence";
 import { accepted, approve, confirmBaseline, history, receiveProposal, requestText,
@@ -14,6 +14,14 @@ const card = "space-y-3 rounded-control border border-border bg-surface p-4";
 type Props = { project: Project; disabled: boolean; save: (next: Project) => void };
 
 export function ScopeReview({ project, disabled, save }: Props) {
+  const fieldIdPrefix = useId().replace(/:/g, "");
+  const messageId = `${fieldIdPrefix}-scope-message`;
+  const feeId = `${fieldIdPrefix}-scope-fee`;
+  const timelineId = `${fieldIdPrefix}-scope-timeline`;
+  const approvalSourceId = `${fieldIdPrefix}-approval-source`;
+  const approvalDateId = `${fieldIdPrefix}-approval-date`;
+  const approvalEvidenceId = `${fieldIdPrefix}-approval-evidence`;
+  const approvalConfirmedId = `${fieldIdPrefix}-approval-confirmed`;
   const [message, setMessage] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
@@ -92,8 +100,8 @@ export function ScopeReview({ project, disabled, save }: Props) {
         <p>Review the current brief first. Confirming it sets your comparison baseline. Client approval requires separate evidence.</p>
         <button type="button" className="btn-secondary" onClick={() => persist(confirmBaseline(project), "Baseline saved.")}>Confirm current baseline</button>
       </> : <>
-        <label className="block">New client message
-          <textarea className={field} rows={3} value={message} onChange={e => setMessage(e.target.value)} />
+        <label htmlFor={messageId} className="block">New client message
+          <textarea id={messageId} className={field} rows={3} value={message} onChange={e => setMessage(e.target.value)} />
         </label>
         <button type="button" className={open ? "btn-secondary" : "btn-primary"} onClick={analyze}>{busy ? "Working…" : "Analyze scope changes"}</button>
       </>}
@@ -124,10 +132,10 @@ export function ScopeReview({ project, disabled, save }: Props) {
         </section>)}
         <p>Only accepted changes go to the client. Your review does not record client approval.</p>
         <div className="grid gap-3 sm:grid-cols-2">
-          <label>{chosen.some(c => c.area === "budget" && c.proposedValue) ? "Fee included in revised total (optional)" : "Additional fee with currency (optional)"}
-            <input className={field} value={proposal.fee} onChange={e => persist(review(project, { fee: e.target.value }))} /></label>
-          <label>Deadline impact (optional)
-            <input className={field} value={proposal.timelineImpact} onChange={e => persist(review(project, { timelineImpact: e.target.value }))} /></label>
+          <label htmlFor={feeId}>{chosen.some(c => c.area === "budget" && c.proposedValue) ? "Fee included in revised total (optional)" : "Additional fee with currency (optional)"}
+            <input id={feeId} className={field} value={proposal.fee} onChange={e => persist(review(project, { fee: e.target.value }))} /></label>
+          <label htmlFor={timelineId}>Deadline impact (optional)
+            <input id={timelineId} className={field} value={proposal.timelineImpact} onChange={e => persist(review(project, { timelineImpact: e.target.value }))} /></label>
         </div>
         {ready ? <>
           <pre className="whitespace-pre-wrap rounded-control bg-page p-3 font-sans">{requestText(proposal)}</pre>
@@ -140,10 +148,10 @@ export function ScopeReview({ project, disabled, save }: Props) {
             void apply(new FormData(e.currentTarget));
           }}>
             <h4 className="font-semibold">Record client approval</h4>
-            <label className="block">Source<input className={field} required name="source" placeholder="WhatsApp, email or call" /></label>
-            <label className="block">Approval date<input type="date" className={field} required name="date" /></label>
-            <label className="block">Client approval evidence<textarea className={field} required name="evidence" /></label>
-            <label className="block"><input type="checkbox" name="confirmed" required /> The client explicitly approved the request above, including any exclusion reversals and commercial terms.</label>
+            <label htmlFor={approvalSourceId} className="block">Source<input id={approvalSourceId} className={field} required name="source" placeholder="WhatsApp, email or call" /></label>
+            <label htmlFor={approvalDateId} className="block">Approval date<input id={approvalDateId} type="date" className={field} required name="date" /></label>
+            <label htmlFor={approvalEvidenceId} className="block">Client approval evidence<textarea id={approvalEvidenceId} className={field} required name="evidence" /></label>
+            <label htmlFor={approvalConfirmedId} className="block"><input id={approvalConfirmedId} type="checkbox" name="confirmed" required /> The client explicitly approved the request above, including any exclusion reversals and commercial terms.</label>
             <button type="submit" className="btn-primary">Record approval and create version</button>
           </form>
         </> : !stale && <p>Review every change and accept at least one to prepare a request.</p>}
