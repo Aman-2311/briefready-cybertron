@@ -114,7 +114,12 @@ export async function extractWithFailover(
 ): Promise<LlmRunResult> {
   const system = buildSystemPrompt(checklistItems, outputLanguage);
   const prompt = buildUserPrompt(llmSafeText, hintedType);
+  return generateWithFailover(system, prompt, LlmExtractionSchema);
+}
 
+export async function generateWithFailover<T>(
+  system: string, prompt: string, schema: z.ZodType<T>
+): Promise<Omit<LlmRunResult, "extraction"> & { extraction: T | null }> {
   const geminiKey =
     process.env.GOOGLE_GENERATIVE_AI_API_KEY ?? process.env.GEMINI_API_KEY;
 
@@ -124,7 +129,7 @@ export async function extractWithFailover(
       const googleProvider = createGoogleGenerativeAI({ apiKey: geminiKey });
       const { output } = await generateText({
         model: googleProvider(GEMINI_MODEL),
-        output: Output.object({ schema: LlmExtractionSchema }),
+        output: Output.object({ schema }),
         system,
         prompt,
         temperature: 0.1,
@@ -148,7 +153,7 @@ export async function extractWithFailover(
       const groqProvider = createGroq({ apiKey: groqKey });
       const { output } = await generateText({
         model: groqProvider(GROQ_MODEL),
-        output: Output.object({ schema: LlmExtractionSchema }),
+        output: Output.object({ schema }),
         system,
         prompt,
         temperature: 0.1,

@@ -51,7 +51,7 @@ export interface ScopeDiffReport {
   changes: ScopeChangeEntry[];
 }
 
-function normalizeToken(value: string): string {
+export function normalizeToken(value: string): string {
   return value.normalize("NFKC").toLowerCase()
     .replace(/[\u200c\u200d]/g, "")
     .replace(/[०-९]/g, digit => String(digit.charCodeAt(0) - 0x966))
@@ -62,7 +62,7 @@ function normalizeToken(value: string): string {
     .replace(/\s+/g, " ").trim();
 }
 
-function resolved(value = "") {
+export function resolved(value = "") {
   const key = normalizeToken(value);
   return /^(?:to be confirmed|to be decided|tbc|tbd|not sure|unknown|pending confirmation)$/.test(key)
     ? "" : key;
@@ -260,7 +260,7 @@ function exclusionSubject(text: string) {
     .trim();
 }
 
-function reverses(exclusion: string, requested: string) {
+export function reverses(exclusion: string, requested: string) {
   const subject = exclusionSubject(exclusion);
   const value = normalizeToken(requested);
   if (!subject || /\b(?:no|without|excluded|not)\b/.test(value)) return false;

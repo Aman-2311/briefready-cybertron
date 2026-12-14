@@ -1,5 +1,26 @@
 # Round 3 engineering report
 
+## S2 — Incremental scope change analysis
+
+### Integration and decisions
+
+- `src/app/api/scope-analysis/route.ts` accepts JSON with `message` and `baseline`. Supply `projectId`, integer `version` and an ordered `requirements` array on the baseline. Each row has a unique string `id`, an `area` and a string `value`. Areas are `deliverable`, `exclusion`, `responsibility`, `budget`, `deadline` and `revisions`. The last three allow one row each. Send effective values including recorded client answers.
+- `src/lib/scopeAnalysis.ts` reconciles indexed message clauses against supplied rows. It returns proposal and change IDs, a SHA-256 baseline fingerprint, project and version identifiers, `changes`, `unchanged` and `reviewRequired`. S3 should recompute the fingerprint from current rows in the same order before applying anything. The fingerprint detects differences in supplied data only. It does not authenticate a request or establish approval.
+- The server derives evidence from the original cleaned clauses and previous values from referenced rows. It checks literal values, field cues, actions and numeric context. Removal requires explicit wording and the normalized previous value. Omission creates no event. Duplicate events share a change, conflicts become unclear and reversals carry their exclusion row. No workspace, decision, version or approval writes occur.
+- `src/lib/guard.ts` shares masking between baseline and message. The route uses the existing input guard and IP limiter. `src/lib/llm.ts` shares structured Gemini and Groq failover with 15 and 12 second abort limits. Provider input omits project and row IDs. `src/lib/scopeVersioning.ts` exports existing normalization, placeholder and reversal helpers. Complete snapshot comparison remains separate.
+
+### Verification
+
+`src/lib/__tests__/scopeAnalysis.test.ts` covers the business fixture, explicit removal, omissions, ambiguity, conflicts, unsupported values and targets, stable IDs, duplicates, multilingual messages, field edits, masking, failure and immutability. The five-page site and WhatsApp booking stay untouched. Razorpay reverses the V1 exclusion in one addition. INR 45,000 becomes INR 55,000 in one modification. The 15 February 2027 deadline remains unchanged. There are no removals.
+
+`npm test` passed all 99 tests across 11 files, including 18 S2 cases. Vite warned about future native configuration loading. `npm run lint`, `npx tsc --noEmit`, `npm run build` and `git diff --check` passed. The production build listed the new dynamic route. No live provider or browser testing was performed.
+
+### Remaining limitations
+
+The caller assembles structured baseline rows. Provider failure, invalid extraction or excessive prompt size returns an empty review-required result. Rejected or uncovered clauses also trigger review. Clause splitting and language-specific checks are heuristic. Indirect references, combined instructions, relative amounts, translations and unfamiliar phrasing can be missed or misclassified. Evidence checks cannot prove semantic intent. Even a result without review flags is only a proposal. S3 owns the review interface, stale checks against stored data, client approval and version creation.
+
+This update also changes `docs/ROUND3_PROGRESS.md` and `docs/ROUND3_REPORT.md`.
+
 ## S1 — Reliable scope comparison
 
 Changed `src/lib/scopeVersioning.ts`, added `src/lib/__tests__/scopeVersioning.test.ts` and updated `docs/ROUND3_PROGRESS.md` and `docs/ROUND3_REPORT.md`.

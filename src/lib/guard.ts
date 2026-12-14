@@ -59,6 +59,10 @@ export function guardInput(raw: unknown): GuardResult {
   }
 
   // 2. Mask PII only on the copy sent to external LLMs (original offsets stay intact)
+  return { ok: true, cleanText, ...maskPII(cleanText) };
+}
+
+export function maskPII(cleanText: string) {
   let redactedCount = 0;
   let llmSafeText = cleanText.replace(EMAIL_REGEX, () => {
     redactedCount += 1;
@@ -73,7 +77,7 @@ export function guardInput(raw: unknown): GuardResult {
     return "[PHONE_REDACTED]";
   });
 
-  return { ok: true, cleanText, llmSafeText, redactedCount };
+  return { llmSafeText, redactedCount };
 }
 
 // Lightweight in-memory sliding-window rate limiter (per server instance)

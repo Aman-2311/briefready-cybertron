@@ -1,5 +1,11 @@
 # Round 3 progress
 
+## S2 — Incremental scope change analysis
+
+Implemented a read-only `POST /api/scope-analysis` route on `round3-dev`. The fixture returns one Razorpay addition linked to the payment exclusion, one budget modification, an unchanged deadline and zero removals. S3 owns review, approval, persistence and version creation.
+
+All 99 tests passed across 11 files, including 18 mocked S2 cases. Lint, TypeScript, the production build and diff checks passed. Live providers and browser flows were not exercised. See the S2 engineering report for the request format, changed files and verification limits.
+
 ## S1 — Reliable scope comparison
 
 Implemented on `round3-dev` in `src/lib/scopeVersioning.ts` with regression coverage in `src/lib/__tests__/scopeVersioning.test.ts`. The Razorpay fixture produces one added deliverable carrying the exclusion reversal and one modified budget. The deadline stays unchanged and nothing is removed.
