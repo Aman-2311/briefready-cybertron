@@ -1,10 +1,14 @@
 # Round 3 progress
 
+## D1 documentation preparation
+
+Documentation was updated on `round3-dev` at HEAD `66a761792e3c7d42d2cc7d11f20dd40485e75ba7`. The verified F4.3 implementation commit is `66a761792e3c7d42d2cc7d11f20dd40485e75ba7`. F4.3 automated verification remains recorded as 212 tests across 22 files, with lint, TypeScript, production build and whitespace checks passing; this docs-only update did not rerun application checks. F4.1 and F4.2 were independently source-reviewed per the QA handoff; an independent source-review result for F4.3 is not recorded here. Independent live browser QA for the current development deployment is in progress, with no result or pass reported. Main reconciliation, production deployment and post-deployment verification remain release requirements. The existing README screenshots are older UI captures and were retained; see the report.
+
 ## QA repair batch F4.3 - BUG-13
 
-On `round3-dev` at expected HEAD `64616a8`, corrected the theme card descriptions and swatches, separated stale request-validation feedback from operational errors, added accessible action-specific feedback for PDF, Agreed PDF and Markdown exports, and delayed Markdown blob URL revocation while cleaning up its temporary anchor. Reply and scope approval controls now have unique IDs and explicit accessible names. Theme IDs/palettes, exported contents, evidence, request ownership and existing error handling are preserved.
+Committed on `round3-dev` as `66a761792e3c7d42d2cc7d11f20dd40485e75ba7`. Corrected the theme card descriptions and swatches, separated stale request-validation feedback from operational errors, added accessible action-specific feedback for PDF, Agreed PDF and Markdown exports, and delayed Markdown blob URL revocation while cleaning up its temporary anchor. Reply and scope approval controls now have unique IDs and explicit accessible names. Theme IDs/palettes, exported contents, evidence, request ownership and existing error handling are preserved.
 
-Verification: 212 tests passed across 22 files. Lint, TypeScript, production build and `git diff --check` passed. Vitest emitted its existing Vite config-loader warning. No browser session was run; theme appearance, assistive-technology announcements and native download behavior remain for manual browser checks documented in `ROUND3_REPORT.md`. README test counts were updated. Changes are uncommitted; the untracked `phase-1a-review.txt` was left untouched.
+Automated verification: 212 tests passed across 22 files; lint, TypeScript, production build and `git diff --check` passed. Vitest emitted its existing Vite config-loader warning. The implementation verification did not run a browser session; independent live browser QA is currently in progress and has no recorded result. Theme appearance, assistive-technology announcements and native download behavior remain subject to browser checks documented in `ROUND3_REPORT.md`. README test counts were updated.
 
 ## QA repair batch F4.2 — BUG-08
 

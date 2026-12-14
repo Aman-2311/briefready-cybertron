@@ -12,8 +12,13 @@
   <img src="https://img.shields.io/badge/TypeScript-5-3178C6" alt="TypeScript 5">
 </p>
 
+**Production:** [https://briefready-cybertron.vercel.app/](https://briefready-cybertron.vercel.app/)
+
+**Round 3 development preview:** the separate `round3-dev` deployment is under independent live browser QA as of this update. Its URL is not listed here; the production link above is not the preview.
+
+> The production URL is separate from the Round 3 preview. This README does not claim production contains the latest Round 3 implementation. Confirm reconciliation to `main`, production deployment, and post-deployment verification before advertising those changes as production features.
+
 <p align="center">
-  Live demo: <PLACEHOLDER: confirm live demo URL> ·
   <a href="#workflow">Workflow</a> ·
   <a href="#features">Features</a> ·
   <a href="#architecture">Architecture</a> ·
@@ -26,12 +31,14 @@
 
 ## Screenshots
 
-| Dark theme — Home and input | Dark theme — Review result |
+| Legacy dark theme — Home and input | Legacy dark theme — Review result |
 |---|---|
 | <img src="docs/assets/screenshot-home-dark.png" alt="BriefReady dark theme home screen with a pasted client request" width="420"> | <img src="docs/assets/screenshot-review-dark.png" alt="BriefReady dark theme review showing Confirmed, Unclear and Missing items with quotes" width="420"> |
-| Minimal theme — Home and input | Minimal theme — Review result |
+| Legacy Minimal theme — Home and input | Legacy Minimal theme — Review result |
 |---|---|
 | <img src="docs/assets/screenshot-home.png" alt="BriefReady Minimal theme home screen with a pasted client request" width="420"> | <img src="docs/assets/screenshot-review.png" alt="BriefReady Minimal theme review showing Confirmed, Unclear and Missing items with quotes" width="420"> |
+
+These existing captures are retained as visual references. They predate the current Round 3 workspace navigation, include an obsolete “Zero-Storage Verified” badge, and should not be read as screenshots of the current preview. See Privacy and security for the actual storage behavior.
 
 ## Problem and users
 
@@ -110,7 +117,7 @@ The browser input adapters are in `src/components/PasteBox.tsx` and `src/compone
 
 | Feature | What it does |
 |---|---|
-| Three themes | Provides Editorial, Minimal, and Dark; fresh workspace visits default to Minimal. |
+| Three themes | Settings offers Warm Editorial, Minimalist Light, and Midnight Focus (Dark); a fresh workspace defaults to Minimalist Light. |
 | Live Guide | Runs local hints after 20 characters with a 300 ms debounce. |
 | Navigation | Workbench, Projects, Import & Export and Settings share the same layout across project stages. Search saved work and open client contacts in Projects. |
 | Workspace guide | Open Settings for themes, preferences and a short guide to the four project tabs. |
@@ -135,6 +142,7 @@ The browser input adapters are in `src/components/PasteBox.tsx` and `src/compone
 flowchart TD
   UI[Next.js browser UI] --> Analyze["/api/analyze"]
   UI --> Image["/api/extract-image"]
+  UI --> Scope["/api/scope-analysis"]
   Analyze --> Guard[Guard and rate limit]
   Guard --> Local[Local analysis modules]
   Local --> AI[Gemini then Groq]
@@ -145,6 +153,15 @@ flowchart TD
   Verify --> Brief[Questions and brief]
   Brief --> Store[(Browser localStorage)]
   Brief --> Export[jsPDF and Markdown]
+  Store --> Baseline[Confirmed scope baseline]
+  Baseline --> Scope
+  Scope --> Proposal[Verified incremental proposal and evidence]
+  Proposal --> Review[Freelancer proposal review]
+  Review -->|reject or clarify| Proposal
+  Review -->|explicit approval with source, date and evidence| Apply[Apply approved changes]
+  Apply --> Canonical[Updated canonical project]
+  Canonical --> Versions[Approved scope snapshot history]
+  Canonical --> Store
   UI --> Answer["/answer hash link"]
   Image --> Vision[Gemini Vision]
 ```
@@ -152,7 +169,8 @@ flowchart TD
 | Route | Input | Output and implementation |
 |---|---|---|
 | `POST /api/analyze` | JSON `{ text, outputLanguage? }` | `AuditResult` JSON after guard, local analysis, AI failover, quote verification, gap analysis, questions, brief construction, and Zod validation. |
-| `POST /api/extract-image` | Multipart `file` | `{ text, truncated }` after MIME/size checks and Gemini Vision extraction. |
+| `POST /api/extract-image` | Multipart `file` | `{ text }` after MIME/size checks and Gemini Vision extraction; incomplete or oversized transcripts are rejected. |
+| `POST /api/scope-analysis` | JSON body up to 256 KiB: `{ baseline: { projectId, version, requirements: [{ id, area, value }] }, message }`; baseline has at most 100 unique rows and the guarded message is 3–5,000 characters. | Incremental proposal JSON with project/version identity, fingerprint, proposal ID, `reviewRequired`, evidence-backed `changes` (including unclear entries), and `unchanged` rows. Does not record approval or persist a project version. |
 
 | Layer | Technology | Version |
 |---|---|---:|
@@ -163,13 +181,16 @@ flowchart TD
 | AI providers | `@ai-sdk/google`, `@ai-sdk/groq` | `^4.0.133`, `^4.0.91` |
 | Validation | Zod | `^4.6.7` |
 | PDF | jsPDF | `^4.2.1` |
+| PDF text parsing | pdfjs-dist | `6.5.438` |
 | Compression | lz-string | `^1.5.0` |
-| Testing | Vitest | `^5.1.2` |
+| Icons | lucide-react | `^1.88.0` |
+| Styling and build integration | Tailwind CSS / `@tailwindcss/turbopack` | `4.3.3` / `4.3.3` |
+| Test runner and bundler | Vitest / Vite | `^5.1.2` / `^8.4.1` |
 | Linting | ESLint / eslint-config-next | `^10` / `16.5.1` |
 
 ## Privacy and security
 
-Browser Speech Recognition may transmit audio to the browser provider's speech service. BriefReady does not directly store audio recordings. Finalized speech appends to the editable request. Only explicit review submits the text for analysis. Submitted transcripts can be saved in local brief history.
+Browser Speech Recognition may transmit audio to the browser provider's speech service. BriefReady does not directly store audio recordings. Finalized speech appends to the editable request; text is sent for analysis only when the user starts an analysis. Submitted transcripts can be saved in local brief history.
 
 The microphone locale guides recognition. A local word-based suggestion uses up to the most recent 1,500 characters of the current session and may report mixed or uncertain text. It cannot identify spoken language from audio. The analysis view uses the AI language result when available. Voice input stops before adding a segment that would take the draft over 100,000 characters and warns you to shorten the draft and repeat that segment. Edit requests to 5,000 characters or fewer before submitting.
 
@@ -191,7 +212,7 @@ The workspace keeps the active saved project ID in a separate browser storage ke
 
 ## Testing and CI
 
-The latest local verification passed:
+The latest implementation verification, recorded for F4.3 at commit `66a761792e3c7d42d2cc7d11f20dd40485e75ba7`, passed:
 
 ```text
 npm test           22 test files passed, 212 tests passed
@@ -205,20 +226,32 @@ The GitHub Actions workflow also runs TypeScript type checking, linting, tests, 
 
 ## Run locally
 
+From the repository root, install dependencies and copy the example environment file. Configure provider keys in `.env.local` if you want provider-backed analysis.
+
+**Windows PowerShell**
+
+```powershell
+npm.cmd install
+Copy-Item .env.example .env.local
+npm.cmd run dev
+```
+
+**macOS and Linux**
+
 ```bash
 npm install
-copy .env.example .env.local
-npm test
-npm run lint
+cp .env.example .env.local
 npm run dev
 ```
 
-Set `GOOGLE_GENERATIVE_AI_API_KEY` or `GEMINI_API_KEY` for Gemini and `GROQ_API_KEY` for the fallback provider in `.env.local`. Without provider keys, text analysis can use rule-only mode; screenshot extraction requires Gemini credentials.
+Open `http://localhost:3000`. Add `GOOGLE_GENERATIVE_AI_API_KEY` to `.env.local` to enable Gemini and screenshot extraction; add `GROQ_API_KEY` to enable the text fallback. Text analysis can use deterministic rule-only mode when provider credentials or calls are unavailable.
 
 ## Known limitations
 
 > [!WARNING]
-> - Importers support text PDFs, `.txt`, `.md`, and `.eml` text files, plus PNG/JPEG/JPG/WEBP screenshots.
+> - Document import accepts 1–5 `.pdf`, `.txt`, `.md`, or `.eml` files per selection, up to 10 MiB per file and 100 PDF pages per file. Extracted text is capped at 100,000 characters per selection; imported content opens in an editable preview, while analysis is limited to 5,000 characters. Text files must decode as UTF-8.
+> - PDF import extracts selectable text only; scanned or image-only PDFs are not OCRed. Password-protected or unreadable PDFs must be exported as text or pasted manually.
+> - Screenshot extraction accepts one PNG, JPG/JPEG, or WEBP image up to 5 MiB. The image is sent to Gemini Vision; it bypasses the text PII masker.
 > - PDF generation uses built-in jsPDF fonts and warns that Hindi, Marathi, and other complex scripts may need embedded fonts.
 > - Rate limiting is in-memory and per server instance, not a distributed production limiter.
 > - AI availability depends on provider keys, provider errors, timeouts, and available quota.
@@ -228,15 +261,26 @@ Set `GOOGLE_GENERATIVE_AI_API_KEY` or `GEMINI_API_KEY` for Gemini and `GROQ_API_
 
 ### Three Major Improvements in BriefReady
 
-1. Scope Change Detection & Version Tracking: Compares updated client requirements with the original project brief to identify newly added, removed, or modified features. Highlights scope changes, prevents misunderstandings, and maintains version history to track how project requirements evolve over time.
+1. **Incremental scope review and version history.** Analyze a follow-up against a confirmed baseline to identify candidate additions, removals, modifications, unchanged rows, and unclear or conflicting requests with source evidence. A freelancer reviews the proposal; changes are applied only after explicit approval is recorded with its source, date, and evidence. Approved changes create the next canonical project version while preserving prior snapshots.
 
-2. Multi-Platform Chat Import & Consolidation: Allows users to manually export WhatsApp chats and email conversations and upload them to BriefReady. AI analyzes the conversations, extracts important requirements, deadlines, and client expectations, and combines everything into one structured project brief.
+2. **Manual chat exchange and document import.** Copy formatted clarification questions for manual sharing in WhatsApp, or manually export/collect a conversation and import it as a PDF, TXT, Markdown, or EML file. BriefReady provides an editable preview before analysis. It does not connect to WhatsApp or email accounts.
 
-3. Multilingual Language Support: Supports English, Hindi, and Hinglish conversations. Understands mixed-language inputs and converts informal communication into a clear, systematic, and professional project brief in English without losing the original meaning.
+3. **Multilingual input and configurable output.** Enter requests in English, Hindi, or Marathi, or use voice input with English (India), Hindi, or Marathi recognition. Hinglish recognition is best-effort. Choose English, Hinglish, Hindi, or Marathi as the output language.
 
 ## AI and tools disclosure
 
-Product AI features use the AI SDK with Google Gemini and Groq. The repository also contains deterministic local analysis and rule-only fallback behavior. Development-tool disclosure: <PLACEHOLDER: add the AI tools used by the team to build this repository, if required by the hackathon.>
+### Runtime AI
+
+- Google Gemini is the primary provider for structured text analysis and screenshot transcription.
+- Groq is the configured fallback provider for text analysis when available.
+- Deterministic local rules and quote/evidence verification supplement provider output; rule-only analysis is available when provider-backed text analysis cannot be used.
+
+### Development assistance
+
+- OpenAI ChatGPT was used for engineering planning, architecture review, debugging guidance, and QA planning.
+- OpenAI Codex was used for implementation and automated testing assistance.
+
+> **Team confirmation required:** Confirm that these tools and uses accurately describe the team's development assistance and satisfy the applicable submission disclosure requirements. No additional tools or team contributions are claimed here.
 
 ## Team Members & Roles
 
@@ -251,12 +295,3 @@ Product AI features use the AI SDK with Google Gemini and Groq. The repository a
 ## Licences and credits
 
 No `LICENSE` file was present in the repository at the time of inspection. Runtime and development dependencies are listed in `package.json`; their respective licences should be reviewed before distribution.
-
-## README verification notes
-
-- Removed the unsupported “zero-storage” framing and replaced it with precise browser-storage and external-provider wording.
-- Reworded browser voice privacy language because the app cannot guarantee browser-vendor processing.
-- Limited import claims to `.txt`, `.md`, `.eml`, PNG, JPEG/JPG, and WEBP, matching the code.
-- Added the `/answer` and directly accessible `/workspace` routes, rule-only fallback, exact limits, and actual test count.
-- Light and dark screenshots are stored under `docs/assets/`: `screenshot-home.png`, `screenshot-home-dark.png`, `screenshot-review.png`, and `screenshot-review-dark.png`.
-- Remaining placeholders: live demo URL, three roadmap items, development-tool disclosure, and team names/roles.

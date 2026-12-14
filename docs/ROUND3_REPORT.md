@@ -1,8 +1,20 @@
 # Round 3 engineering report
 
+## D1 documentation preparation and release status
+
+This documentation-only update was prepared on `round3-dev` at HEAD `66a761792e3c7d42d2cc7d11f20dd40485e75ba7`. The verified F4.3 implementation commit is `66a761792e3c7d42d2cc7d11f20dd40485e75ba7` (`fix: improve export feedback validation and accessibility`).
+
+- **Automated verification:** F4.3's implementation record reports 212 passing tests across 22 files, plus passing lint, TypeScript, production build, and `git diff --check`. Those historical results are preserved below; this documentation-only task did not rerun application checks.
+- **Independent source review:** F4.1 and F4.2 were reported as independently source-reviewed in the QA handoff. No independent-source-review result for F4.3 is recorded here.
+- **Live browser QA:** Independent live browser QA against the current development deployment is in progress. No result or pass is available for this report. The earlier F4.3 implementation verification did not run a browser session.
+- **Release status:** Reconciliation of `round3-dev` with `main`, a production deployment, and post-deployment verification remain outstanding. The production URL in the README is distinct from the development preview; the preview URL was not available in the repository documentation and is not guessed here.
+- **Screenshots:** `docs/assets/screenshot-home.png`, `screenshot-home-dark.png`, `screenshot-review.png`, and `screenshot-review-dark.png` are retained. They show the older navigation and theme controls, including the obsolete “Zero-Storage Verified” badge, and are not current Round 3 workflow captures. No replacement screenshots were fabricated.
+
+The README also separates runtime AI from development assistance and flags disclosure completeness for team confirmation.
+
 ## QA repair batch F4.3 - BUG-13
 
-Implemented on `round3-dev` at expected HEAD `64616a8`; changes remain uncommitted.
+Implemented on `round3-dev` in commit `66a761792e3c7d42d2cc7d11f20dd40485e75ba7`.
 
 - **Theme descriptions.** Updated only the `THEME_CARDS` descriptions and swatches to match Editorial's ivory, cool blue and navy palette; Minimal's cream, peach and terracotta palette; and Midnight Focus's warm charcoal and orange palette. Theme IDs, theme variables, artwork and stored preferences are unchanged.
 - **Request validation.** Split request-validation feedback from operational errors. Editing the request clears only the stale validation message; text input, dictation, imports, sample requests, saved requests and revised requests use the same clearing path. Submission validation and over-limit guidance remain; active validation alerts now have IDs referenced by the request field. Server/network and upload/storage notices remain separate.
@@ -10,7 +22,7 @@ Implemented on `round3-dev` at expected HEAD `64616a8`; changes remain uncommitt
 - **Form labels.** Record-reply source, date, reply text, question-set verification, repeated answer selectors and note checkboxes now have stable unique IDs and accessible label associations. Scope-review message, fee, deadline impact and approval fields also have explicit associations. The client answer page and scope-version selectors already provided their own associations/names and were left intact.
 - **Files and tests.** Updated `src/app/workspace/page.tsx`, `src/components/PasteBox.tsx`, `src/components/RecordReplyPanel.tsx`, `src/components/ScopeReview.tsx`, and `src/components/SettingsAndIntegrations.tsx`. Added `src/lib/exportFeedback.ts`, `src/lib/__tests__/exportFeedback.test.ts`, and `src/lib/__tests__/f43Usability.test.ts`. Updated the README test count and both Round 3 documents. Ten targeted tests cover theme palette contracts, validation clearing and control association, export success/failure, timer ownership/cleanup, and delayed URL revocation with anchor cleanup.
 - **Verification.** `npm test` passed 212 tests across 22 files. `npm run lint`, `npx tsc --noEmit`, `npm run build` and `git diff --check` passed. Vitest emitted its existing Vite config-loader compatibility warning.
-- **Limits and manual browser checks.** No browser session was run. The automated tests check source wiring and use mocked timers/DOM download elements; they do not establish actual theme rendering, screen-reader announcements, native download prompts, or browser URL lifetime. Manually verify the three theme cards against their rendered backdrops; submit an invalid request then correct it by typing, paste, dictation and replacement while confirming operational errors remain; keyboard through reply and scope-approval forms; and trigger each export in a browser to inspect live feedback and actual downloads. Successful messages describe a download request, not saved-file persistence.
+- **Limits and manual browser checks.** At implementation verification time, no browser session was run. The automated tests check source wiring and use mocked timers/DOM download elements; they do not establish actual theme rendering, screen-reader announcements, native download prompts, or browser URL lifetime. Independent live browser QA is now in progress; its result is not yet available. Manually verify the three theme cards against their rendered backdrops; submit an invalid request then correct it by typing, paste, dictation and replacement while confirming operational errors remain; keyboard through reply and scope-approval forms; and trigger each export in a browser to inspect live feedback and actual downloads. Successful messages describe a download request, not saved-file persistence.
 
 ## QA repair batch F4.2 — BUG-08
 
