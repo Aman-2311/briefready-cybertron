@@ -1,5 +1,23 @@
 # Round 3 engineering report
 
+## PDF chat import and unified document extraction
+
+### Implementation and dependencies
+
+- `package.json` and `package-lock.json` pin `pdfjs-dist` 6.5.438. The installed package supports the workspace Node 26.14.0 runtime. Checked its README, worker options and [Mozilla usage example](https://mozilla.github.io/pdf.js/examples/). The legacy build supports a wider range of browser JavaScript features. The browser loads the parser only when a PDF is selected. Turbopack emits the matching module worker from the same package as a local hashed asset. No runtime CDN is needed.
+- `src/lib/fileImport.ts` validates the entire selection, reads files sequentially and streams PDF text one page at a time. It uses line endings and position changes, preserves PDF page order and flags blank or unreadable pages. Text-only selections use the existing chat consolidation and chronological sorting. Mixed PDF selections retain file order with text exports consolidated individually. Page cleanup, reader release and loading-task destruction run on completion and errors.
+- `src/components/useDocumentImport.ts`, `src/components/PasteBox.tsx` and `src/components/SettingsAndIntegrations.tsx` share document handling, prevent duplicate reads and cancel obsolete imports on unmount. Unsupported mixed batches fail together. Screenshots use the existing separate flow.
+- `src/app/workspace/page.tsx` opens a fresh editable request after success, clears old validation errors and preserves saved projects. Importing does not trigger AI analysis. The preview displays the full character count and blocks analysis above 5,000 characters. `src/components/FooterModals.tsx` and importer copy explain local PDF extraction and potential provider processing after submission.
+- The selection allows five files of up to 10 MiB each, 100 pages per PDF and 100,000 characters in total. These bounds constrain browser work and preview size. Excess content raises an error instead of being clipped. Scans need a selectable-text export. Password-protected PDFs need an unlocked copy.
+
+### Verification and limitations
+
+`src/lib/__tests__/fileImport.test.ts` adds 14 tests. Nine use actual PDF.js parsing of synthetic jsPDF documents or deliberately corrupt PDF bytes under Node. They cover accented Unicode, ordered pages and lines, partial extraction, graphics and image-only pages, encrypted files, broken data, page limits, long previews, extraction bounds and mixed documents with Hindi and Marathi text. Five other tests cover file validation, oversized text, cancellation and the existing API guard. No PDF parser or AI calls were mocked. Node uses PDF.js in-process worker handling. The tests do not exercise a browser worker.
+
+`npm test` passed 122 tests in 13 files. `npm run lint`, `npx tsc --noEmit`, `npm run build` and `git diff --check` passed. A local production HTTP check returned 200 and a JavaScript MIME type for the emitted worker, with identical bytes to the installed legacy worker. npm reported existing ESLint peer warnings. Vite warned about future config loading and Git reported line-ending conversion for the package files.
+
+Browser picker, drag-and-drop, project switching and actual browser worker execution remain unverified. PDF text quality depends on font mappings and layout. Complex columns, missing glyph mappings and mixed scan/text pages can lose content or reading order. No OCR or translation is performed. EML support remains limited to readable UTF-8 exports with basic header cleanup. This update also changes `docs/ROUND3_PROGRESS.md` and `docs/ROUND3_REPORT.md`.
+
 ## S3 — Scope review, client approval and versions
 
 ### Implementation and changed files

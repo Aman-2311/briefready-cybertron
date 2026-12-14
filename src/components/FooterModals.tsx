@@ -18,6 +18,7 @@ const MODAL_CONTENT: Record<
     title: "Privacy & Zero-Storage Policy",
     subtitle: "Your client messages never touch a BriefReady database.",
     points: [
+      "PDF text extraction runs in your browser. When you submit the edited text for analysis, it may be sent to configured AI providers.",
       "Stateless backend: /api/analyze processes your request in memory and discards it immediately after returning the response.",
       "Automatic PII redaction: Emails and phone numbers (including Indian +91 formats) are replaced with [EMAIL_REDACTED] and [PHONE_REDACTED] before any external AI call.",
       "Browser-only history: Saved Briefs, Client Contacts, and Workspace Settings live strictly inside your browser's localStorage and can be wiped anytime in Settings.",

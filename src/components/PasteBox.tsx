@@ -14,7 +14,8 @@ import {
 } from "lucide-react";
 import { MAX_INPUT_CHARS } from "@/lib/constants";
 import type { OutputLanguage } from "@/lib/schema";
-import { consolidateChatTexts } from "@/lib/chatImport";
+import { DOCUMENT_ACCEPT, DOCUMENT_PRIVACY } from "@/lib/fileImport";
+import { useDocumentImport, type DocumentReceiver } from "./useDocumentImport";
 import {
   LIVE_GUIDE_MIN_CHARS,
   runLiveGuide,
@@ -78,15 +79,6 @@ function formatExampleLabel(key: string): string {
   return key.replace(/[_-]+/g, " ");
 }
 
-function isSupportedTextFile(file: File): boolean {
-  const lower = file.name.toLowerCase();
-  return (
-    file.type.startsWith("text/") ||
-    lower.endsWith(".txt") ||
-    lower.endsWith(".md") ||
-    lower.endsWith(".eml")
-  );
-}
 
 function renderVaguePreview(text: string, snapshot: LiveGuideSnapshot) {
   if (snapshot.vagueHits.length === 0) return null;
@@ -118,6 +110,8 @@ function renderVaguePreview(text: string, snapshot: LiveGuideSnapshot) {
 interface PasteBoxProps {
   value: string;
   onChange: (next: string) => void;
+  onImport: DocumentReceiver;
+  importNotice: string;
   onAnalyze: () => void;
   onLoadExample: (key: ExampleKey) => void;
   isLoading: boolean;
@@ -140,6 +134,8 @@ const PIPELINE_STAGES = [
 export function PasteBox({
   value,
   onChange,
+  onImport,
+  importNotice,
   onAnalyze,
   onLoadExample,
   isLoading,
@@ -157,6 +153,7 @@ export function PasteBox({
   const [isDragging, setIsDragging] = useState(false);
   const [micLocale, setMicLocale] = useState("en-IN");
   const [helperNotice, setHelperNotice] = useState<string | null>(null);
+  const documents = useDocumentImport(onImport, setHelperNotice);
   const [debouncedGuide, setDebouncedGuide] =
     useState<LiveGuideSnapshot | null>(null);
 
@@ -178,13 +175,13 @@ export function PasteBox({
   // Offline 0-API Live Guide (debounced 300ms, only after 20+ chars)
   useEffect(() => {
     const timer = setTimeout(() => {
-      setDebouncedGuide(runLiveGuide(value));
+      setDebouncedGuide(value.length > MAX_INPUT_CHARS ? null : runLiveGuide(value));
     }, 300);
     return () => clearTimeout(timer);
   }, [value]);
 
   const liveGuide =
-    value.trim().length >= LIVE_GUIDE_MIN_CHARS ? debouncedGuide : null;
+    value.length <= MAX_INPUT_CHARS && value.trim().length >= LIVE_GUIDE_MIN_CHARS ? debouncedGuide : null;
   const vaguePreviewSegments = liveGuide
     ? renderVaguePreview(value, liveGuide)
     : null;
@@ -192,7 +189,7 @@ export function PasteBox({
   const exampleKeys = Object.keys(rawExamples) as ExampleKey[];
   const charCount = value.length;
   const isOverLimit = charCount > MAX_INPUT_CHARS;
-  const isBusy = isLoading || isExtractingImage;
+  const isBusy = isLoading || isExtractingImage || documents.reading;
 
   function handleKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
     if (
@@ -258,7 +255,7 @@ export function PasteBox({
 
       const existing = latestValueRef.current.trim();
       const combined = existing ? `${existing}\n\n${extracted}` : extracted;
-      onChange(combined.slice(0, MAX_INPUT_CHARS));
+      onChange(combined);
       setHelperNotice(
         "Extracted text from screenshot — check or edit below, then click Review request."
       );
@@ -269,31 +266,6 @@ export function PasteBox({
     }
   }
 
-  async function importTextFiles(files: File[]) {
-    if (files.length === 0) return;
-    try {
-      const texts = await Promise.all(files.map((f) => f.text()));
-      const result = consolidateChatTexts(texts);
-
-      if (!result.consolidatedText.trim()) {
-        setHelperNotice("Selected file(s) did not contain readable messages.");
-        return;
-      }
-
-      const trimmed = result.consolidatedText.slice(0, MAX_INPUT_CHARS);
-      onChange(trimmed);
-      const wasClipped = result.consolidatedText.length > MAX_INPUT_CHARS;
-      setHelperNotice(
-        `Consolidated ${result.messageCount} message(s) from ${result.fileCount} file(s)${
-          wasClipped
-            ? ` (trimmed to ${MAX_INPUT_CHARS.toLocaleString()} chars)`
-            : ""
-        }.`
-      );
-    } catch {
-      setHelperNotice("Could not read the selected file.");
-    }
-  }
 
   async function handleImageUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -305,13 +277,14 @@ export function PasteBox({
 
   async function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const files = e.target.files;
-    if (files && files.length > 0) {
-      await importTextFiles(Array.from(files));
+    if (files && files.length > 0 && !isBusy && !isListening) {
+      await documents.read(Array.from(files));
     }
     if (fileInputRef.current) fileInputRef.current.value = "";
   }
 
   function handlePaste(e: React.ClipboardEvent<HTMLTextAreaElement>) {
+    if (isBusy) return;
     const items = e.clipboardData?.items;
     if (!items) return;
 
@@ -345,21 +318,12 @@ export function PasteBox({
     const dropped = Array.from(e.dataTransfer.files);
     if (dropped.length === 0) return;
 
-    const imageFile = dropped.find((f) => f.type.startsWith("image/"));
-    if (imageFile) {
-      await extractFromImageFile(imageFile);
+    if (isListening) return setHelperNotice("Stop voice input before importing documents.");
+    if (dropped.length === 1 && dropped[0].type.startsWith("image/")) {
+      await extractFromImageFile(dropped[0]);
       return;
     }
-
-    const textFiles = dropped.filter(isSupportedTextFile);
-    if (textFiles.length > 0) {
-      await importTextFiles(textFiles);
-      return;
-    }
-
-    setHelperNotice(
-      "Drop a PNG/JPG/WEBP screenshot, or a WhatsApp (.txt), Gmail (.eml), or Notepad (.txt/.md) file."
-    );
+    await documents.read(dropped);
   }
 
   function handleToggleMic() {
@@ -396,7 +360,7 @@ export function PasteBox({
         if (cleaned) {
           const current = latestValueRef.current.trim();
           const combined = current ? `${current} ${cleaned}` : cleaned;
-          onChange(combined.slice(0, MAX_INPUT_CHARS));
+          onChange(combined);
         }
       };
 
@@ -488,12 +452,13 @@ export function PasteBox({
       <div className="relative">
         <textarea
           id="client-request-input"
+          readOnly={documents.reading}
           rows={6}
           value={value}
           onChange={(e) => onChange(e.target.value)}
           onKeyDown={handleKeyDown}
           onPaste={handlePaste}
-          placeholder='Paste text, press Ctrl+V with a screenshot, or drag & drop a WhatsApp (.txt), Gmail (.eml), or Notepad (.txt/.md) file.'
+          placeholder="Paste a chat, drop PDF, TXT, EML or MD files, or paste a screenshot."
           aria-invalid={Boolean(errorMessage) || isOverLimit}
           aria-describedby="input-meta"
           className={`type-mono-quote w-full resize-y rounded-control border bg-page p-4 text-body placeholder:font-sans placeholder:text-muted ${
@@ -504,7 +469,7 @@ export function PasteBox({
         />
         {isDragging && (
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center rounded-control bg-brand-tint/90 text-[14px] font-semibold text-brand">
-            Drop screenshot (PNG/JPG) or WhatsApp / Gmail / Notepad file here
+            Drop PDF, TXT, EML or MD files, or one screenshot
           </div>
         )}
       </div>
@@ -666,7 +631,7 @@ export function PasteBox({
           <input
             ref={fileInputRef}
             type="file"
-            accept=".txt,.eml,.md,text/plain,text/markdown"
+            accept={DOCUMENT_ACCEPT}
             multiple
             onChange={handleFileUpload}
             className="hidden"
@@ -674,11 +639,11 @@ export function PasteBox({
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            disabled={isBusy}
+            disabled={isBusy || isListening}
             className="inline-flex min-h-[36px] items-center gap-1.5 rounded-control border border-border-strong bg-surface px-3 text-[13px] font-medium text-ink transition-colors hover:bg-surface-subtle disabled:opacity-50"
           >
             <Upload className="h-4 w-4" aria-hidden="true" />
-            WhatsApp / Gmail / Note
+            Import PDF / TXT / EML / MD
           </button>
         </div>
 
@@ -711,12 +676,14 @@ export function PasteBox({
       </div>
 
       {/* Helper notice */}
-      {helperNotice && (
+      <p className="type-small mt-3 text-secondary">{DOCUMENT_PRIVACY}</p>
+      {isOverLimit && <p role="alert" className="text-missing-text">Edit the preview down to {MAX_INPUT_CHARS.toLocaleString()} characters before analysis.</p>}
+      {(helperNotice || importNotice) && (
         <p
           role="status"
           className="type-small mt-3 rounded-control border border-border bg-surface-subtle px-3 py-2 text-secondary"
         >
-          {helperNotice}
+          {helperNotice || importNotice}
         </p>
       )}
 

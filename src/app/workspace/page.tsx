@@ -109,6 +109,7 @@ function WorkspaceApp() {
 
   // Workbench input & active audit state
   const [inputText, setInputText] = useState("");
+  const [importNotice, setImportNotice] = useState("");
   const [isEditingInput, setIsEditingInput] = useState(false);
   const [newClientName, setNewClientName] = useState("");
   const clientName = project?.clientName ?? newClientName;
@@ -253,6 +254,8 @@ function WorkspaceApp() {
 
   function handleNewRequest() {
     if (!canLeaveProject()) return false;
+    setImportNotice("");
+    setIsLoading(false);
     setActivePage("workbench");
     setProject(null);
     setNewClientName("");
@@ -266,6 +269,13 @@ function WorkspaceApp() {
     setActiveTab("review");
     setMobileTab("review");
     return true;
+  }
+
+  function previewImport(text: string, notice = "") {
+    if (!handleNewRequest()) return;
+    if (!project) setNewClientName(newClientName);
+    setInputText(text);
+    setImportNotice(notice);
   }
 
   function handleHeaderAction() {
@@ -399,12 +409,15 @@ function WorkspaceApp() {
 
       startAnalysis(parsed.data);
     } catch {
+      if (generation !== requestGeneration.current) return;
       setErrorMessage(
         "Network error. Could not reach the server. Please retry."
       );
     } finally {
-      setIsLoading(false);
-      setLoadingStage(0);
+      if (generation === requestGeneration.current) {
+        setIsLoading(false);
+        setLoadingStage(0);
+      }
     }
   }
 
@@ -586,6 +599,7 @@ function WorkspaceApp() {
 
   function handleOpenSavedBrief(entry: SavedBriefEntry) {
   if (!canLeaveProject()) return;
+  setImportNotice("");
 
   requestGeneration.current++;
   pendingInsert.current = false;
@@ -699,8 +713,11 @@ function WorkspaceApp() {
                 </div>
 
                 <PasteBox
+                  key={project?.id ?? "draft"}
+                  onImport={previewImport}
+                  importNotice={importNotice}
                   value={inputText}
-                  onChange={setInputText}
+                  onChange={text => { setImportNotice(""); setInputText(text); }}
                   onAnalyze={handleAnalyze}
                   onLoadExample={handleLoadExample}
                   isLoading={isLoading}
@@ -1060,6 +1077,7 @@ function WorkspaceApp() {
             <TeamWorkspaceView
               baselineText={result?.originalText ?? inputText}
               onSendRevisedToWorkbench={(revised) => {
+                setImportNotice("");
                 setInputText(revised);
                 setIsEditingInput(true);
                 setActivePage("workbench");
@@ -1071,13 +1089,10 @@ function WorkspaceApp() {
         {/* PAGE 5: INTEGRATIONS & EXPORT HUB */}
         {activePage === "integrations" && (
           <IntegrationsView
+            key={project?.id ?? "draft"}
             savedBriefs={savedBriefs}
             hasActiveBrief={Boolean(result && draft)}
-            onImportTextToWorkbench={(text) => {
-              if (!handleNewRequest()) return;
-              setInputText(text.slice(0, MAX_INPUT_CHARS));
-              setActivePage("workbench");
-            }}
+            onImportTextToWorkbench={previewImport}
             onExportCurrentPdf={handleExportPdf}
             onExportCurrentMarkdown={handleExportMarkdown}
           />

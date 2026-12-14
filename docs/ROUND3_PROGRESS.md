@@ -1,5 +1,11 @@
 # Round 3 progress
 
+## PDF chat import and unified document extraction
+
+Implemented on `round3-dev`. The workbench picker, drop zone and Integrations importer accept PDF, TXT, EML and MD. Imports open an editable preview. Review stays disabled above 5,000 characters. Limits are five documents, 10 MiB each, 100 pages per PDF and 100,000 extracted characters per selection.
+
+All 122 tests passed across 13 files. Lint, TypeScript, production build and diff checks passed. Nine new tests use real PDF.js with generated PDF files. The local production worker matched the package bytes. Browser interactions remain unverified. See the engineering report for details.
+
 ## S3 — Scope review, client approval and versions
 
 Implemented on `round3-dev`. Open **Scope changes** in the active workbench, confirm the freelancer baseline, then analyze a follow-up. Review each proposal, record optional commercial terms and copy the accepted request. Explicit client approval with source, date and evidence creates the next version in the same project. History is read-only.

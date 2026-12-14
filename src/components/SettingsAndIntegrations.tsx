@@ -22,7 +22,8 @@ import {
   Upload,
 } from "lucide-react";
 import type { OutputLanguage } from "@/lib/schema";
-import { consolidateChatTexts } from "@/lib/chatImport";
+import { DOCUMENT_ACCEPT, DOCUMENT_PRIVACY } from "@/lib/fileImport";
+import { useDocumentImport, type DocumentReceiver } from "./useDocumentImport";
 import {
   deleteAllSavedProjects,
   loadSavedProjects,
@@ -43,7 +44,7 @@ import {
 interface IntegrationsViewProps {
   savedBriefs: SavedBriefEntry[];
   hasActiveBrief: boolean;
-  onImportTextToWorkbench: (text: string) => void;
+  onImportTextToWorkbench: DocumentReceiver;
   onExportCurrentPdf: () => void;
   onExportCurrentMarkdown: () => void;
 }
@@ -63,25 +64,12 @@ export function IntegrationsView({
   const [savedProjects, setSavedProjects] = useState<SavedProject[]>(loadSavedProjects);
   const [projectImportError, setProjectImportError] = useState<string | null>(null);
 
-  async function handleChatImport(e: React.ChangeEvent<HTMLInputElement>) {
-    const files = e.target.files;
-    if (!files || files.length === 0) return;
-    try {
-      const texts = await Promise.all(Array.from(files).map((f) => f.text()));
-      const consolidated = consolidateChatTexts(texts);
-      if (!consolidated.consolidatedText.trim()) {
-        setImportStatus("No readable messages found in selected file(s).");
-        return;
-      }
-      setImportStatus(
-        `Imported ${consolidated.messageCount} message(s). Opening Audit Workbench...`
-      );
-      onImportTextToWorkbench(consolidated.consolidatedText);
-    } catch {
-      setImportStatus("Could not read the selected file.");
-    } finally {
-      if (fileRef.current) fileRef.current.value = "";
-    }
+  const documents = useDocumentImport(onImportTextToWorkbench, setImportStatus);
+
+  function handleChatImport(e: React.ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(e.target.files ?? []);
+    e.target.value = "";
+    if (!isReadingImage) void documents.read(files);
   }
 
   async function handleScreenshotImport(
@@ -181,15 +169,14 @@ export function IntegrationsView({
           Integrations &amp; Export Hub
         </h1>
         <p className="type-small mt-0.5 text-secondary">
-          Import from WhatsApp, Gmail, Notepad, or screenshots—plus resilient AI
-          failover and document exports with zero login walls.
+          Import PDF chats, WhatsApp exports, email, notes or screenshots and review the text before analysis.
         </p>
       </div>
 
       {importStatus && (
         <p
           role="status"
-          className="type-small rounded-control border border-confirmed-border bg-confirmed-bg px-3.5 py-2 text-confirmed-text"
+          className="type-small rounded-control border border-border bg-surface-subtle px-3.5 py-2 text-secondary"
         >
           {importStatus}
         </p>
@@ -202,17 +189,14 @@ export function IntegrationsView({
             <div className="flex items-center justify-between gap-2">
               <h2 className="type-h3 flex items-center gap-2">
                 <Upload className="h-4 w-4 text-brand" aria-hidden="true" />
-                WhatsApp, Gmail &amp; Notepad Importer
+                PDF, WhatsApp, Gmail &amp; notes
               </h2>
               <span className="rounded-pill border border-confirmed-border bg-confirmed-bg px-2.5 py-0.5 text-[11px] font-semibold text-confirmed-text">
                 Active
               </span>
             </div>
             <p className="type-small text-secondary">
-              Upload exported WhatsApp <code>.txt</code> chats, Gmail{" "}
-              <code>.eml</code> downloads, or Notepad <code>.txt</code> /{" "}
-              <code>.md</code> files. System noise is stripped and messages are
-              sorted chronologically.
+              Choose up to five text PDFs, TXT chats, EML messages or MD notes for an editable preview. {DOCUMENT_PRIVACY}
             </p>
           </div>
 
@@ -220,7 +204,7 @@ export function IntegrationsView({
             <input
               ref={fileRef}
               type="file"
-              accept=".txt,.eml,.md,text/plain,text/markdown"
+              accept={DOCUMENT_ACCEPT}
               multiple
               onChange={handleChatImport}
               className="hidden"
@@ -228,10 +212,11 @@ export function IntegrationsView({
             <button
               type="button"
               onClick={() => fileRef.current?.click()}
+              disabled={documents.reading || isReadingImage}
               className="btn-primary"
             >
               <Upload className="h-4 w-4" aria-hidden="true" />
-              Import WhatsApp / Gmail / Note
+              Import PDF / TXT / EML / MD
             </button>
           </div>
         </div>
@@ -266,7 +251,7 @@ export function IntegrationsView({
             <button
               type="button"
               onClick={() => imageRef.current?.click()}
-              disabled={isReadingImage}
+              disabled={isReadingImage || documents.reading}
               className="btn-secondary"
             >
               {isReadingImage ? (
