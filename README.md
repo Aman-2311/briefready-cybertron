@@ -127,7 +127,7 @@ The browser input adapters are in `src/components/PasteBox.tsx` and `src/compone
 7. `src/lib/questions.ts` and `src/lib/brief.ts` create ranked questions and a template-built brief.
 
 > [!IMPORTANT]
-> The quote verifier does not accept a model statement merely because it sounds plausible. A quote must match the original request exactly or pass the implemented tolerant multi-word match; otherwise the item is demoted to `Missing` and is excluded from confirmed brief content.
+> The quote verifier does not accept a model statement merely because it sounds plausible. A quote must match the original request as a contiguous span allowing case and whitespace variation; otherwise the item is demoted to `Missing` and is excluded from confirmed brief content.
 
 ## Architecture
 
@@ -174,6 +174,8 @@ Browser Speech Recognition may transmit audio to the browser provider's speech s
 The microphone locale guides recognition. A local word-based suggestion uses up to the most recent 1,500 characters of the current session and may report mixed or uncertain text. It cannot identify spoken language from audio. The analysis view uses the AI language result when available. Voice input stops before adding a segment that would take the draft over 100,000 characters and warns you to shorten the draft and repeat that segment. Edit requests to 5,000 characters or fewer before submitting.
 
 > [!IMPORTANT]
+> Masking is best-effort. Messages and baseline rows can still identify clients. Check interpretations against original evidence. Approval is a manual record without identity verification.
+>
 > Text analysis sends the masked text copy to the configured AI providers. Uploaded screenshot bytes are sent to Gemini Vision and are not passed through the text PII masker. Provider retention is not controlled by this repository.
 
 > [!NOTE]
@@ -211,7 +213,7 @@ Set `GOOGLE_GENERATIVE_AI_API_KEY` or `GEMINI_API_KEY` for Gemini and `GROQ_API_
 ## Known limitations
 
 > [!WARNING]
-> - Importers support only `.txt`, `.md`, and `.eml` text files, plus PNG/JPEG/JPG/WEBP screenshots.
+> - Importers support text PDFs, `.txt`, `.md`, and `.eml` text files, plus PNG/JPEG/JPG/WEBP screenshots.
 > - PDF generation uses built-in jsPDF fonts and warns that Hindi, Marathi, and other complex scripts may need embedded fonts.
 > - Rate limiting is in-memory and per server instance, not a distributed production limiter.
 > - AI availability depends on provider keys, provider errors, timeouts, and available quota.

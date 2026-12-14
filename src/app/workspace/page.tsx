@@ -16,6 +16,7 @@ import {
   type AuditResult,
   type OutputLanguage,
 } from "@/lib/schema";
+import { latestRequest } from "@/lib/latestRequest";
 import { MAX_INPUT_CHARS, MIN_INPUT_CHARS } from "@/lib/constants";
 import {
   exportAgreedBriefToPdf,
@@ -154,7 +155,8 @@ function WorkspaceApp() {
 
     }, 0);
 
-    return () => clearTimeout(timer);
+    const generation = requestGeneration;
+    return () => { generation.current++; clearTimeout(timer); };
   }, []);
 
   // Apply data-theme attribute to <html> whenever theme changes
@@ -241,6 +243,7 @@ function WorkspaceApp() {
   function handleLoadExample(key: ExampleKey) {
     if (!canLeaveProject()) return;
     requestGeneration.current++;
+    setIsLoading(false);
     const parsed = AuditResultSchema.safeParse(EXAMPLES[key]);
     if (!parsed.success) {
       setErrorMessage("Could not load sample data.");
@@ -390,20 +393,20 @@ function WorkspaceApp() {
     setErrorMessage(null);
     if (!canLeaveProject()) return;
     if (project && !window.confirm("Analyze as a separate project? Your current saved brief and decisions will be kept.")) return;
-    const generation = ++requestGeneration.current;
     setLoadingStage(0);
     setIsLoading(true);
 
-    try {
+    await latestRequest(requestGeneration, async () => {
       const response = await fetch("/api/analyze", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(35000),
         body: JSON.stringify({ text: trimmed, outputLanguage }),
       });
 
       const data: unknown = await response.json();
-      if (generation !== requestGeneration.current) return;
-
+      return { response, data };
+    }, ({ response, data }) => {
       if (!response.ok) {
         const apiError =
           typeof data === "object" &&
@@ -425,17 +428,12 @@ function WorkspaceApp() {
       }
 
       startAnalysis(parsed.data);
-    } catch {
-      if (generation !== requestGeneration.current) return;
-      setErrorMessage(
-        "Network error. Could not reach the server. Please retry."
-      );
-    } finally {
-      if (generation === requestGeneration.current) {
-        setIsLoading(false);
-        setLoadingStage(0);
-      }
-    }
+    }, () => {
+      setErrorMessage("Network error. Could not reach the server. Please retry.");
+    }, () => {
+      setIsLoading(false);
+      setLoadingStage(0);
+    });
   }
 
   async function handleCopyCurrentBrief() {
@@ -453,8 +451,14 @@ function WorkspaceApp() {
       setCopiedBrief(true);
       setTimeout(() => setCopiedBrief(false), 2000);
     } catch {
-      // Clipboard unavailable
+      setCopiedBrief(false);
+      window.alert("Clipboard unavailable. Copy the brief manually.");
     }
+  }
+
+  function runExport(action: () => void) {
+    setPdfSaved(false);
+    try { action(); } catch { window.alert("Export failed. Please retry."); }
   }
 
   function handleExportPdf() {
@@ -667,7 +671,10 @@ function WorkspaceApp() {
 
       <AppShell
         activePage={activePage}
-        onNavigate={setActivePage}
+        onNavigate={page => {
+          if (page !== "workbench") { requestGeneration.current++; setIsLoading(false); }
+          setActivePage(page);
+        }}
         savedCount={savedBriefs.length}
         theme={theme}
       >
@@ -910,13 +917,13 @@ function WorkspaceApp() {
 
                         <button
                           type="button"
-                          onClick={handleExportPdf}
+                          onClick={() => runExport(handleExportPdf)}
                           className="btn-primary w-full sm:w-auto"
                         >
                           {pdfSaved ? (
                             <>
                               <Check className="h-4 w-4" aria-hidden="true" />
-                              PDF downloaded
+                              Download requested
                             </>
                           ) : (
                             <>
@@ -931,13 +938,13 @@ function WorkspaceApp() {
 
                         <button
                           type="button"
-                          onClick={handleExportAgreedBriefPdf}
+                          onClick={() => runExport(handleExportAgreedBriefPdf)}
                           className="btn-secondary w-full rounded-pill sm:w-auto"
                         >
                           Agreed Brief (PDF)
                         </button>
 
-                      <button type="button" className="btn-secondary w-full sm:w-auto" onClick={handleExportMarkdown}>Export Markdown</button>
+                      <button type="button" className="btn-secondary w-full sm:w-auto" onClick={() => runExport(handleExportMarkdown)}>Export Markdown</button>
                     </div>
                   </section>
                 </div>
@@ -978,8 +985,8 @@ function WorkspaceApp() {
             savedBriefs={savedBriefs}
             hasActiveBrief={Boolean(result && draft)}
             onImportTextToWorkbench={previewImport}
-            onExportCurrentPdf={handleExportPdf}
-            onExportCurrentMarkdown={handleExportMarkdown}
+            onExportCurrentPdf={() => runExport(handleExportPdf)}
+            onExportCurrentMarkdown={() => runExport(handleExportMarkdown)}
           />
         )}
 

@@ -152,13 +152,14 @@ export type DecodeResult =
 export function decodeAnswerHash(hash: string): DecodeResult {
   try {
     const rawHash = hash.startsWith("#") ? hash.slice(1) : hash;
-    const match = rawHash.match(/(?:^|&)d=([^&]+)/);
+    if (rawHash.length > MAX_LINK_LENGTH) return { ok: false, error: "Link too long." };
+    const match = rawHash.match(/^d=([A-Za-z0-9+$-]+)$/);
     if (!match || !match[1]) {
       return { ok: false, error: "This link is not valid." };
     }
 
     const decompressed = decompressFromEncodedURIComponent(match[1]);
-    if (!decompressed) {
+    if (!decompressed || decompressed.length > 40000 || compressToEncodedURIComponent(decompressed) !== match[1]) {
       return { ok: false, error: "This link is not valid." };
     }
 
@@ -170,7 +171,7 @@ export function decodeAnswerHash(hash: string): DecodeResult {
 
     // Verify ref integrity
     const expectedRef = computeQuestionsRef(parsed.data.questions);
-    if (parsed.data.ref !== expectedRef) {
+    if (new Set(parsed.data.questions.map(q => q.n)).size !== parsed.data.questions.length || parsed.data.ref !== expectedRef) {
       return { ok: false, error: "This link is not valid." };
     }
 

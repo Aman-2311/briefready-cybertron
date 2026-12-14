@@ -124,6 +124,7 @@ export function BriefEditor({
               .map((d) => `- [${d.completed ? "x" : " "}] ${d.text}`)
               .join("\n")
           : "- To be confirmed";
+      setCopiedChecklist(false);
       await navigator.clipboard.writeText(text);
       setCopiedChecklist(true);
       setTimeout(() => setCopiedChecklist(false), 2000);

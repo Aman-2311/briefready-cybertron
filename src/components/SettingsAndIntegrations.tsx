@@ -60,7 +60,8 @@ export function IntegrationsView({
   const [backupStatus, setBackupStatus] = useState("");
   const [restoring, setRestoring] = useState(false);
   const pending = useRef<File | null>(null);
-  useEffect(() => () => { pending.current = null; }, []);
+  const screenshot = useRef<File | null>(null);
+  useEffect(() => () => { pending.current = screenshot.current = null; }, []);
 
   const documents = useDocumentImport(onImportTextToWorkbench, setImportStatus);
 
@@ -74,7 +75,8 @@ export function IntegrationsView({
     e: React.ChangeEvent<HTMLInputElement>
   ) {
     const file = e.target.files?.[0];
-    if (!file) return;
+    if (!file || screenshot.current || documents.busy()) return;
+    screenshot.current = file;
     setIsReadingImage(true);
     setImportStatus("Reading text from screenshot...");
     try {
@@ -82,9 +84,10 @@ export function IntegrationsView({
       formData.append("file", file);
       const res = await fetch("/api/extract-image", {
         method: "POST",
-        body: formData,
+        body: formData, signal: AbortSignal.timeout(35000),
       });
       const data: unknown = await res.json();
+      if (screenshot.current !== file) return;
       if (!res.ok) {
         const msg =
           typeof data === "object" &&
@@ -112,6 +115,7 @@ export function IntegrationsView({
     } catch {
       setImportStatus("Network error while reading screenshot.");
     } finally {
+      screenshot.current = null;
       setIsReadingImage(false);
       if (imageRef.current) imageRef.current.value = "";
     }
@@ -423,14 +427,22 @@ export function SettingsView({
 
   function handleSave(e: React.FormEvent) {
     e.preventDefault();
-    const persisted = saveWorkspaceSettings(form);
+    setSavedNotice(false);
+    const persisted = persist(form);
+    if (!persisted) return;
     onSettingsChange(persisted);
     setSavedNotice(true);
     setTimeout(() => setSavedNotice(false), 2000);
   }
 
+  function persist(next: WorkspaceSettings) {
+    try { return saveWorkspaceSettings(next); }
+    catch { setSavedNotice(false); window.alert("Could not save settings in this browser."); }
+  }
+
   function handleResetDefaults() {
-    const persisted = saveWorkspaceSettings({ ...form, defaultOutputLanguage: DEFAULT_SETTINGS.defaultOutputLanguage, showSplashOnBoot: DEFAULT_SETTINGS.showSplashOnBoot });
+    const persisted = persist({ ...form, defaultOutputLanguage: DEFAULT_SETTINGS.defaultOutputLanguage, showSplashOnBoot: DEFAULT_SETTINGS.showSplashOnBoot });
+    if (!persisted) return;
     setForm(persisted);
     onSettingsChange(persisted);
   }

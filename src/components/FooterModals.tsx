@@ -19,9 +19,9 @@ const MODAL_CONTENT: Record<
     subtitle: "Your client messages never touch a BriefReady database.",
     points: [
       "PDF text extraction runs in your browser. When you submit the edited text for analysis, it may be sent to configured AI providers.",
-      "Stateless backend: /api/analyze processes your request in memory and discards it immediately after returning the response.",
+      "Submitted analysis text and scope baselines may be processed by Gemini or Groq. Provider retention policies apply.",
       "Voice dictation may send audio to your browser provider for recognition. BriefReady does not directly store audio recordings. Submitted transcripts can appear in locally saved briefs.",
-      "Text analysis masks recognized email and phone patterns before AI processing. This masking does not cover audio or screenshots.",
+      "Email and phone masking is best-effort. Screenshots go to Gemini without masking. Recorded approvals are manual records, not verified signatures.",
       "Projects, contacts and preferences use browser storage. Clearing projects in Settings keeps contacts and preferences. JSON backups are unencrypted.",
     ],
   },
@@ -39,7 +39,7 @@ const MODAL_CONTENT: Record<
     subtitle: "Deterministic verification + 3-tier AI failover.",
     points: [
       "1. Live Guide (0 API calls): While you type, local rules flag vague terms ('modern', 'simple', 'jaldi', 'before the festival'), dates, and budgets instantly.",
-      "2. 3-Tier Audit Engine: Runs Google Gemini first, fails over automatically to Groq if busy, and falls back to deterministic Rule-Only mode if offline.",
+      "2. 3-Tier Audit Engine: Runs Google Gemini first, fails over automatically to Groq if busy, and falls back to deterministic Rule-Only mode when both providers fail.",
       "3. Verbatim Quote Verifier: Every Confirmed or Unclear card must match an exact substring in the original message (supporting English, Hinglish, Hindi, and Marathi).",
       "4. Live Edited PDF Export: Exports your current checked deliverables, edited questions, exclusions, and notes—not the raw first draft.",
     ],
@@ -48,9 +48,9 @@ const MODAL_CONTENT: Record<
     title: "Security safeguards",
     subtitle: "Engineering safeguards active on every request.",
     points: [
-      "Prompt-injection isolation: Client text is wrapped inside untrusted <client_request> boundaries.",
-      "Strict Zod schema validation on every API response before rendering.",
-      "Per-IP sliding-window rate limiting and hardened HTTP security headers (X-Frame-Options, X-Content-Type-Options, Permissions-Policy).",
+      "Providers are instructed to treat imported content as data. Check interpretations against the original evidence.",
+      "Structured audit and scope responses are checked before use.",
+      "Rate limits apply separately on each server instance.",
     ],
   },
 };

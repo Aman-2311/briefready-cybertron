@@ -126,6 +126,7 @@ export function QuestionList({
       setCopyError(false);
       setTimeout(() => setCopiedMode(null), 2000);
     } catch {
+      setCopiedMode(null);
       setCopyError(true);
     }
   }

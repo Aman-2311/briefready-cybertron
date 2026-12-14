@@ -39,72 +39,17 @@ export function locateQuoteInText(
   const quote = rawQuote.trim();
   if (!quote || !originalText) return null;
 
-  // Pass 1: exact case-insensitive substring match
-  const lowerOriginal = originalText.toLowerCase();
-  const lowerQuote = quote.toLowerCase();
-  const exactIndex = lowerOriginal.indexOf(lowerQuote);
-
-  if (exactIndex !== -1) {
-    const end = exactIndex + quote.length;
-    return {
-      start: exactIndex,
-      end,
-      exactText: originalText.slice(exactIndex, end),
-    };
-  }
-
-  // Pass 2: tolerant word-sequence match (4+ words), preserving combining marks (\p{M}) for Indic scripts
-  const wordRegex = /[\p{L}\p{M}\p{N}]+/gu;
-  const quoteWords = lowerQuote.match(wordRegex) ?? [];
-  if (quoteWords.length < 4) return null;
-
-  const textTokens: Array<{ word: string; start: number; end: number }> = [];
-  let match: RegExpExecArray | null;
-  while ((match = wordRegex.exec(lowerOriginal)) !== null) {
-    textTokens.push({
-      word: match[0],
-      start: match.index,
-      end: match.index + match[0].length,
-    });
-  }
-
-  if (textTokens.length < quoteWords.length) return null;
-
-  const minRequired = Math.ceil(quoteWords.length * 0.9);
-  for (let i = 0; i < textTokens.length; i++) {
-    if (textTokens[i].word !== quoteWords[0]) continue;
-
-    let qIdx = 0;
-    let matched = 0;
-    let lastMatchedToken = i;
-    const maxSpan = Math.min(textTokens.length, i + quoteWords.length + 3);
-
-    for (let t = i; t < maxSpan && qIdx < quoteWords.length; t++) {
-      if (textTokens[t].word === quoteWords[qIdx]) {
-        matched += 1;
-        lastMatchedToken = t;
-        qIdx += 1;
-      }
-    }
-
-    if (matched >= minRequired) {
-      const start = textTokens[i].start;
-      const end = textTokens[lastMatchedToken].end;
-      return {
-        start,
-        end,
-        exactText: originalText.slice(start, end),
-      };
-    }
-  }
-
+  // Match a contiguous span so a model cannot omit negations or change numbers.
+  const pattern = quote.replace(/[.*+?^\u0024{}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+");
+  const match = new RegExp(pattern, "iu").exec(originalText);
+  if (match) return { start: match.index, end: match.index + match[0].length, exactText: match[0] };
   return null;
 }
 
 /**
  * Verifies every AI-extracted item against originalText.
  * Any claim whose quote does not exist in the client's message is demoted to "Missing"
- * so invented facts can never enter the Confirmed list or final brief.
+ * Quote presence alone cannot prove the interpretation.
  */
 export function verifyExtractedItems(
   originalText: string,

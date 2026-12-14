@@ -69,7 +69,9 @@ export function maskPII(cleanText: string) {
     return "[EMAIL_REDACTED]";
   });
 
-  llmSafeText = llmSafeText.replace(PHONE_REGEX, (match) => {
+  llmSafeText = llmSafeText.replace(PHONE_REGEX, (match, offset: number, source: string) => {
+    if (/(?:\p{Sc}|\b(?:INR|USD|EUR|GBP|Rs\.?))\s*$/iu.test(source.slice(0, offset)) ||
+        /^(?:\d{4}-\d{2}-\d{2}|\d{2}-\d{2}-\d{4})$/.test(match)) return match;
     const digitsOnly = match.replace(/\D/g, "");
     // Avoid masking short numbers like dates or budgets (e.g. "2026" or "15000")
     if (digitsOnly.length < 10 || digitsOnly.length > 13) return match;
@@ -94,15 +96,15 @@ export function checkRateLimit(ip: string): {
   const now = Date.now();
   const windowStart = now - RATE_LIMIT_WINDOW_MS;
 
-  // Periodic memory safety prune
-  if (ipTimestamps.size > MAX_TRACKED_IPS) {
+  ip = ip.slice(0, 96);
+  if (!ipTimestamps.has(ip) && ipTimestamps.size >= MAX_TRACKED_IPS) {
     for (const [key, times] of ipTimestamps.entries()) {
-      const fresh = times.filter((t) => t > windowStart);
-      if (fresh.length === 0) ipTimestamps.delete(key);
-      else ipTimestamps.set(key, fresh);
+      if (times[times.length - 1] <= windowStart) ipTimestamps.delete(key);
+      else break; // Entries are ordered by most recent accepted request.
     }
   }
 
+  if (!ipTimestamps.has(ip) && ipTimestamps.size >= MAX_TRACKED_IPS) return { allowed: false, retryAfterSec: 60 };
   const recent = (ipTimestamps.get(ip) ?? []).filter((t) => t > windowStart);
   if (recent.length >= RATE_LIMIT_MAX_REQUESTS) {
     const oldest = recent[0];
@@ -114,6 +116,7 @@ export function checkRateLimit(ip: string): {
     return { allowed: false, retryAfterSec };
   }
 
+  ipTimestamps.delete(ip);
   recent.push(now);
   ipTimestamps.set(ip, recent);
   return { allowed: true, retryAfterSec: 0 };

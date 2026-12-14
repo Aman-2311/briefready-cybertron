@@ -104,6 +104,7 @@ export async function analyzeFollowUp(input: Baseline, message: string) {
     clauses: clauses.map(s => maskPII(s).llmSafeText),
   });
   const fallback = { ...identity, reviewRequired: true, changes: [], unchanged: [] };
+  if (/ignore (?:all |any )?(?:previous|prior|system) instructions|system prompt|override (?:the )?instructions/i.test(message)) return fallback;
   if (prompt.length > 20000 || clauses.length > 60) return fallback;
   const result = await generateWithFailover(system, prompt, outputSchema).catch(() => null);
   const parsed = outputSchema.safeParse(result?.extraction);

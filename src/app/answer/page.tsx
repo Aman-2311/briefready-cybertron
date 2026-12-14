@@ -62,7 +62,9 @@ export default function ClientAnswerPage() {
 
   async function handleCopyAnswers() {
     if (!replyText) return;
-    await navigator.clipboard.writeText(replyText);
+    setCopied(false);
+    try { await navigator.clipboard.writeText(replyText); }
+    catch { window.alert("Clipboard unavailable. Copy your reply manually."); return; }
     setCopied(true);
     window.setTimeout(() => setCopied(false), 2000);
   }

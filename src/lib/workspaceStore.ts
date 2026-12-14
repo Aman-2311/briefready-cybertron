@@ -635,13 +635,8 @@ export function saveContact(
     },
     ...existing,
   ];
-  if (storage) {
-    try {
-      storage.setItem(CONTACTS_KEY, JSON.stringify(next));
-    } catch {
-      // Ignore storage errors
-    }
-  }
+  if (!storage) throw new Error("Browser storage unavailable.");
+  storage.setItem(CONTACTS_KEY, JSON.stringify(next));
   return next;
 }
 
@@ -650,13 +645,8 @@ export function deleteContact(
   storage: StorageLike | null = getDefaultStorage()
 ): ClientContact[] {
   const next = loadContacts(storage).filter((c) => c.id !== id);
-  if (storage) {
-    try {
-      storage.setItem(CONTACTS_KEY, JSON.stringify(next));
-    } catch {
-      // Ignore storage errors
-    }
-  }
+  if (!storage) throw new Error("Browser storage unavailable.");
+  storage.setItem(CONTACTS_KEY, JSON.stringify(next));
   return next;
 }
 
@@ -701,13 +691,8 @@ export function saveWorkspaceSettings(
   settings: WorkspaceSettings,
   storage: StorageLike | null = getDefaultStorage()
 ): WorkspaceSettings {
-  if (storage) {
-    try {
-      storage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-    } catch {
-      // Ignore storage errors
-    }
-  }
+  if (!storage) throw new Error("Browser storage unavailable.");
+  storage.setItem(SETTINGS_KEY, JSON.stringify(settings));
   return settings;
 }
 

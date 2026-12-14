@@ -1,8 +1,8 @@
+import { readBody } from "@/lib/requestBody";
 import { NextResponse } from "next/server";
 import {
   AuditResultSchema,
   OutputLanguageSchema,
-  type AuditResult,
   type OutputLanguage,
 } from "@/lib/schema";
 import { guardInput, checkRateLimit } from "@/lib/guard";
@@ -40,15 +40,9 @@ export async function POST(request: Request) {
   }
 
   // 2. Parse JSON safely
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json(
-      { error: "Invalid JSON request body." },
-      { status: 400 }
-    );
-  }
+  const input = await readBody(request, 32 * 1024);
+  if (input instanceof Response) return input;
+  const body = input.json;
 
   const bodyObj =
     typeof body === "object" && body !== null
@@ -125,7 +119,7 @@ export async function POST(request: Request) {
   const brief = buildBriefDraft(finalProjectType, gaps.items);
 
   // 10. Validate final response against Zod schema before returning
-  const payload: AuditResult = AuditResultSchema.parse({
+  const payload = AuditResultSchema.safeParse({
     originalText: cleanText,
     projectType: finalProjectType,
     detectedLanguage,
@@ -137,5 +131,6 @@ export async function POST(request: Request) {
     brief,
   });
 
-  return NextResponse.json(payload, { status: 200 });
+  if (!payload.success) return NextResponse.json({ error: "Could not verify analysis." }, { status: 502 });
+  return NextResponse.json(payload.data, { status: 200 });
 }

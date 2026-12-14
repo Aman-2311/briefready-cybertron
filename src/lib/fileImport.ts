@@ -1,7 +1,7 @@
 import { consolidateChatTexts } from "./chatImport";
 
 export const DOCUMENT_ACCEPT = ".pdf,.txt,.eml,.md";
-export const DOCUMENT_PRIVACY = "PDF text is extracted locally. When you submit for analysis, text may be sent to configured AI providers.";
+export const DOCUMENT_PRIVACY = "Screenshots go directly to Gemini via the server without masking. PDF text is extracted locally. When you submit for analysis, text may be sent to configured AI providers.";
 export const LIMITS = { files: 5, bytes: 10 * 1024 * 1024, pages: 100, chars: 100_000 };
 const tooLong = "Extraction exceeds 100,000 characters. Split the documents into smaller parts.";
 class ImportError extends Error {}

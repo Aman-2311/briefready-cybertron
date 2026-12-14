@@ -1,5 +1,9 @@
 # Round 3 progress
 
+## Security and reliability hardening
+
+Bounded all three API request paths, removed provider error details from application logs, preserved screenshot previews, tightened evidence and answer-link handling, and guarded stale analysis and failed writes. All 155 tests across 16 files, lint, TypeScript, production build and whitespace checks passed. npm audit reported zero vulnerabilities. The engineering report describes the limited credential scan, mocked coverage and outstanding deployment checks.
+
 ## Project-centric workspace
 
 - Simplified navigation to Workbench, Projects, Import & Export and Settings. Projects retains the contact list. Settings contains appearance and a short guide.

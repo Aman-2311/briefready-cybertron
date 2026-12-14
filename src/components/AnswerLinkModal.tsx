@@ -54,7 +54,9 @@ export function AnswerLinkModal({
   async function handleCopyLink() {
     if (!encoded) return;
     if (!onPrepareSend()) { setSaveError(true); return; }
-    await navigator.clipboard.writeText(encoded.url);
+    setCopied(false);
+    try { await navigator.clipboard.writeText(encoded.url); }
+    catch { window.alert("Clipboard unavailable. Copy the link manually."); return; }
     setCopied(true);
     window.setTimeout(() => setCopied(false), 2000);
   }
@@ -122,7 +124,7 @@ export function AnswerLinkModal({
               type="button"
               onClick={() => {
                 onClose();
-                onFallbackCopyWhatsApp();
+                Promise.resolve(onFallbackCopyWhatsApp()).catch(() => window.alert("Could not save or copy questions."));
               }}
               className="font-semibold underline"
             >
@@ -134,7 +136,7 @@ export function AnswerLinkModal({
         <div className="flex items-center gap-2 pt-0.5">
           <button
             type="button"
-            disabled={!encoded}
+            disabled={!encoded || encoded.tooLong}
             onClick={handleCopyLink}
             className="btn-primary rounded-pill px-3.5 py-1.5 text-xs font-medium disabled:opacity-50"
           >

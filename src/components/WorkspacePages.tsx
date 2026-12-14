@@ -229,6 +229,7 @@ export function ClientContactsView({
     e.preventDefault();
     const cleanName = name.trim();
     if (!cleanName) return;
+    try {
     const next = saveContact({
       name: cleanName,
       company: company.trim() || "Independent Client",
@@ -239,6 +240,7 @@ export function ClientContactsView({
     setName("");
     setCompany("");
     setNotes("");
+    } catch { window.alert("Contact could not be saved."); }
   }
 
   return (
@@ -393,7 +395,7 @@ export function ClientContactsView({
                 </button>
                 <button
                   type="button"
-                  onClick={() => onContactsChange(deleteContact(c.id))}
+                  onClick={() => { try { onContactsChange(deleteContact(c.id)); } catch { window.alert("Contact could not be deleted."); } }}
                   aria-label={`Remove contact ${c.name}`}
                   className="btn-icon hover:text-missing-text"
                 >

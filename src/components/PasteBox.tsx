@@ -16,7 +16,7 @@ import { MAX_INPUT_CHARS } from "@/lib/constants";
 import { MIC_LOCALES, type Locale } from "@/lib/voiceInput";
 import { useVoiceInput } from "./useVoiceInput";
 import type { OutputLanguage } from "@/lib/schema";
-import { DOCUMENT_ACCEPT, DOCUMENT_PRIVACY } from "@/lib/fileImport";
+import { DOCUMENT_ACCEPT, DOCUMENT_PRIVACY, LIMITS } from "@/lib/fileImport";
 import { useDocumentImport, type DocumentReceiver } from "./useDocumentImport";
 import {
   LIVE_GUIDE_MIN_CHARS,
@@ -125,6 +125,7 @@ export function PasteBox({
     useState<LiveGuideSnapshot | null>(null);
 
   const imageBusy = useRef(false);
+  useEffect(() => () => { imageBusy.current = false; }, []);
   const latestValueRef = useRef(value);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const imageInputRef = useRef<HTMLInputElement | null>(null);
@@ -189,10 +190,11 @@ export function PasteBox({
 
       const response = await fetch("/api/extract-image", {
         method: "POST",
-        body: formData,
+        body: formData, signal: AbortSignal.timeout(35000),
       });
 
       const data: unknown = await response.json();
+      if (!imageBusy.current) return;
       if (!response.ok) {
         const msg =
           typeof data === "object" &&
@@ -220,6 +222,7 @@ export function PasteBox({
 
       const existing = latestValueRef.current.trim();
       const combined = existing ? `${existing}\n\n${extracted}` : extracted;
+      if (combined.length > LIMITS.chars) return setHelperNotice("Preview exceeds 100,000 characters. Split the screenshot.");
       onChange(combined);
       setHelperNotice(
         "Extracted text from screenshot — check or edit below, then click Review request."
