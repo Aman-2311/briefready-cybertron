@@ -36,6 +36,7 @@ import {
   unresolvedQuestions,
   questionSnapshot,
   recordQuestionDecisions,
+  appendDistinctReplyNotes,
   projectDeliverables,
   updateSavedBrief,
   saveStoredTheme,
@@ -123,6 +124,32 @@ function WorkspaceApp() {
   const selectedAnswers = project?.selectedAnswers ?? {};
   const exclusions = project?.exclusions ?? "";
   const notes = project?.notes ?? "";
+  const canonicalClientDecisions = project?.decisions.map((decision) => {
+    const question = project.result.questions.find((q) => q.id === decision.questionId) ??
+      project.sentQuestions.flatMap((snapshot) => snapshot.questions).find((q) => q.id === decision.questionId);
+    return {
+      decision: question?.question ?? "Recorded client decision",
+      answer: decision.answer,
+      source: decision.source,
+      date: decision.date || "Not recorded",
+      quote: decision.replyQuote,
+    };
+  }) ?? [];
+  const canonicalDecisionItemIds = new Set(project ? [
+    ...project.result.questions,
+    ...project.sentQuestions.flatMap((snapshot) => snapshot.questions),
+  ].filter((question) => project.decisions.some((decision) => decision.questionId === question.id))
+    .map((question) => question.linkedItemId).filter((id): id is string => Boolean(id)) : []);
+  const legacyClientDecisions = project?.result.items
+    .filter((item) => item.status === "Confirmed by client reply" && item.answer?.trim() && !canonicalDecisionItemIds.has(item.id))
+    .map((item) => ({
+      decision: item.label,
+      answer: item.answer ?? "",
+      source: item.source ?? "Source not recorded",
+      date: item.date ?? "Not recorded",
+      quote: item.replyQuote,
+    })) ?? [];
+  const confirmedClientDecisions = [...canonicalClientDecisions, ...legacyClientDecisions];
 
   const [activeTab, setActiveTab] = useState<WorkbenchTab>("Requirements");
   const [activeQuoteId, setActiveQuoteId] = useState<string | null>(null);
@@ -362,9 +389,11 @@ function WorkspaceApp() {
   ) {
     if (!project) return { recorded: 0, conflicts: 0, saved: false };
     const outcome = recordQuestionDecisions(project, confirmed);
-    const next = { ...outcome.project, notes: [
-      outcome.project.notes, ...attachedNotes.map((note) => note.text),
-    ].filter(Boolean).join("\n") };
+    const nextNotes = appendDistinctReplyNotes(outcome.project.notes, attachedNotes.map((note) => note.text));
+    if (outcome.recorded === 0 && nextNotes === outcome.project.notes) {
+      return { ...outcome, saved: true };
+    }
+    const next = { ...outcome.project, notes: nextNotes };
     return { ...outcome, saved: saveProject(next) };
   }
 
@@ -445,7 +474,8 @@ function WorkspaceApp() {
           deliverables,
           exclusions,
           notes,
-          liveQuestions
+          liveQuestions,
+          confirmedClientDecisions
         )
       );
       setCopiedBrief(true);
@@ -476,6 +506,7 @@ function WorkspaceApp() {
       outputLanguage: result.outputLanguage,
       selectedAnswers,
       clientName,
+      confirmedClientDecisions,
     });
     setPdfSaved(true);
     setTimeout(() => setPdfSaved(false), 2500);
@@ -485,62 +516,6 @@ function WorkspaceApp() {
 
   function handleExportAgreedBriefPdf() {
     if (!result || !project) return;
-
-    const recordedDecisions = project.decisions.map(
-      (decision) => {
-        const question = result.questions.find(
-          (q) => q.id === decision.questionId
-        );
-
-        const historicalQuestion = project.sentQuestions
-          .flatMap((snapshot) => snapshot.questions)
-          .find((q) => q.id === decision.questionId);
-
-        return {
-          decision:
-            question?.question ??
-            historicalQuestion?.question ??
-            "Recorded client decision",
-          answer: decision.answer,
-          source: decision.source,
-          date: decision.date || "Not recorded",
-          quote: decision.replyQuote,
-        };
-      }
-    );
-
-    const recordedQuestionIds = new Set(
-      project.decisions.map(
-        (decision) => decision.questionId
-      )
-    );
-
-    const recordedItemIds = new Set(
-      [
-        ...result.questions,
-        ...project.sentQuestions.flatMap(
-          (snapshot) => snapshot.questions
-        ),
-      ]
-        .filter((q) => recordedQuestionIds.has(q.id))
-        .map((q) => q.linkedItemId)
-        .filter(Boolean)
-    );
-
-    const legacyDecisions = result.items
-      .filter(
-        (item) =>
-          item.status === "Confirmed by client reply" &&
-          Boolean(item.answer?.trim()) &&
-          !recordedItemIds.has(item.id)
-      )
-      .map((item) => ({
-        decision: item.label,
-        answer: item.answer ?? "",
-        source: item.source ?? "Source not recorded",
-        date: item.date ?? "Not recorded",
-        quote: item.replyQuote,
-      }));
 
     const openItemIds = new Set(
       liveQuestions
@@ -571,9 +546,8 @@ function WorkspaceApp() {
           decision: "Scope changes v" + approval.version,
           answer: approval.request, source: approval.source, date: approval.date, quote: approval.evidence,
         }] : []),
-        ...recordedDecisions,
-        ...legacyDecisions,
       ],
+      confirmedClientDecisions,
 
       confirmedFromOriginal: result.items
         .filter(
@@ -608,7 +582,8 @@ function WorkspaceApp() {
       deliverables,
       exclusions,
       notes,
-      liveQuestions
+      liveQuestions,
+      confirmedClientDecisions
     );
     const blob = new Blob([md], { type: "text/markdown;charset=utf-8" });
     const url = URL.createObjectURL(blob);
@@ -892,6 +867,7 @@ function WorkspaceApp() {
                       notes={notes}
                       onNotesChange={(notes) => project && saveProject({ ...project, notes })}
                       items={result.items}
+                      confirmedClientDecisions={confirmedClientDecisions}
                       onReset={handleResetBrief}
                     />
                     <div className="mt-4 flex flex-wrap justify-end gap-2">

@@ -1,8 +1,9 @@
+import { isUncertaintyOption } from "./answerLink";
+
 export interface WhatsAppQuestion {
   question: string;
   options?: string[];
 }
-
 const MAX_WHATSAPP_QUESTIONS = 8;
 const NOT_SURE_LABEL = "Not sure";
 
@@ -36,7 +37,7 @@ export function formatQuestionsForWhatsApp(
 
     // Ensure "Not sure" is always the final option without duplicating it
     const withoutNotSure = item.options.filter(
-      (opt) => opt.toLowerCase() !== NOT_SURE_LABEL.toLowerCase()
+      (opt) => !isUncertaintyOption(opt)
     );
     const finalOptions = [...withoutNotSure, NOT_SURE_LABEL];
 

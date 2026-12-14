@@ -28,6 +28,7 @@ export interface StandardBriefPdfInput {
   overviewSummary?: string;
   metadata?: Array<{ label: string; value: string }>;
   confirmedDeliverables?: string[];
+  confirmedClientDecisions?: Array<{ decision: string; answer: string; source?: string; date?: string; quote?: string }>;
   responsibilitiesAndNotes?: string[];
   questions?: BriefQuestionForPdf[];
 }
@@ -50,6 +51,7 @@ export interface LegacyBriefPdfInput {
   outputLanguage: string;
   selectedAnswers?: Record<string, string>;
   clientName?: string;
+  confirmedClientDecisions?: Array<{ decision: string; answer: string; source?: string; date?: string; quote?: string }>;
 }
 
 export interface AgreedClientDecision {
@@ -70,6 +72,7 @@ export interface AgreedBriefPdfInput {
   date: string;
   version: string;
   agreedWithClient: AgreedClientDecision[];
+  confirmedClientDecisions?: AgreedClientDecision[];
   confirmedFromOriginal: ConfirmedOriginalItem[];
   stillToBeConfirmed: string[];
   questions?: BriefQuestionForPdf[];
@@ -891,6 +894,7 @@ export function buildStandardBriefPdfDoc(input: StandardBriefPdfInput): {
     input.overviewSummary ?? "",
     ...(input.metadata ?? []).flatMap((row) => [row.label, row.value]),
     ...(input.confirmedDeliverables ?? []),
+    ...(input.confirmedClientDecisions ?? []).flatMap((item) => [item.decision, item.answer, item.source ?? "", item.date ?? "", item.quote ?? ""]),
     ...(input.responsibilitiesAndNotes ?? []),
     ...(input.questions ?? []).flatMap((q) => [
       q.question,
@@ -921,6 +925,14 @@ export function buildStandardBriefPdfDoc(input: StandardBriefPdfInput): {
     });
   } else {
     input.confirmedDeliverables.forEach((item) => b.addBulletLine(item));
+  }
+
+  if (input.confirmedClientDecisions?.length) {
+    b.addSectionHeading("Confirmed Client Decisions", `${input.confirmedClientDecisions.length} DECISIONS`);
+    input.confirmedClientDecisions.forEach((item) => {
+      const attribution = [item.source, item.date].filter(Boolean).join(" · ");
+      b.addBulletLine(`${item.decision}: ${item.answer}${attribution ? ` (${attribution})` : ""}${item.quote ? ` - Reply evidence: "${item.quote}"` : ""}`);
+    });
   }
 
   if (input.responsibilitiesAndNotes?.length) {
@@ -960,6 +972,7 @@ export function buildAgreedBriefPdfDoc(input: AgreedBriefPdfInput): {
       item.date,
       item.quote ?? "",
     ]),
+    ...(input.confirmedClientDecisions ?? []).flatMap((item) => [item.decision, item.answer, item.source, item.date, item.quote ?? ""]),
     ...input.confirmedFromOriginal.flatMap((item) => [item.label, item.quote]),
     ...input.stillToBeConfirmed,
     input.exclusions ?? "",
@@ -982,6 +995,11 @@ export function buildAgreedBriefPdfDoc(input: AgreedBriefPdfInput): {
     });
   } else {
     input.agreedWithClient.forEach((item, index) => b.addDecisionCard(item, index));
+  }
+
+  if (input.confirmedClientDecisions?.length) {
+    b.addSectionHeading("Confirmed Client Decisions", `${input.confirmedClientDecisions.length} DECISIONS`);
+    input.confirmedClientDecisions.forEach((item, index) => b.addDecisionCard(item, index));
   }
 
   b.addSectionHeading(
@@ -1047,6 +1065,7 @@ function adaptLegacyBriefPdfInput(input: LegacyBriefPdfInput): StandardBriefPdfI
     version: input.version,
     date: new Date().toISOString().slice(0, 10),
     clientName: input.clientName,
+    confirmedClientDecisions: input.confirmedClientDecisions,
     projectType: input.brief.projectType,
     overviewSummary: input.brief.summary,
     metadata: [

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Check, Copy, Plus, RotateCcw, Trash2 } from "lucide-react";
 import type { AuditItem, AuditQuestion, BriefDraft } from "@/lib/schema";
 import type { DeliverableEntry } from "@/lib/pdfExport";
+import { getUnresolvedBriefItems } from "@/lib/brief";
 
 interface BriefEditorProps {
   draft: BriefDraft;
@@ -15,6 +16,7 @@ interface BriefEditorProps {
   notes: string;
   onNotesChange: (next: string) => void;
   items: AuditItem[];
+  confirmedClientDecisions?: Array<{ decision: string; answer: string; source?: string; date?: string; quote?: string }>;
   onReset: () => void;
 }
 
@@ -23,7 +25,8 @@ export function formatBriefAsText(
   deliverables: DeliverableEntry[],
   exclusions: string,
   notes: string,
-  questions: AuditQuestion[]
+  questions: AuditQuestion[],
+  confirmedClientDecisions: Array<{ decision: string; answer: string; source?: string; date?: string; quote?: string }> = []
 ): string {
   const delivLines =
     deliverables.length > 0
@@ -56,6 +59,7 @@ export function formatBriefAsText(
     "",
     "Client Responsibilities:",
     responsibilities,
+    confirmedClientDecisions.length ? `\nConfirmed Client Decisions:\n${confirmedClientDecisions.map((d) => `- ${d.decision}: ${d.answer}${d.source ? ` (Source: ${d.source}${d.date ? `, ${d.date}` : ""})` : ""}${d.quote ? `\n  Reply evidence: “${d.quote}”` : ""}`).join("\n")}` : "",
     exclusions.trim() ? `\nExclusions / Out of Scope:\n${exclusions.trim()}` : "",
     notes.trim() ? `\nFreelancer Notes:\n${notes.trim()}` : "",
     "",
@@ -76,15 +80,14 @@ export function BriefEditor({
   notes,
   onNotesChange,
   items,
+  confirmedClientDecisions = [],
   onReset,
 }: BriefEditorProps) {
   const [newDeliverable, setNewDeliverable] = useState("");
   const [copiedChecklist, setCopiedChecklist] = useState(false);
 
   const completedCount = deliverables.filter((d) => d.completed).length;
-  const optionalSuggestions = items
-    .filter((i) => i.status === "Missing")
-    .slice(0, 6);
+  const optionalSuggestions = getUnresolvedBriefItems(items);
 
   function handleAddDeliverable() {
     const trimmed = newDeliverable.trim();
@@ -282,7 +285,7 @@ export function BriefEditor({
       {/* Separate Optional / Pending Decisions */}
       <div className="rounded-card border border-border bg-surface-subtle p-4 space-y-2">
         <h3 className="type-label text-secondary">
-          Not mentioned yet (kept out of confirmed scope)
+          Unresolved requirements (kept out of confirmed scope)
         </h3>
         {optionalSuggestions.length === 0 ? (
           <p className="type-small text-muted">None pending.</p>
@@ -294,6 +297,23 @@ export function BriefEditor({
                 className="rounded-pill border border-border bg-surface px-3 py-1 text-[13px] font-medium text-secondary"
               >
                 {s.label}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      <div className="rounded-card border border-confirmed-border bg-confirmed-bg p-4 space-y-2">
+        <h3 className="type-label text-confirmed-text">Confirmed Client Decisions</h3>
+        {confirmedClientDecisions.length === 0 ? (
+          <p className="type-small text-secondary">No client decisions recorded yet.</p>
+        ) : (
+          <ul className="space-y-2">
+            {confirmedClientDecisions.map((decision, index) => (
+              <li key={`${decision.decision}-${index}`} className="text-sm text-body">
+                <span className="font-medium">{decision.decision}:</span> {decision.answer}
+                {(decision.source || decision.date) && <span className="block text-xs text-secondary">{[decision.source, decision.date].filter(Boolean).join(" · ")}</span>}
+                {decision.quote && <blockquote className="mt-1 border-l-2 border-confirmed-border pl-2 text-xs text-secondary">“{decision.quote}”</blockquote>}
               </li>
             ))}
           </ul>

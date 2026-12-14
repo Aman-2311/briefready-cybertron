@@ -7,7 +7,6 @@ import {
   encodeAnswerLink,
   formatClientReplyText,
 } from "../answerLink";
-
 describe("answerLink", () => {
   it("round-trips encoded payloads and appends Not sure", () => {
     const payload = buildAnswerLinkPayload({
@@ -58,6 +57,21 @@ describe("answerLink", () => {
     const edited = [{ n: 1, q: "Target deadline?", options: ["One week", "Not sure"] }];
     expect(computeQuestionsRef(base)).toMatch(/^[0-9A-F]{4}$/);
     expect(computeQuestionsRef(edited)).not.toBe(computeQuestionsRef(base));
+  });
+
+  it("normalizes uncertainty variants for new links and preserves historical option indices", () => {
+    const payload = buildAnswerLinkPayload({ questions: [{ question: "Hosting?", options: ["Not sure, suggest one", "Managed", "Not sure"] }] });
+    expect(payload.questions[0].options).toEqual(["Managed", "Not sure"]);
+    const historical = { v: 1 as const, ref: "", questions: [{ n: 1, q: "Hosting?", options: ["Not sure, suggest one", "Managed", "Not sure"] }] };
+    historical.ref = computeQuestionsRef(historical.questions);
+    const hash = `#d=${compressToEncodedURIComponent(JSON.stringify(historical))}`;
+    const decoded = decodeAnswerHash(hash);
+    expect(decoded.ok).toBe(true);
+    if (decoded.ok) {
+      expect(decoded.payload.questions[0].options).toEqual(historical.questions[0].options);
+      expect(formatClientReplyText({ payload: decoded.payload, selectedByNumber: { 1: 1 }, notesByNumber: {} }))
+        .toContain("1) Hosting?: b) Managed");
+    }
   });
 
   it("formats a readable client reply", () => {

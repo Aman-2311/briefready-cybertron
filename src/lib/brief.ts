@@ -6,6 +6,10 @@ import { isExplicitExclusion, needsExclusionReview } from "./exclusions";
 
 const TBC = "To be confirmed";
 
+export function getUnresolvedBriefItems(items: AuditItem[]): AuditItem[] {
+  return items.filter((item) => item.status === "Missing" || item.status === "Unclear");
+}
+
 function isConfirmed(item: AuditItem): boolean {
   return (
     item.status === "Confirmed" ||
@@ -69,7 +73,7 @@ export function buildBriefDraft(
 
   const contextLabels = confirmed
     .filter((item) => item.category === "context")
-    .map(describeDecision);
+    .map((item) => item.answer?.trim() || item.quote?.trim() || item.label);
 
   const confirmedDeliverables = confirmed
     .filter(
@@ -89,13 +93,7 @@ export function buildBriefDraft(
     .filter((item) => item.category === "responsibility")
     .map(describeDecision);
 
-  const openQuestions = items
-    .filter(
-      (item) =>
-        item.status === "Missing" ||
-        item.status === "Unclear"
-    )
-    .map((item) => item.label);
+  const openQuestions = getUnresolvedBriefItems(items).map((item) => item.label);
 
   if (price.conflict) openQuestions.push("Confirm the conflicting project budgets.");
   if (deadline.conflict) openQuestions.push("Confirm the conflicting deadlines.");

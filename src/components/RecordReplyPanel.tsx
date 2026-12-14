@@ -107,6 +107,7 @@ export function RecordReplyPanel({ questions: currentQuestions, snapshots, onApp
       }));
 
     const outcome = onApply(confirmed, attachedNotes);
+    if (outcome.saved) setSelectedNoteIndices([]);
     setAppliedCount(outcome.saved ? outcome.recorded : null);
     setFeedback(outcome.saved
       ? `${outcome.conflicts} conflicting answer(s) require review. Existing decisions were preserved.`

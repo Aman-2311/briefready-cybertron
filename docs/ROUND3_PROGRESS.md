@@ -1,5 +1,11 @@
 # Round 3 progress
 
+## QA repair batch F3
+
+Implemented BUG-09 through BUG-12 on `round3-dev` at `d28b5af`. Confirmed context uses original evidence, all missing and unclear requirements remain visible, and canonical confirmed client decisions have a distinct section in the Brief and all exports. Equivalent uncertainty choices normalize only for newly generated question sets. Reply notes and duplicate replies are idempotent, and reply-confirmed cards open saved evidence without requiring source offsets. Existing snapshots, manual edits and canonical project storage are preserved.
+
+Regression suite: 192 tests passed across 18 files, including the existing F1/F2, scope approval, backup and persistence tests. `npm run lint`, `npx tsc --noEmit`, `npm run build` and `git diff --check` passed. Git reported a line-ending conversion warning for the answer-link test. Live browser, accessibility-tool and downloaded-PDF checks were not run. See `ROUND3_REPORT.md` for implementation details and limitations.
+
 ## QA repair batch F2
 
 Replayed BUG-02, BUG-04, BUG-05 and BUG-06 on round3-dev at 5ec0cca. Payment additions now update the checklist and lift matching exclusions after approval. Verified page removals update the website in place. Ambiguous requests and contradictory payment instructions are blocked from acceptance. All 181 tests in 17 files passed, along with lint, TypeScript, build and whitespace checks. Live Gemini and browser retesting remain outstanding.

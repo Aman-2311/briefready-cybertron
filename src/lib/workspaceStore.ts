@@ -254,7 +254,24 @@ export function recordQuestionDecisions(project: SavedBriefEntry, replies: Confi
     } : i);
     recorded++;
   }
+  if (recorded === 0) return { project, recorded, conflicts };
   return { project: { ...withAuditItems(project, items), decisions }, recorded, conflicts };
+}
+
+export function appendDistinctReplyNotes(existing: string, notes: string[]): string {
+  const result = existing.trimEnd();
+  const lines = result.split(/\r?\n/);
+  const additions: string[] = [];
+  for (const raw of notes) {
+    const note = raw.trim();
+    if (!note) continue;
+    const candidateLines = note.split(/\r?\n/);
+    const alreadyPresent = Array.from({ length: Math.max(0, lines.length - candidateLines.length + 1) }, (_, index) =>
+      lines.slice(index, index + candidateLines.length).join("\n")
+    ).includes(candidateLines.join("\n")) || additions.some((added) => added === note);
+    if (!alreadyPresent) additions.push(note);
+  }
+  return [...(result ? [result] : []), ...additions].join("\n");
 }
 
 function parseProject(value: unknown): ProjectRecord | null {

@@ -10,6 +10,10 @@ export const MAX_STRING_LEN = 200;
 export const MAX_LINK_LENGTH = 3000;
 export const NOT_SURE_LABEL = "Not sure";
 
+export function isUncertaintyOption(value: string): boolean {
+  return /^not\s+sure(?:\b|[,;:.!?])/i.test(stripControlChars(value));
+}
+
 // Strip ASCII control characters (0x00–0x1F, 0x7F)
 export function stripControlChars(value: string): string {
   return value.replace(/[\u0000-\u001F\u007F]/g, "").trim();
@@ -83,7 +87,7 @@ function normalizeOptions(options?: string[]): string[] {
   const cleaned = (options ?? [])
     .map((o) => stripControlChars(o).slice(0, MAX_STRING_LEN))
     .filter(
-      (o) => o.length > 0 && o.toLowerCase() !== NOT_SURE_LABEL.toLowerCase()
+      (o) => o.length > 0 && !isUncertaintyOption(o)
     )
     .slice(0, MAX_OPTIONS - 1);
 

@@ -17,6 +17,7 @@ import {
   replaceDeliverables,
   projectDeliverables,
   withAuditItems,
+  appendDistinctReplyNotes,
   questionSnapshot,
   unresolvedQuestions,
   recordQuestionDecisions,
@@ -454,7 +455,9 @@ describe("workspaceStore (Saved Briefs, Contacts, Settings & Themes)", () => {
     expect(applied.recorded).toBe(1);
     expect(applied.project.result.items).toEqual(project.result.items);
     expect(unresolvedQuestions(applied.project).map((q) => q.id)).toEqual(["1"]);
-    expect(recordQuestionDecisions(applied.project, [reply]).recorded).toBe(0);
+    const duplicate = recordQuestionDecisions(applied.project, [reply]);
+    expect(duplicate.recorded).toBe(0);
+    expect(duplicate.project).toBe(applied.project);
     expect(recordQuestionDecisions(applied.project, [{ ...reply, answer: "No" }]).conflicts).toBe(1);
     expect(recordQuestionDecisions(project, [{ ...reply, answer: "Not sure" }]).recorded).toBe(0);
     insertProjectRecord(applied.project, storage);
@@ -463,6 +466,32 @@ describe("workspaceStore (Saved Briefs, Contacts, Settings & Themes)", () => {
     expect(unresolvedQuestions(reopened)).toHaveLength(1);
     expect(unresolvedQuestions(newProjectRecord({ ...sample, questions }))).toHaveLength(2);
     expect(questionSnapshot(project.result.questions).ref).not.toBe(sent.ref);
+  });
+
+  it("appends reply notes idempotently while preserving distinct and manual notes", () => {
+    const initial = "Manual note\nClient prefers morning calls";
+    expect(appendDistinctReplyNotes(initial, ["Client prefers morning calls"])).toBe(initial);
+    expect(appendDistinctReplyNotes(initial, ["Client prefers evening calls"])).toBe(
+      "Manual note\nClient prefers morning calls\nClient prefers evening calls"
+    );
+  });
+
+  it("persists reply evidence and audit offsets across save and reopen", () => {
+    const storage = createMemoryStorage();
+    const base = newProjectRecord(sample);
+    const result = AuditResultSchema.parse({
+      ...sample,
+      items: [{ id: "reply", category: "constraint", status: "Confirmed by client reply",
+        label: "Hosting assistance", quote: null, start: null, end: null, note: null,
+        confidence: "high", why: "Confirmed by reply", answer: "Client manages hosting",
+        source: "Client's WhatsApp reply (pasted)", date: "2026-12-14", replyQuote: "We will manage hosting." }],
+    });
+    const project = { ...base, result };
+    insertProjectRecord(project, storage);
+    const reopened = loadSavedBrief(project.id, storage)!;
+    expect(reopened.result.items[0]).toMatchObject({ start: null, end: null,
+      answer: "Client manages hosting", source: "Client's WhatsApp reply (pasted)",
+      date: "2026-12-14", replyQuote: "We will manage hosting." });
   });
 
   it("persists theme and workspace settings safely", () => {

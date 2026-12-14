@@ -108,6 +108,10 @@ function getQuoteBorderClass(item: AuditItem): string {
   return "border-l-missing-text";
 }
 
+export function reviewItemIsClickable(item: AuditItem): boolean {
+  return (item.start !== null && item.end !== null) || item.status === "Confirmed by client reply";
+}
+
 interface OriginalRequestPaneProps {
   originalText: string;
   items: AuditItem[];
@@ -220,7 +224,7 @@ export function ReviewPanel({
 
   function renderEvidenceCard(item: AuditItem) {
     const isActive = activeId === item.id;
-    const isClickable = item.start !== null && item.end !== null;
+    const isClickable = reviewItemIsClickable(item);
 
     const cardContent = (
       <div className="space-y-2 text-left">

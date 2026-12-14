@@ -55,6 +55,12 @@ describe("formatQuestionsForWhatsApp", () => {
     expect(result).toContain("a) 1 page\nb) 3-5 pages\nc) Not sure");
   });
 
+  it("removes equivalent uncertainty options from new WhatsApp sets", () => {
+    const result = formatQuestionsForWhatsApp([{ question: "Hosting assistance?", options: ["Not sure, suggest one", "Yes", "Not sure"] }]);
+    expect(result).toContain("a) Yes\nb) Not sure");
+    expect(result).not.toContain("Not sure, suggest one");
+  });
+
   it("preserves Hindi and Marathi text without corruption", () => {
     const questions: WhatsAppQuestion[] = [
       {

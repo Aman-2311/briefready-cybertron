@@ -1,12 +1,24 @@
 import { describe, expect, it } from "vitest";
 import {
   buildAgreedBriefPdfDoc,
+  buildStandardBriefPdfDoc,
   hasNonLatinText,
   sanitizeForLatinPdf,
   type AgreedBriefPdfInput,
 } from "../pdfExport";
 
 describe("Agreed Brief PDF export", () => {
+  it("renders canonical answers in a distinct confirmed client decisions section", () => {
+    const { doc } = buildAgreedBriefPdfDoc({
+      projectTitle: "Bakery Website", date: "2026-12-14", version: "v1",
+      agreedWithClient: [], confirmedFromOriginal: [], stillToBeConfirmed: [],
+      confirmedClientDecisions: [{ decision: "Hosting assistance?", answer: "Client manages it", source: "Email", date: "2026-12-14" }],
+    });
+    const content = doc.internal.pages.flat().join("\n");
+    expect(content).toContain("Confirmed Client Decisions");
+    expect(content).toContain("Hosting assistance?");
+    expect(content).toContain("Client manages it");
+  });
   it("generates an English PDF without throwing", () => {
     const input: AgreedBriefPdfInput = {
       projectTitle: "Pune Bakery Website",
@@ -67,6 +79,15 @@ describe("Agreed Brief PDF export", () => {
 });
 
 describe("PDF currency normalization", () => {
+  it("includes confirmed client decisions in the standard PDF outside deliverables", () => {
+    const { doc } = buildStandardBriefPdfDoc({
+      projectTitle: "Bakery Website", date: "2026-12-14", confirmedDeliverables: ["Four-page website"],
+      confirmedClientDecisions: [{ decision: "Maintenance expectations?", answer: "As needed", source: "WhatsApp", date: "2026-12-14" }],
+    });
+    const content = doc.internal.pages.flat().join("\n");
+    expect(content).toContain("Confirmed Client Decisions");
+    expect(content).toContain("Maintenance expectations?: As needed");
+  });
   it("preserves Indian currency amounts", () => {
     const result = sanitizeForLatinPdf("Budget: ₹45,000");
 

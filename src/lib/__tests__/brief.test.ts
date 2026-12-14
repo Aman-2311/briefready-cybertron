@@ -1,7 +1,8 @@
 
 import { describe, expect, it } from "vitest";
-import { buildBriefDraft } from "../brief";
+import { buildBriefDraft, getUnresolvedBriefItems } from "../brief";
 import type { AuditItem } from "../schema";
+import { formatBriefAsText } from "../../components/BriefEditor";
 
 function makeItem(
   patch: Partial<AuditItem>
@@ -93,5 +94,32 @@ describe("Brief generation with client decisions", () => {
     expect(brief.openQuestions).toContain(
       "Design style"
     );
+  });
+
+  it("uses original confirmed context evidence instead of a generic field label", () => {
+    const brief = buildBriefDraft("website", [makeItem({
+      id: "context", category: "context", status: "Confirmed",
+      label: "Business name and context", quote: "Pune Bakes is a neighborhood bakery.",
+    })]);
+    expect(brief.summary).toContain("Pune Bakes is a neighborhood bakery.");
+    expect(brief.summary).not.toContain("Business name and context");
+  });
+
+  it("keeps every unresolved requirement available to the brief", () => {
+    const items = Array.from({ length: 9 }, (_, index) => makeItem({
+      id: `missing-${index}`, status: index === 8 ? "Unclear" : "Missing", label: `Requirement ${index + 1}`,
+    }));
+    expect(getUnresolvedBriefItems(items)).toHaveLength(9);
+    expect(buildBriefDraft("website", items).openQuestions).toContain("Requirement 9");
+  });
+
+  it("includes confirmed client decisions in copied and Markdown brief text as their own section", () => {
+    const brief = buildBriefDraft("website", []);
+    const text = formatBriefAsText(brief, [], "", "", [], [
+      { decision: "Will you provide hosting?", answer: "Client manages hosting", source: "Client's email (pasted)", date: "2026-12-14" },
+    ]);
+    expect(text).toContain("Confirmed Client Decisions:");
+    expect(text).toContain("Will you provide hosting?: Client manages hosting");
+    expect(text).not.toContain("Confirmed Deliverables Checklist:\n- [ ] Will you provide hosting?");
   });
 });

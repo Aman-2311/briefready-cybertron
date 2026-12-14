@@ -1,5 +1,17 @@
 # Round 3 engineering report
 
+## QA repair batch F3
+
+Started on `round3-dev` at `d28b5af`. The work repairs BUG-09 through BUG-12 using the existing project record and decision model.
+
+- **BUG-09 — Brief completeness.** Confirmed context now uses its original evidence or answer rather than a generic audit label. The Brief lists every missing or unclear requirement. Canonical `project.decisions` appear in a separate **Confirmed Client Decisions** section in the Brief UI, copy, standard PDF, agreed PDF and Markdown. Legacy reply-confirmed audit items remain available as a fallback and are omitted when their linked canonical decision is already represented. Decisions stay separate from deliverables; agreed PDF scope approvals remain in their own approval section. No saved manual brief is rewritten.
+- **BUG-10 — Uncertainty options.** New WhatsApp and answer-link question sets collapse equivalent options beginning with “Not sure” to one final `Not sure`. Answer-link decoding does not normalize historical payloads, preserving their option indices and mappings. Existing saved sent-question snapshots are not modified.
+- **BUG-11 — Reply notes.** Reply note appending skips exact repeated text while preserving existing manual notes and distinct notes. A reply with no new answers or notes returns the same project and causes no write. Successfully applied note selections are cleared; failed saves retain them for retry.
+- **BUG-12 — Reply evidence.** Confirmed-by-reply review cards use keyboard-accessible buttons even when original offsets are null. Selecting one opens the existing item drawer, which shows the saved answer, actual reply quote when captured, source and date. It does not highlight text in the original request when no valid offsets exist.
+- **Files and tests.** Updated brief generation/editor, workspace reply and export paths, question normalization, persistence helpers, reply review cards and PDF export. Added regressions for confirmed context, all unresolved items, decision exports/classification, uncertainty normalization with historical mapping preservation, idempotent/distinct notes, persistence of reply evidence and null-offset card access.
+- **Verification.** `npm test` passed 192 tests across 18 files, including the existing F1/F2, scope approval, backup and persistence coverage. `npm run lint`, `npx tsc --noEmit`, `npm run build` and `git diff --check` passed. Vitest emitted its existing Vite config-loader compatibility warning. Git reported a line-ending conversion warning for the new answer-link test.
+- **Limits.** Browser interaction, keyboard use with assistive technology, localStorage in a real browser, live providers and downloaded PDF appearance were not manually tested. Existing drafts are not bulk regenerated. Standard PDF Unicode font support retains its existing limitation for complex scripts.
+
 ## QA repair batch F2
 
 Started on round3-dev at 5ec0cca. Regression fixtures replay the incorrect Gemini area values reported by browser QA. They use mocked provider responses and exercise the real analysis, review, approval, snapshot and storage functions.
