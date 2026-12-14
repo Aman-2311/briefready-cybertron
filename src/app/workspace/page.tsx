@@ -59,6 +59,8 @@ import { deriveExclusions } from "@/lib/exclusions";
 import { BriefEditor, formatBriefAsText } from "@/components/BriefEditor";
 import { ItemDetailsDrawer } from "@/components/ItemDetailsDrawer";
 import { ScopeVersionPanel } from "@/components/ScopeVersionPanel";
+import { ScopeReview } from "@/components/ScopeReview";
+import { history, versionLabel } from "@/lib/scopeWorkflow";
 import { SpotlightTour, TOUR_STEPS } from "@/components/SpotlightTour";
 import {
   ClientContactsView,
@@ -102,7 +104,8 @@ function WorkspaceApp() {
   const [saveFailed, setSaveFailed] = useState(false);
   const [contacts, setContacts] = useState<ClientContact[]>([]);
   const [settings, setSettings] = useState<WorkspaceSettings>(DEFAULT_SETTINGS);
-  const scopeVersions = project?.scopeVersions ?? [];
+  const scopeVersions = project ? history(project) : [];
+  const documentVersion = project ? versionLabel(project, saveFailed) : "Draft";
 
   // Workbench input & active audit state
   const [inputText, setInputText] = useState("");
@@ -409,7 +412,7 @@ function WorkspaceApp() {
     if (!draft) return;
     try {
       await navigator.clipboard.writeText(
-        formatBriefAsText(
+        documentVersion + "\n\n" + formatBriefAsText(
           draft,
           deliverables,
           exclusions,
@@ -427,6 +430,7 @@ function WorkspaceApp() {
   function handleExportPdf() {
     if (!result || !draft) return;
     exportBriefToPdf({
+      version: documentVersion,
       brief: draft,
       deliverables,
       questions: liveQuestions,
@@ -447,12 +451,6 @@ function WorkspaceApp() {
 
   function handleExportAgreedBriefPdf() {
     if (!result || !project) return;
-
-    const latestVersion = project.scopeVersions.reduce(
-      (highest, snapshot) =>
-        Math.max(highest, snapshot.version),
-      0
-    );
 
     const recordedDecisions = project.decisions.map(
       (decision) => {
@@ -532,12 +530,13 @@ function WorkspaceApp() {
 
       date: new Date().toISOString().slice(0, 10),
 
-      version:
-        latestVersion > 0
-          ? `Current record (baseline v${latestVersion})`
-          : "Draft",
+      version: documentVersion,
 
       agreedWithClient: [
+        ...project.proposals.flatMap(({ approval }) => approval ? [{
+          decision: "Scope changes v" + approval.version,
+          answer: approval.request, source: approval.source, date: approval.date, quote: approval.evidence,
+        }] : []),
         ...recordedDecisions,
         ...legacyDecisions,
       ],
@@ -569,7 +568,7 @@ function WorkspaceApp() {
 
   function handleExportMarkdown() {
     if (!draft) return;
-    const md = formatBriefAsText(
+    const md = documentVersion + "\n\n" + formatBriefAsText(
       draft,
       deliverables,
       exclusions,
@@ -791,6 +790,14 @@ function WorkspaceApp() {
                       <span>{result.warning}</span>
                     </div>
                   )}
+
+                  {project && <ScopeReview key={project.id} project={project} disabled={saveFailed}
+                    save={next => {
+                      if (saveFailed || next.id !== project.id) throw new Error("Project unavailable.");
+                      const entries = updateSavedBrief(project.id, next, undefined, project);
+                      setSavedBriefs(entries);
+                      setProject(entries[0]);
+                    }} />}
 
                   {/* Mobile Tab Switcher (<768px) */}
                   <div
@@ -1049,11 +1056,6 @@ function WorkspaceApp() {
             <ScopeVersionPanel
               key={scopeVersions.length}
               versions={scopeVersions}
-              onRestoreVersion={(snapshot) => {
-                setInputText(snapshot.sourceText);
-                setIsEditingInput(true);
-                setActivePage("workbench");
-              }}
             />
             <TeamWorkspaceView
               baselineText={result?.originalText ?? inputText}

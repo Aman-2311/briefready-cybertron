@@ -38,6 +38,7 @@ export interface DeliverableEntry {
 }
 
 export interface LegacyBriefPdfInput {
+  version?: string;
   brief: BriefDraft;
   deliverables: DeliverableEntry[];
   questions: AuditQuestion[];
@@ -1043,6 +1044,7 @@ function adaptLegacyBriefPdfInput(input: LegacyBriefPdfInput): StandardBriefPdfI
 
   return {
     projectTitle: input.brief.projectType || "Project Brief",
+    version: input.version,
     date: new Date().toISOString().slice(0, 10),
     clientName: input.clientName,
     projectType: input.brief.projectType,

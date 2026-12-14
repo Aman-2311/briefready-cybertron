@@ -1,5 +1,27 @@
 # Round 3 engineering report
 
+## S3 — Scope review, client approval and versions
+
+### Implementation and changed files
+
+- `src/lib/scopeContract.ts` shares browser-safe Zod contracts and a Web Crypto SHA-256 fingerprint with `src/lib/scopeAnalysis.ts`. Server-only model calls and Node hashing remain outside the client import path. An additional requirement area carries answers outside the named scope fields.
+- `src/lib/scopeWorkflow.ts` builds ordered rows from the active brief, exclusions, revision limits and recorded answers. List identities use content and occurrence number. A freelancer confirmation captures the current edited baseline separately from the original audit. It does not establish client approval. A project without history gets a first snapshot on confirmation.
+- `src/lib/workspaceStore.ts` defaults missing proposals to an empty array and permits an optional confirmed baseline. Scope saves check the previous stored record before one localStorage write. The workspace publishes the new state only after that write succeeds.
+- `src/components/ScopeReview.tsx` and `src/app/workspace/page.tsx` connect the workbench to the S2 route. Each project keeps proposals, evidence, review selections, fee and timeline text. Only accepted changes enter the copyable client request. A fee alongside a revised project total is explicitly included in that total. Changing between additional and included pricing clears the fee. Timeline impact is descriptive. Only an accepted deadline change updates the deadline.
+- Approval requires an explicit checkbox, source, date and evidence. The application checks the message identity, project, version, current fingerprint, referenced rows and reversal before applying the accepted subset to a copy. Approval, request, updated record and next snapshot are saved together. `src/lib/brief.ts` retains approved scalar answers when regenerating the brief.
+- `src/components/ScopeVersionPanel.tsx` provides read-only viewing and comparison. The confirmed baseline is used for comparison while the original audit remains stored. `src/lib/pdfExport.ts` forwards version labels through the legacy adapter. Standard PDF, agreed PDF, copied brief and Markdown distinguish drafts, working edits, freelancer baseline and recorded client changes. The agreed PDF includes recorded approval evidence.
+- `src/lib/__tests__/scopeWorkflow.test.ts` adds nine tests. This update also changes `docs/ROUND3_PROGRESS.md` and `docs/ROUND3_REPORT.md`.
+
+### Verification
+
+The mocked provider and real S2 reconciliation produced the Razorpay addition and INR 45,000 to INR 55,000 budget edit. Review persisted and reopened before approval. V2 retained the project ID, website, WhatsApp booking, 15 February 2027 deadline, checklist state, notes, responsibilities and unrelated decisions. The approved reversal removed the payment exclusion from both current exclusions and audit items. V1 remained unchanged. Other tests cover rejection, clarification, modified deadline, removal, revision and responsibility edits, stable IDs, hash parity, stale and cross-project proposals, missing evidence, duplicate application, invalid reversal and quota failure.
+
+`npm test` passed 108 tests in 12 files. `npm run lint`, `npx tsc --noEmit`, `npm run build` and `git diff --check` passed. Vite warned about future native config loading. Git reported line-ending conversion for the scope analysis file.
+
+### Remaining limitations
+
+Approval is a freelancer-recorded attestation stored in the browser. It does not authenticate the client. Clearing site storage removes local records. The stored-record comparison helps detect stale saves but cannot lock concurrent browser tabs. Web Crypto requires a supported secure context or localhost. Large projects remain subject to S2 input limits and browser storage quotas. S2 evidence matching remains heuristic. Live AI, browser refresh and clipboard behavior, responsive layouts and rendered PDF appearance were not manually verified.
+
 ## S2 — Incremental scope change analysis
 
 ### Integration and decisions

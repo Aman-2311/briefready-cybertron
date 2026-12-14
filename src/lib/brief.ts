@@ -19,6 +19,7 @@ function confirmedValue(
   item: AuditItem,
   preferQuote = false
 ): string {
+  if (item.status === "Confirmed" && item.answer?.trim()) return item.answer.trim();
   if (
     item.status === "Confirmed by client reply" &&
     item.answer?.trim()

@@ -1,5 +1,11 @@
 # Round 3 progress
 
+## S3 — Scope review, client approval and versions
+
+Implemented on `round3-dev`. Open **Scope changes** in the active workbench, confirm the freelancer baseline, then analyze a follow-up. Review each proposal, record optional commercial terms and copy the accepted request. Explicit client approval with source, date and evidence creates the next version in the same project. History is read-only.
+
+All 108 tests passed across 12 files, including nine S3 tests. Lint, TypeScript, production build and diff checks passed. The Razorpay workflow was tested with mocked provider output and in-memory storage. Live browser and provider checks remain pending. See the S3 engineering report for files, decisions and limitations.
+
 ## S2 — Incremental scope change analysis
 
 Implemented a read-only `POST /api/scope-analysis` route on `round3-dev`. The fixture returns one Razorpay addition linked to the payment exclusion, one budget modification, an unchanged deadline and zero removals. S3 owns review, approval, persistence and version creation.

@@ -13,6 +13,7 @@ import {
   type OutputLanguage,
 } from "./schema";
 import type { BriefSnapshot } from "./scopeVersioning";
+import { proposalSchema } from "./scopeContract";
 
 export type ThemeMode = "editorial" | "minimal" | "dark";
 
@@ -48,6 +49,8 @@ const projectRecordSchema = legacyBriefSchema.extend({
   notes: z.string(),
   selectedAnswers: z.record(z.string(), z.string()),
   scopeVersions: z.array(snapshotSchema),
+  confirmedBaseline: snapshotSchema.optional(),
+  proposals: z.array(proposalSchema).default([]),
   sentQuestions: z.array(z.object({
     ref: z.string(),
     questions: z.array(z.object({
@@ -201,6 +204,7 @@ function defaultsForResult(result: AuditResult) {
     notes: "",
     selectedAnswers: {},
     scopeVersions: [],
+    proposals: [],
   };
 }
 
@@ -398,13 +402,17 @@ export function withAuditItems(project: SavedBriefEntry, items: AuditResult["ite
 export function updateSavedBrief(
   id: string,
   patch: ProjectUpdate,
-  storage: StorageLike | null = getDefaultStorage()
+  storage: StorageLike | null = getDefaultStorage(),
+  expected?: SavedBriefEntry
 ): SavedBriefEntry[] {
   if (!storage) throw new Error("Project storage is unavailable.");
   const entries = readProjectEntries(storage);
   const index = entries.findIndex((value) => parseProject(value)?.id === id);
   const existing = parseProject(entries[index]);
   if (!existing) throw new Error("Saved project was not found.");
+  if (expected && JSON.stringify(projectRecordSchema.parse(existing)) !== JSON.stringify(projectRecordSchema.parse(expected))) {
+    throw new Error("The saved project changed. Reopen it before continuing.");
+  }
 
   const entry = projectRecordSchema.parse({
     ...existing,

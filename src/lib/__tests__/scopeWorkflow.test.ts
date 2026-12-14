@@ -1,0 +1,177 @@
+import { describe, expect, it, vi } from "vitest";
+import { createHash } from "node:crypto";
+import { AuditResultSchema } from "../schema";
+import { analyzeFollowUp } from "../scopeAnalysis";
+import { generateWithFailover } from "../llm";
+import { fingerprint } from "../scopeContract";
+import { approve, confirmBaseline, receiveProposal, requestText, review, scopeBaseline, versionLabel } from "../scopeWorkflow";
+import { insertProjectRecord, loadSavedBrief, newProjectRecord, updateSavedBrief, type StorageLike } from "../workspaceStore";
+import { deriveExclusions } from "../exclusions";
+import { compareBriefSnapshots } from "../scopeVersioning";
+
+vi.mock("../llm", () => ({ generateWithFailover: vi.fn() }));
+
+const message = "Add Razorpay payments, increase budget to INR 55,000 and keep the deadline unchanged.";
+const approval = { confirmed: true as const, source: "Email", date: "2026-12-14", evidence: "Approved both changes." };
+const payment = { clause: 0, area: "deliverable", target: null, kind: "added", value: "Razorpay payments" };
+const price = { clause: 1, area: "budget", target: 4, kind: "modified", value: "INR 55,000" };
+function fixture() {
+  const item = { category: "constraint", status: "Confirmed", start: null, end: null, confidence: "high", note: null, why: "" };
+  const result = AuditResultSchema.parse({
+    originalText: "Website for booking", projectType: "website", mode: "gemini", warning: null,
+    questions: [], items: [
+      { ...item, id: "pay", label: "Payments", quote: "No online payments in V1" },
+      { ...item, id: "price", label: "Budget", quote: "INR 45,000" },
+      { ...item, id: "revs", label: "Revision limit", quote: null, answer: "2 revisions", status: "Confirmed by client reply" },
+    ],
+    brief: { projectType: "Website", summary: "Manual summary", openQuestions: [],
+      confirmedDeliverables: ["Five-page website", "WhatsApp booking"], clientResponsibilities: ["Client supplies images"],
+      timeline: "15 February 2027", budget: "INR 45,000" },
+  });
+  const p = newProjectRecord(result);
+  p.notes = "Manual notes";
+  p.deliverableCompletion = [true, false];
+  p.decisions.push({ questionId: "custom", source: "Entered by me after a call", answer: "Blue", date: "2026-12-01" });
+  return confirmBaseline(p);
+}
+async function proposed(p = fixture(), text = message, requests: unknown[] = [payment, price]) {
+  vi.mocked(generateWithFailover).mockResolvedValueOnce({ mode: "gemini", warning: null, extraction: { requests } });
+  const response = await analyzeFollowUp(scopeBaseline(p), text);
+  const received = await receiveProposal(p, text, response);
+  return review(received, { decisions: Object.fromEntries(response.changes.map(c => [c.id, "accept"])) });
+}
+function memory(): StorageLike {
+  let value: string | null = null;
+  return { getItem: () => value, setItem: (_, v) => { value = v; }, removeItem: () => { value = null; } };
+}
+
+describe("scope review and approval", () => {
+  it("uses the server SHA-256 format and effective fields", async () => {
+    const p = fixture();
+    const b = scopeBaseline(p);
+    expect(await fingerprint(b)).toBe(createHash("sha256").update(JSON.stringify(b)).digest("hex"));
+    expect(b.requirements.map(r => r.value)).toEqual(["Five-page website", "WhatsApp booking", "Client supplies images",
+      "No online payments in V1", "INR 45,000", "15 February 2027", "2 revisions", "custom: Blue"]);
+  });
+
+  it("saves review separately, reopens, then applies the Razorpay request in-place as V2", async () => {
+    const storage = memory();
+    const p = fixture();
+    insertProjectRecord(p, storage);
+    const original = structuredClone(p);
+    const pending = review(await proposed(p), { fee: "INR 10,000", timelineImpact: "No change" });
+    updateSavedBrief(p.id, pending, storage, p);
+    const saved = loadSavedBrief(p.id, storage)!;
+    expect(saved.scopeVersions).toHaveLength(1);
+    expect(saved.result).toEqual(p.result);
+    const a = saved.proposals[0];
+    expect(a.approval).toBeUndefined();
+    expect(requestText(a)).toContain("Fee included in revised total: INR 10,000");
+    expect(requestText(a)).toContain("lift exclusion");
+    const next = await approve(saved, a.proposalId, approval);
+    const [v2] = updateSavedBrief(p.id, next, storage, saved);
+    expect(v2.id).toBe(p.id);
+    expect(v2.scopeVersions.map(v => v.version)).toEqual([1, 2]);
+    expect(v2.scopeVersions[0]).toEqual(original.scopeVersions[0]);
+    expect(p).toEqual(original);
+    expect(v2.result.brief).toMatchObject({ confirmedDeliverables: ["Five-page website", "WhatsApp booking", "Razorpay payments"],
+      budget: "INR 55,000", timeline: "15 February 2027", summary: "Manual summary", clientResponsibilities: ["Client supplies images"] });
+    expect(v2.deliverableCompletion).toEqual([true, false, false]);
+    expect(v2.exclusions).toBe("");
+    expect(deriveExclusions(v2.result.items)).toBe("");
+    expect(v2.decisions).toEqual(p.decisions);
+    expect(v2.notes).toBe(p.notes);
+    expect(compareBriefSnapshots(v2.scopeVersions[0], v2.scopeVersions[1])).toMatchObject({ addedCount: 1, modifiedCount: 1, removedCount: 0 });
+    expect(versionLabel(v2)).toContain("v2 · Client-approved changes");
+    expect(versionLabel({ ...v2, notes: "Edited" })).toContain("Working edits");
+    expect(versionLabel(v2, true)).toContain("Unsaved");
+    await expect(approve(v2, a.proposalId, approval)).rejects.toThrow();
+    expect(() => updateSavedBrief(p.id, next, storage, saved)).toThrow();
+  });
+
+  it("does not lift rejected exclusions or include them in the client request", async () => {
+    const p = await proposed();
+    const a = p.proposals[0];
+    const rejected = review(p, { decisions: { ...a.decisions, [a.changes[0].id]: "reject" } });
+    expect(requestText(rejected.proposals[0])).not.toContain("Razorpay");
+    const next = await approve(rejected, a.proposalId, approval);
+    expect(next.exclusions).toBe(p.exclusions);
+    expect(next.result.brief.confirmedDeliverables).toEqual(p.result.brief.confirmedDeliverables);
+  });
+
+  it("blocks stale data, cross-project reuse and missing proof", async () => {
+    const p = await proposed();
+    const a = p.proposals[0];
+    await expect(approve(p, a.proposalId, { ...approval, evidence: " " })).rejects.toThrow();
+    await expect(receiveProposal(fixture(), message, a)).rejects.toThrow();
+    await expect(approve({ ...p, id: "other" }, a.proposalId, approval)).rejects.toThrow();
+    p.result.brief.budget = "INR 75,000";
+    await expect(approve(p, a.proposalId, approval)).rejects.toThrow(/Stale/);
+  });
+
+  it("applies an explicit removal and a deadline edit while preserving completion", async () => {
+    const p = await proposed(fixture(), "Remove WhatsApp booking and move deadline to 20 February 2027", [
+      { clause: 0, area: "deliverable", target: 1, kind: "removed", value: null },
+      { clause: 1, area: "deadline", target: 5, kind: "modified", value: "20 February 2027" },
+    ]);
+    const v2 = await approve(p, p.proposals[0].proposalId, approval);
+    expect(v2.result.brief.confirmedDeliverables).toEqual(["Five-page website"]);
+    expect(v2.deliverableCompletion).toEqual([true]);
+    expect(v2.result.brief.timeline).toBe("20 February 2027");
+  });
+
+  it("does not publish an approval on quota failure", async () => {
+    const storage = memory();
+    const p = await proposed();
+    insertProjectRecord(p, storage);
+    const next = await approve(p, p.proposals[0].proposalId, approval);
+    storage.setItem = () => { throw new Error("Quota"); };
+    expect(() => updateSavedBrief(p.id, next, storage, p)).toThrow("Quota");
+    expect(loadSavedBrief(p.id, storage)!.scopeVersions).toHaveLength(1);
+    expect(p.proposals[0].approval).toBeUndefined();
+  });
+
+  it("captures edited V1 separately from an unapproved audit snapshot", async () => {
+    const p = fixture();
+    delete p.confirmedBaseline;
+    const audit = structuredClone(p.scopeVersions[0]);
+    p.result.brief.confirmedDeliverables.unshift("Landing page");
+    p.deliverableCompletion.unshift(false);
+    expect(versionLabel(p)).toContain("Audit draft");
+    const confirmed = confirmBaseline(p);
+    expect(confirmed.confirmedBaseline?.deliverables[0].text).toBe("Landing page");
+    expect(confirmed.scopeVersions[0]).toEqual(audit);
+    expect(versionLabel(confirmed)).toContain("Freelancer baseline");
+    const row = scopeBaseline(confirmed).requirements[1];
+    expect(row.id).toBe(scopeBaseline(fixture()).requirements[0].id);
+    const response = (await proposed()).proposals[0];
+    await expect(receiveProposal(p, message, response)).rejects.toThrow();
+  });
+
+  it("updates revisions and responsibilities while keeping unrelated evidence", async () => {
+    const p = await proposed(fixture(), "Increase to 3 revisions and Team will provide images", [
+      { clause: 0, area: "revisions", target: 6, kind: "modified", value: "3 revisions" },
+      { clause: 1, area: "responsibility", target: 2, kind: "modified", value: "Team will provide images" },
+    ]);
+    const next = await approve(p, p.proposals[0].proposalId, approval);
+    expect(scopeBaseline(next).requirements.find(r => r.area === "revisions")?.value).toBe("3 revisions");
+    expect(next.result.brief.clientResponsibilities).toEqual(["Team will provide images"]);
+    expect(next.result.items.find(i => i.id === "price")).toEqual(p.result.items.find(i => i.id === "price"));
+    expect(next.scopeVersions[0].items.find(i => i.id === "revs")?.answer).toBe("2 revisions");
+  });
+
+  it("blocks invalid reversal references and keeps clarification out of the approved request", async () => {
+    const p = await proposed();
+    const a = p.proposals[0];
+    const invalid = structuredClone(a);
+    invalid.changes[0].reversedExclusion = null;
+    await expect(receiveProposal(p, message, invalid)).rejects.toThrow();
+    const edited = review(review(p, { fee: "INR 100" }), {
+      decisions: { ...a.decisions, [a.changes[1].id]: "clarify" },
+    });
+    expect(edited.proposals[0].fee).toBe("");
+    const next = await approve(edited, a.proposalId, approval);
+    expect(next.result.brief.budget).toBe("INR 45,000");
+    expect(next.proposals[0].approval?.request).not.toContain("55,000");
+  });
+});

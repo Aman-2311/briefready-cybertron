@@ -4,18 +4,8 @@ import { maskPII } from "./guard";
 import { generateWithFailover } from "./llm";
 import { normalizeToken as key, resolved, reverses } from "./scopeVersioning";
 
-const areaSchema = z.enum(["deliverable", "budget", "deadline", "responsibility", "revisions", "exclusion"]);
-const identifier = z.string().trim().min(1).max(160);
-const row = z.object({ id: identifier, area: areaSchema, value: z.string().trim().min(1).max(600) });
-export const baselineSchema = z.object({
-  projectId: identifier,
-  version: z.number().int().nonnegative(),
-  requirements: z.array(row).max(100),
-}).refine(({ requirements }) => {
-  const ids = requirements.map(r => r.id);
-  const single = requirements.filter(r => ["budget", "deadline", "revisions"].includes(r.area));
-  return new Set(ids).size === ids.length && new Set(single.map(r => r.area)).size === single.length;
-});
+import { areaSchema, baselineSchema, fingerprint as baselineFingerprint, type Baseline, type Row } from "./scopeContract";
+export { baselineSchema } from "./scopeContract";
 
 const outputSchema = z.object({ requests: z.array(z.object({
   clause: z.number().int().nonnegative(),
@@ -25,8 +15,6 @@ const outputSchema = z.object({ requests: z.array(z.object({
   value: z.string().max(600).nullable(),
 })).max(60) });
 
-type Baseline = z.infer<typeof baselineSchema>;
-type Row = z.infer<typeof row>;
 type Candidate = z.infer<typeof outputSchema>["requests"][number];
 const hash = (data: unknown) => createHash("sha256").update(JSON.stringify(data)).digest("hex");
 
@@ -106,7 +94,7 @@ function verify(c: Candidate, rows: Row[], evidence: string) {
 export async function analyzeFollowUp(input: Baseline, message: string) {
   const baseline = baselineSchema.parse(input);
   const rows = baseline.requirements;
-  const fingerprint = hash(baseline);
+  const fingerprint = await baselineFingerprint(baseline);
   const proposalId = hash([fingerprint, message]);
   const identity = { projectId: baseline.projectId, version: baseline.version, fingerprint, proposalId };
   const clauses = message.split(/[,](?!\d)|[;\n।]|[.!](?=\s|$)|\s+(?:and|but|और|आणि|aur)\s+/i)

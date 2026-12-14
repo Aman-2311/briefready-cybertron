@@ -16,7 +16,6 @@ import {
 
 interface ScopeVersionPanelProps {
   versions: BriefSnapshot[];
-  onRestoreVersion?: (snapshot: BriefSnapshot) => void;
 }
 
 const BADGE_STYLE: Record<
@@ -45,7 +44,6 @@ const BADGE_STYLE: Record<
 
 export function ScopeVersionPanel({
   versions,
-  onRestoreVersion,
 }: ScopeVersionPanelProps) {
   const [selectedToIdx, setSelectedToIdx] = useState<number>(
     Math.max(0, versions.length - 1)
@@ -122,15 +120,18 @@ export function ScopeVersionPanel({
                 {ver.deliverables.length} deliverable(s)
               </p>
             </div>
-            {onRestoreVersion && (
-              <button
-                type="button"
-                onClick={() => onRestoreVersion(ver)}
-                className="btn-ghost shrink-0 !text-[12px]"
-              >
-                Load
-              </button>
-            )}
+            <details className="min-w-0 text-xs">
+              <summary className="cursor-pointer">View</summary>
+              <div className="space-y-2 whitespace-pre-wrap break-words py-2">
+                <p>{ver.brief.summary}</p>
+                {ver.deliverables.map((row, index) => <p key={index}>{row.text}</p>)}
+                <p>Budget · {ver.brief.budget}</p>
+                <p>Deadline · {ver.brief.timeline}</p>
+                <p>{ver.brief.clientResponsibilities.join("\n")}</p>
+                <p>Exclusions · {ver.exclusions || "None recorded"}</p>
+                <p>{ver.notes}</p>
+              </div>
+            </details>
           </div>
         ))}
       </div>
