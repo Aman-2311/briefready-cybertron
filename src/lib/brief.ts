@@ -1,7 +1,7 @@
 
 import type { AuditItem, BriefDraft } from "./schema";
 import { getChecklists, type ProjectType } from "./detectType";
-import { evidenceField, resolveField } from "./briefFields";
+import { evidenceField, resolveField, revisionTerm } from "./briefFields";
 import { isExplicitExclusion, needsExclusionReview } from "./exclusions";
 import { websitePages } from "./scopeEvidence";
 
@@ -153,7 +153,7 @@ export function buildBriefDraft(
       (item) =>
         (item.category === "deliverable" ||
           item.category === "feature") &&
-        !isExplicitExclusion(item) && !needsExclusionReview(item) && !evidenceField(item)
+        !isExplicitExclusion(item) && !needsExclusionReview(item) && !evidenceField(item) && !revisionTerm(item)
     )
     .map(item => ({ item, text: describeDecision(item) }));
   const confirmedDeliverables = consolidateWebsitePages(confirmed, deliverableEntries);

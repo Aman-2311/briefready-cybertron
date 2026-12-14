@@ -45,3 +45,24 @@ export function resolveField(items: AuditItem[], field: Field) {
     value: values.size === 1 ? (first.answer?.trim() || first.quote?.trim()) : undefined,
   };
 }
+
+// Only strip a complete budget wrapper. Preserve ranges, limits, fees and units.
+export function displayBudget(value: string, items: AuditItem[], language: string) {
+  if (language !== "English") return value;
+  const amount = value.match(/^(?:budget|बजट|बजेट)\s*(?:is\s+|[:=]\s*)?((?:₹|\$|€|£|INR|USD|Rs\.?)\s*(?:\d+|\d{1,3}(?:,\d{2})*,\d{3})(?:\.\d{1,2})?)(?:\s+(?:है|आहे|hai))?[.।]?$/iu)?.[1];
+  if (!amount || !items.some(i => i.status === "Confirmed" && !i.answer && i.quote?.trim() === value)) return value;
+  return resolveField(items, "budget").value === value ? amount : value;
+}
+
+export const revisionCue = /\b(revisions?|rounds? of edits|edit limit)\b|रिवीजन|दुरुस्ती/i;
+
+export function revisionTerm(item: AuditItem) {
+  if (item.status !== "Confirmed" && item.status !== "Confirmed by client reply") return;
+  const value = (item.answer || (item.status === "Confirmed" && item.quote) || "").trim();
+  if (!value || !revisionCue.test(item.label + " " + value) ||
+      /\?|\b(?:maybe|might|possibly|unclear|tbd|pending|confirm|confirmed later|if|or|optional|estimate|estimated)\b/i.test(value)) return;
+  if (/^(?:\d+|zero|one|two|three|four|five|six|seven|eight|nine|ten|none|unlimited)$/i.test(value))
+    return "Revisions: " + value;
+  if (/(?:\b(?:no|zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|unlimited|\d+)[ -]+(?:rounds? of )?(?:revisions?|edits?|rounds?)\b|\b(?:revisions?|edit limit)(?: limit| rounds?)?\s*[:=-]?\s*(?:\d+|none|unlimited)\b)/i.test(value))
+    return revisionCue.test(value) ? value : "Revisions: " + value;
+}

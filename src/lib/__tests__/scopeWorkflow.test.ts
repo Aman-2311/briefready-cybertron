@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createHash } from "node:crypto";
 import { AuditResultSchema, type AuditItem } from "../schema";
+import { briefPresentation } from "../briefPresentation";
 import { buildBriefDraft } from "../brief";
 import { buildStandardBriefPdfDoc } from "../pdfExport";
 import { formatBriefAsText } from "../../components/BriefEditor";
@@ -76,7 +77,8 @@ function memory(): StorageLike {
 }
 
 describe("scope review and approval", () => {
-  it.each(["No online payments in V1", "Online payment nahi chahiye.", "ऑनलाइन भुगतान नहीं चाहिए।", "ऑनलाइन पेमेंट नको।"])(
+  it.each(["No online payments in V1", "Online payment nahi chahiye.", "ऑनलाइन भुगतान नहीं चाहिए।", "ऑनलाइन पेमेंट नको।",
+    "ऑनलाइन पेमेंट की सुविधा पहले वर्जन में नहीं चाहिए।", "पहिल्या आवृत्तीत ऑनलाइन पेमेंटची सुविधा नको.", "V1 mein online payment nahi chahiye."])(
     "repairs Gemini requirement classification, lifts %s and counts the budget once", async exclusion => {
       const p = fixture(exclusion);
       const value = "Razorpay online payments in V1";
@@ -91,6 +93,8 @@ describe("scope review and approval", () => {
       expect(next.result.brief).toMatchObject({ confirmedDeliverables: ["Five-page website", "WhatsApp booking", value],
         budget: "INR 55,000", timeline: "15 February 2027" });
       expect(next.exclusions).toBe("");
+      expect(briefPresentation(next).exclusions).toBe("");
+      expect(next.scopeVersions[0].exclusions).toBe(exclusion);
       expect(deriveExclusions(next.result.items)).toBe("");
       expect(next.result.items.map(i => i.label)).toEqual(expect.arrayContaining([value, "Project budget"]));
       expect(next.deliverableCompletion).toEqual([true, false, false]);
@@ -373,12 +377,35 @@ describe("scope review and approval", () => {
     await expect(receiveProposal(p, message, response)).rejects.toThrow();
   });
 
+  it("shows the canonical revision decision once and supersedes it after approval without losing history", async () => {
+    const p = fixture();
+    p.sentQuestions = [{ ref: "ABCD", questions: [
+      { id: "rounds", n: 1, question: "How many revisions?", options: [], linkedItemId: "revs" },
+    ] }];
+    p.decisions.push({ ...p.decisions[0], questionId: "rounds", answer: "2 revisions", replyQuote: "Only 2 revisions." });
+    const before = structuredClone(p);
+    const view = briefPresentation(p);
+    expect(view.scopeTerms).toEqual([]);
+    expect(view.confirmedClientDecisions.filter(d => d.answer === "2 revisions")).toHaveLength(1);
+    const pending = await proposed(p, "Increase to 3 revisions", [
+      { clause: 0, area: "revisions", target: 6, kind: "modified", value: "3 revisions" },
+    ]);
+    const next = await approve(pending, pending.proposals[0].proposalId, approval);
+    expect(briefPresentation(next).scopeTerms).toEqual(["3 revisions"]);
+    expect(briefPresentation(next).confirmedClientDecisions.map(d => d.answer)).toEqual(["Blue"]);
+    expect(next.decisions).toEqual(before.decisions);
+    expect(next.scopeVersions[0]).toEqual(before.scopeVersions[0]);
+    expect(next.originalAnalysis).toEqual(before.originalAnalysis);
+    expect(next.proposals[0].approval?.evidence).toBe(approval.evidence);
+  });
+
   it("updates revisions and responsibilities while keeping unrelated evidence", async () => {
     const p = await proposed(fixture(), "Increase to 3 revisions and Team will provide images", [
       { clause: 0, area: "revisions", target: 6, kind: "modified", value: "3 revisions" },
       { clause: 1, area: "responsibility", target: 2, kind: "modified", value: "Team will provide images" },
     ]);
     const next = await approve(p, p.proposals[0].proposalId, approval);
+    expect(briefPresentation(next).scopeTerms).toEqual(["3 revisions"]);
     expect(scopeBaseline(next).requirements.find(r => r.area === "revisions")?.value).toBe("3 revisions");
     expect(next.result.brief.clientResponsibilities).toEqual(["Team will provide images"]);
     expect(next.result.items.find(i => i.id === "price")).toEqual(p.result.items.find(i => i.id === "price"));

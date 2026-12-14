@@ -2,7 +2,7 @@ import { approvalSchema, baselineSchema, digest, fingerprint, responseSchema,
   type Approval, type Proposal, type Row } from "./scopeContract";
 import { createNextSnapshot, normalizeToken, resolved, reverses } from "./scopeVersioning";
 import { blocked, clausesOf, unresolvedInstructions, pageRequest, pageTarget, websitePages } from "./scopeEvidence";
-import { evidenceField } from "./briefFields";
+import { evidenceField, revisionCue } from "./briefFields";
 import { isExplicitExclusion } from "./exclusions";
 import { projectDeliverables, type SavedBriefEntry as Project } from "./workspaceStore";
 import { replySourceSchema, type AuditItem } from "./schema";
@@ -10,7 +10,6 @@ import { buildBriefDraft, buildBriefSummary } from "./brief";
 
 export const versionOf = (p: Project) => Math.max(0, ...p.scopeVersions.map(v => v.version));
 const exclusions = (p: Project) => p.exclusions.split(/[\n;]/).map(s => s.trim()).filter(Boolean);
-const revision = /\b(revisions?|rounds? of edits|edit limit)\b|रिवीजन|दुरुस्ती/i;
 const confirmed = (i: AuditItem) => i.status === "Confirmed" || i.status === "Confirmed by client reply";
 const same = (a: string, b: string) => normalizeToken(a) === normalizeToken(b);
 
@@ -81,7 +80,7 @@ export function scopeBaseline(p: Project) {
     const value = i.answer?.trim() || i.quote?.trim() || i.label;
     const description = i.label + ": " + value;
     const fieldType = evidenceField(i);
-    if (revision.test(description) && !requirements.some(r => r.area === "revisions")) {
+    if (revisionCue.test(description) && !requirements.some(r => r.area === "revisions")) {
       push("revisions", "item-" + i.id, value);
     } else if (fieldType) {
       const area = fieldType === "timeline" ? "deadline" : "budget";

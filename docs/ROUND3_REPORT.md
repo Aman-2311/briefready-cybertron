@@ -1,5 +1,29 @@
 # Round 3 engineering report
 
+## F5.3 — Confirmed brief completeness and multilingual presentation
+
+Local changes on `round3-dev` at base `58a8d8b114f038a9fa90201190ed99f1a8823ccc`. F5.1 and F5.2 were committed, pushed and independently source-reviewed according to the handoff. Live regression remains pending.
+
+LQA-02 adds confirmed revision limits to the Brief, copy, Markdown and both PDF models. LQA-07 uses shared English presentation for verified budget amounts and common online payment exclusions. A first-version restriction remains limited to V1. No stored field, migration, dependency or provider call was added.
+
+Automated checks passed with 251 tests across 22 files, lint, TypeScript, the production build and Git whitespace checks. Vitest retained its Vite config-loader warning. Tests inspect PDF data and drawing commands. Browser interactions, live extraction and rendered PDF correctness remain unverified.
+
+### LQA-02
+
+The audit and scope baseline could retain a revision constraint while the editable draft had no place for it. The shared presentation reads current confirmed audit evidence, accepted scope changes and recorded replies. A confirmed “Include two revision rounds.” appears under Confirmed Scope Terms. A corresponding client decision appears once with its source attribution. An approved change to “3 revisions” supersedes the old displayed limit while keeping previous replies, approval evidence and snapshots. Missing, unclear or conflicting limits are withheld. Revision limits stay separate from deliverables, fees and exclusions.
+
+Other constraint-only evidence, such as payment schedules or deposits, can also lack a dedicated Brief field. These have no general commercial agreement model here. They remain outside this repair.
+
+### LQA-07
+
+The draft and exclusions previously passed source sentences directly to the editor and exports. The new presentation checks the saved output language and whether fields still match their generated values. In English the Hindi, Marathi and Hinglish fixtures show ₹45,000 and “No online payments in V1”. PDF currency sanitization uses INR 45,000. The agreed PDF keeps original evidence separate from its budget metadata. Unsupported wording, manual edits and other output languages retain their values.
+
+Short payment quotes can recover an exact first-version sentence during initial verification using its original offsets. Presentation never writes translations into the stored evidence. Scope reversal recognizes the original qualified exclusion and distinguishes an explicit V2 request from V1. No external translation is used.
+
+### Live verification still required
+
+Repeat the Kothrud audit, confirm a baseline, approve a revision change, reload and compare current and historical values. Check all three multilingual fixtures in English and a non-English output, edit the budget and exclusions, and approve a payment reversal. Compare the visible Brief with the clipboard and downloaded Markdown. Open both PDFs to inspect section layout, page breaks, INR amounts, evidence and non-Latin warnings. Run the outstanding F5.1 and F5.2 browser regressions separately.
+
 ## F5.2 — Scope proposal completeness and approval safety
 
 Local work on `round3-dev` at base `88cb517f7479942371eb3a70e31c316452e511fe`. LQA-08 covers combined Razorpay and total-budget reconciliation, unresolved evidence and approval gating. LQA-09 separates the active review from saved proposals. No new dependency, provider call, storage field or backup migration.

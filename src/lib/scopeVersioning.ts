@@ -1,4 +1,4 @@
-import { deriveExclusions, isExplicitExclusion } from "./exclusions";
+import { englishPaymentExclusion, deriveExclusions, isExplicitExclusion } from "./exclusions";
 import type { AuditItem, BriefDraft } from "./schema";
 
 export interface DeliverableSnapshotItem {
@@ -334,7 +334,7 @@ function compareRequirements(previous: BriefSnapshot, current: BriefSnapshot, ch
 }
 
 function exclusionSubject(text: string) {
-  return normalizeToken(text)
+  return normalizeToken(englishPaymentExclusion(text) ?? text)
     .replace(/ (?:nahi+n? chahiye|नहीं चाहिए|नको|नकोय|नाही हवे)$/, "")
     .replace(/^(?:ऑनलाइन )?(?:भुगतान|पेमेंट)$/, "online payments")
     .replace(/^(?:no|without|excluded|out of scope|do not include) /, "")
@@ -344,6 +344,9 @@ function exclusionSubject(text: string) {
 }
 
 export function reverses(exclusion: string, requested: string) {
+  const version = (englishPaymentExclusion(exclusion) ?? exclusion).match(/\bv(\d+)\b/i)?.[1];
+  const requestedVersion = requested.match(/\bv(\d+)\b/i)?.[1];
+  if (version && requestedVersion && version !== requestedVersion) return false;
   const subject = exclusionSubject(exclusion);
   const value = normalizeToken(requested);
   if (!subject || /\b(?:no|without|excluded|not|nahi|nahin)\b|नहीं|नको/.test(value)) return false;

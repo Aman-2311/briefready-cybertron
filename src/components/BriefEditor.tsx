@@ -8,6 +8,8 @@ import { getUnresolvedBriefItems } from "@/lib/brief";
 
 interface BriefEditorProps {
   draft: BriefDraft;
+  displayBudget?: string;
+  scopeTerms?: string[];
   onDraftChange: (next: BriefDraft) => void;
   deliverables: DeliverableEntry[];
   onDeliverablesChange: (next: DeliverableEntry[]) => void;
@@ -26,7 +28,8 @@ export function formatBriefAsText(
   exclusions: string,
   notes: string,
   questions: AuditQuestion[],
-  confirmedClientDecisions: Array<{ decision: string; answer: string; source?: string; date?: string; quote?: string }> = []
+  confirmedClientDecisions: Array<{ decision: string; answer: string; source?: string; date?: string; quote?: string }> = [],
+  scopeTerms: string[] = []
 ): string {
   const delivLines =
     deliverables.length > 0
@@ -54,6 +57,7 @@ export function formatBriefAsText(
     `Timeline: ${brief.timeline}`,
     `Budget: ${brief.budget}`,
     "",
+    scopeTerms.length ? "\nConfirmed Scope Terms:\n" + scopeTerms.map(t => "- " + t).join("\n") : "",
     "Confirmed Deliverables Checklist:",
     delivLines,
     "",
@@ -72,6 +76,8 @@ export function formatBriefAsText(
 
 export function BriefEditor({
   draft,
+  displayBudget = draft.budget,
+  scopeTerms = [],
   onDraftChange,
   deliverables,
   onDeliverablesChange,
@@ -182,10 +188,15 @@ export function BriefEditor({
           <label key={field} className="type-label min-w-0 text-secondary">
             {field === "budget" ? "Project budget" : "Timeline / deadline"}
             <input className="type-body mt-1.5 w-full rounded-control border border-border-strong bg-page p-3"
-              value={draft[field]} onChange={e => onDraftChange({ ...draft, [field]: e.target.value })} />
+              value={field === "budget" ? displayBudget : draft[field]} onChange={e => onDraftChange({ ...draft, [field]: e.target.value })} />
           </label>
         ))}
       </div>
+
+      {scopeTerms.length > 0 && <section className="space-y-2">
+        <h3 className="type-label text-confirmed-text">Confirmed Scope Terms</h3>
+        {scopeTerms.map(term => <p key={term} className="text-sm text-body">{term}</p>)}
+      </section>}
 
       {/* Confirmed Deliverables Checklist */}
       <div className="rounded-card border border-border bg-surface p-4 space-y-3">

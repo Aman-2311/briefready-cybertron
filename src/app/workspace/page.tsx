@@ -69,6 +69,8 @@ import { OriginalRequestPane, ReviewPanel } from "@/components/ReviewPanel";
 import { QuestionList } from "@/components/QuestionList";
 import { RecordReplyPanel } from "@/components/RecordReplyPanel";
 import type { ConfirmedClientReply, ReplySource } from "@/lib/replyParser";
+import { briefPresentation } from "@/lib/briefPresentation";
+import { revisionTerm } from "@/lib/briefFields";
 import { buildBriefDraft } from "@/lib/brief";
 import { deriveExclusions, isExplicitExclusion } from "@/lib/exclusions";
 import { BriefEditor, formatBriefAsText } from "@/components/BriefEditor";
@@ -127,38 +129,14 @@ function WorkspaceApp() {
   const [outputLanguage, setOutputLanguage] =
     useState<OutputLanguage>("English");
   const result = project?.result ?? null;
-  const draft = result?.brief ?? null;
   const liveQuestions = project ? unresolvedQuestions(project) : [];
   const deliverables = project ? projectDeliverables(project) : [];
   const selectedAnswers = project?.selectedAnswers ?? {};
-  const exclusions = project?.exclusions ?? "";
   const notes = project?.notes ?? "";
-  const canonicalClientDecisions = project?.decisions.map((decision) => {
-    const question = project.result.questions.find((q) => q.id === decision.questionId) ??
-      project.sentQuestions.flatMap((snapshot) => snapshot.questions).find((q) => q.id === decision.questionId);
-    return {
-      decision: question?.question ?? "Recorded client decision",
-      answer: decision.answer,
-      source: decision.source,
-      date: decision.date || "Not recorded",
-      quote: decision.replyQuote,
-    };
-  }) ?? [];
-  const canonicalDecisionItemIds = new Set(project ? [
-    ...project.result.questions,
-    ...project.sentQuestions.flatMap((snapshot) => snapshot.questions),
-  ].filter((question) => project.decisions.some((decision) => decision.questionId === question.id))
-    .map((question) => question.linkedItemId).filter((id): id is string => Boolean(id)) : []);
-  const legacyClientDecisions = project?.result.items
-    .filter((item) => item.status === "Confirmed by client reply" && item.answer?.trim() && !canonicalDecisionItemIds.has(item.id))
-    .map((item) => ({
-      decision: item.label,
-      answer: item.answer ?? "",
-      source: item.source ?? "Source not recorded",
-      date: item.date ?? "Not recorded",
-      quote: item.replyQuote,
-    })) ?? [];
-  const confirmedClientDecisions = [...canonicalClientDecisions, ...legacyClientDecisions];
+  const { budget, exclusions, scopeTerms, confirmedClientDecisions } = project
+    ? briefPresentation(project)
+    : { budget: "", exclusions: "", scopeTerms: [], confirmedClientDecisions: [] };
+  const draft = result ? { ...result.brief, budget } : null;
 
   const [activeTab, setActiveTab] = useState<WorkbenchTab>("Requirements");
   const [activeQuoteId, setActiveQuoteId] = useState<string | null>(null);
@@ -505,7 +483,8 @@ function WorkspaceApp() {
           exclusions,
           notes,
           liveQuestions,
-          confirmedClientDecisions
+          confirmedClientDecisions,
+          scopeTerms
         )
       );
       setCopiedBrief(true);
@@ -536,6 +515,7 @@ function WorkspaceApp() {
       selectedAnswers,
       clientName,
       confirmedClientDecisions,
+      scopeTerms,
     });
     return true;
   }
@@ -582,6 +562,7 @@ function WorkspaceApp() {
           (item) =>
             item.status === "Confirmed" &&
             !isExplicitExclusion(item) &&
+            !revisionTerm(item) &&
             item.category !== "context" &&
             Boolean(item.quote?.trim())
         )
@@ -598,7 +579,9 @@ function WorkspaceApp() {
           ),
         ]),
       ],
-      exclusions: project.exclusions,
+      exclusions,
+      scopeTerms,
+      budget,
     });
     return true;
   }
@@ -612,7 +595,8 @@ function WorkspaceApp() {
       exclusions,
       notes,
       liveQuestions,
-      confirmedClientDecisions
+      confirmedClientDecisions,
+      scopeTerms
     );
     downloadTextFile("briefready-project-brief.md", md, "text/markdown;charset=utf-8");
     return true;
@@ -899,7 +883,9 @@ function WorkspaceApp() {
 
                   <section role="tabpanel" id="panel-Brief" aria-labelledby="stage-Brief" hidden={activeTab !== "Brief"}>
                     <BriefEditor
-                      draft={draft}
+                      draft={result.brief}
+                      displayBudget={budget}
+                      scopeTerms={scopeTerms}
                       onDraftChange={(brief) => project && saveProject({ ...project, result: { ...project.result, brief } })}
                       deliverables={deliverables}
                       onDeliverablesChange={(rows) => project && saveProject(replaceDeliverables(project, rows))}

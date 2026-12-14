@@ -1,5 +1,13 @@
 # Round 3 progress
 
+## F5.3 — Confirmed brief completeness and multilingual presentation
+
+Local changes on `round3-dev` at base `58a8d8b114f038a9fa90201190ed99f1a8823ccc`. F5.1 and F5.2 were committed, pushed and independently source-reviewed according to the handoff. Live regression remains pending.
+
+LQA-02 adds confirmed revision limits to the Brief, copy, Markdown and both PDF models. LQA-07 uses shared English presentation for verified budget amounts and common online payment exclusions. A first-version restriction remains limited to V1. No stored field, migration, dependency or provider call was added.
+
+Automated checks passed with 251 tests across 22 files, lint, TypeScript, the production build and Git whitespace checks. Vitest retained its Vite config-loader warning. Tests inspect PDF data and drawing commands. Browser interactions, live extraction and rendered PDF correctness remain unverified.
+
 ## F5.2 — Scope proposal completeness and approval safety
 
 Local work on `round3-dev` at base `88cb517f7479942371eb3a70e31c316452e511fe`. LQA-08 covers combined Razorpay and total-budget reconciliation, unresolved evidence and approval gating. LQA-09 separates the active review from saved proposals. No new dependency, provider call, storage field or backup migration.

@@ -28,6 +28,7 @@ export interface StandardBriefPdfInput {
   overviewSummary?: string;
   metadata?: Array<{ label: string; value: string }>;
   confirmedDeliverables?: string[];
+  scopeTerms?: string[];
   confirmedClientDecisions?: Array<{ decision: string; answer: string; source?: string; date?: string; quote?: string }>;
   responsibilitiesAndNotes?: string[];
   questions?: BriefQuestionForPdf[];
@@ -51,6 +52,7 @@ export interface LegacyBriefPdfInput {
   outputLanguage: string;
   selectedAnswers?: Record<string, string>;
   clientName?: string;
+  scopeTerms?: string[];
   confirmedClientDecisions?: Array<{ decision: string; answer: string; source?: string; date?: string; quote?: string }>;
 }
 
@@ -72,11 +74,13 @@ export interface AgreedBriefPdfInput {
   date: string;
   version: string;
   agreedWithClient: AgreedClientDecision[];
+  scopeTerms?: string[];
   confirmedClientDecisions?: AgreedClientDecision[];
   confirmedFromOriginal: ConfirmedOriginalItem[];
   stillToBeConfirmed: string[];
   questions?: BriefQuestionForPdf[];
   exclusions?: string;
+  budget?: string;
 }
 
 type RGB = [number, number, number];
@@ -894,6 +898,7 @@ export function buildStandardBriefPdfDoc(input: StandardBriefPdfInput): {
     input.overviewSummary ?? "",
     ...(input.metadata ?? []).flatMap((row) => [row.label, row.value]),
     ...(input.confirmedDeliverables ?? []),
+    ...(input.scopeTerms ?? []),
     ...(input.confirmedClientDecisions ?? []).flatMap((item) => [item.decision, item.answer, item.source ?? "", item.date ?? "", item.quote ?? ""]),
     ...(input.responsibilitiesAndNotes ?? []),
     ...(input.questions ?? []).flatMap((q) => [
@@ -925,6 +930,11 @@ export function buildStandardBriefPdfDoc(input: StandardBriefPdfInput): {
     });
   } else {
     input.confirmedDeliverables.forEach((item) => b.addBulletLine(item));
+  }
+
+  if (input.scopeTerms?.length) {
+    b.addSectionHeading("Confirmed Scope Terms");
+    input.scopeTerms.forEach(term => b.addBulletLine(term));
   }
 
   if (input.confirmedClientDecisions?.length) {
@@ -972,16 +982,20 @@ export function buildAgreedBriefPdfDoc(input: AgreedBriefPdfInput): {
       item.date,
       item.quote ?? "",
     ]),
+    ...(input.scopeTerms ?? []),
     ...(input.confirmedClientDecisions ?? []).flatMap((item) => [item.decision, item.answer, item.source, item.date, item.quote ?? ""]),
     ...input.confirmedFromOriginal.flatMap((item) => [item.label, item.quote]),
     ...input.stillToBeConfirmed,
     input.exclusions ?? "",
+    input.budget ?? "",
     ...(input.questions ?? []).flatMap((q) => [
       q.question,
       ...(q.options ?? []),
       q.chosenAnswer ?? "",
     ]),
   ]);
+
+  if (input.budget) b.addMetadataGrid([{ label: "Budget", value: input.budget }]);
 
   b.addSectionHeading(
     "Agreed with the client",
@@ -995,6 +1009,11 @@ export function buildAgreedBriefPdfDoc(input: AgreedBriefPdfInput): {
     });
   } else {
     input.agreedWithClient.forEach((item, index) => b.addDecisionCard(item, index));
+  }
+
+  if (input.scopeTerms?.length) {
+    b.addSectionHeading("Confirmed Scope Terms");
+    input.scopeTerms.forEach(term => b.addBulletLine(term));
   }
 
   if (input.confirmedClientDecisions?.length) {
@@ -1066,6 +1085,7 @@ function adaptLegacyBriefPdfInput(input: LegacyBriefPdfInput): StandardBriefPdfI
     date: new Date().toISOString().slice(0, 10),
     clientName: input.clientName,
     confirmedClientDecisions: input.confirmedClientDecisions,
+    scopeTerms: input.scopeTerms,
     projectType: input.brief.projectType,
     overviewSummary: input.brief.summary,
     metadata: [
