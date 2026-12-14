@@ -1,5 +1,35 @@
 # Round 3 engineering report
 
+## F5.4 — Final UX clarity and accessibility repairs
+
+Local work on `round3-dev` at base `e89cf3e0af276475eff857b9767a39ba318227af`. The handoff reports that F5.1–F5.3 were committed, pushed and independently source-reviewed. F5.4 covers only LQA-04, LQA-05, LQA-10 and LQA-11. No dependency or persisted schema changes.
+
+**Automated checks.** All 260 tests in 22 files passed, along with lint, TypeScript, production build and Git whitespace checks. Vitest retained its Vite config-loader warning. The suite includes server-rendered Brief markup, approval coverage across versions, PDF commands and focus controller tests with DOM doubles.
+
+**Local browser verification.** Headless Chromium ran the production build on localhost with isolated synthetic saved projects. Checked clarification and approval states, historical warning behavior, modal focus and dismissal, long-link fallback, preview and header layout in all three themes. The clipboard was mocked. Independent release QA, real-device and assistive technology checks remain pending.
+
+### LQA-04 and LQA-05
+
+The Brief previously used an empty clarification list to say there were no client decisions. It now names clarification replies and shows recorded approval versions separately. Copy, Markdown and PDF clarification headings agree. The agreed PDF separates approval evidence from replies and retains the older general agreement input. A page list updated from recorded page-removal evidence stays in the website deliverable without appearing as an extra clarification. Revision deduplication remains covered.
+
+The comparison previously treated every expansion as pending. Historical coverage now checks project identity, a confirmed baseline, consecutive saved version references, a unique recorded approval with request and evidence, and accepted work. Each expansion must match the accepted value, prior value and exclusion reversal for that step. For longer comparisons every intermediate version and approval must exist and expansion must be traceable. A mismatch retains the warning. The underlying diff, counts, expansion flags and pending proposal warnings are unchanged. This checks consistency of local records and cannot authenticate a client signature.
+
+Chromium checked a baseline alone, a recorded v2 approval without replies, an approval plus a clarification, and a snapshot labeled as approved without a corresponding record. Vitest additionally covered missing intermediate approvals, rejected work, unrelated projects, empty evidence and the F5.1 website reduction.
+
+### LQA-10
+
+The former portal handled Escape only. The portal now opens a native modal dialog, which makes background content inert. Focus enters Close. The Tab handler queries currently enabled visible buttons and links on each keypress. Cleanup closes the dialog, removes the handler and returns focus to the trigger or the selected workspace tab.
+
+Chromium checked forward and reverse wrapping, background focus prevention, Escape, close button and backdrop dismissal over repeated openings. Both ordinary and overlong questions were tested. The long link disabled Copy link, enabled the WhatsApp alternative and scrolled internally at 360 × 520. Removing the trigger restored focus to Clarify. A saved question snapshot remained after reopening. The mocked copy payload matched the preview URL and the actual preview opened with the fixture question. No WhatsApp message was sent.
+
+### LQA-11
+
+The project heading previously sat directly over theme artwork. Only this heading receives an opaque theme-specific backing, a mobile action row, 44 px minimum button heights and a 3 px focus outline. Chromium checked dark, editorial and minimal at 360 × 800, 390 × 844 and 1440 × 900 CSS pixels. Header content fit without horizontal document overflow. At 390 × 844 in Midnight Focus both buttons measured 166 × 44. Computed foreground and opaque background colors gave contrast ratios of 12.74:1 for saved status and 15.89:1 for New project and its focus outline. These measurements cover the tested states only.
+
+### Remaining release checks
+
+Check keyboard behavior in Safari and Firefox, screen-reader announcements, physical-device touch interaction, zoom, system clipboard permissions, real project restore and downloaded PDF layout. Run independent end-to-end release regression. The browser fixtures do not establish WCAG compliance or verify live providers.
+
 ## F5.3 — Confirmed brief completeness and multilingual presentation
 
 Local changes on `round3-dev` at base `58a8d8b114f038a9fa90201190ed99f1a8823ccc`. F5.1 and F5.2 were committed, pushed and independently source-reviewed according to the handoff. Live regression remains pending.

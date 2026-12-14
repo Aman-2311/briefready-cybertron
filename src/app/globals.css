@@ -684,3 +684,29 @@ aside,
 [data-theme="editorial"] button.answer-link-cta:active:not(:disabled) {
   background-color: #152b47 !important;
 }
+
+/* Keep the active project's controls legible over each workspace backdrop. */
+.project-heading {
+  background-color: #f5f9fe;
+  color: var(--color-ink);
+}
+
+[data-theme="minimal"] .project-heading { background-color: #fffcf9; }
+[data-theme="dark"] .project-heading { background-color: #1c1613; }
+
+.project-heading button {
+  min-height: 44px;
+  color: var(--color-ink);
+}
+
+.project-heading button:focus-visible {
+  outline: 3px solid var(--color-ink);
+  outline-offset: 2px;
+}
+
+@media (max-width: 639px) {
+  .project-heading button {
+    flex: 1 1 7rem;
+    padding-inline: 6px;
+  }
+}

@@ -73,7 +73,8 @@ export interface AgreedBriefPdfInput {
   projectTitle: string;
   date: string;
   version: string;
-  agreedWithClient: AgreedClientDecision[];
+  agreedWithClient?: AgreedClientDecision[];
+  scopeApprovals?: AgreedClientDecision[];
   scopeTerms?: string[];
   confirmedClientDecisions?: AgreedClientDecision[];
   confirmedFromOriginal: ConfirmedOriginalItem[];
@@ -764,14 +765,14 @@ class WordStylePdfBuilder {
     }
   }
 
-  public addDecisionCard(item: AgreedClientDecision, index: number): void {
+  public addDecisionCard(item: AgreedClientDecision, index: number, approval = false): void {
     const title = `${index + 1}. ${item.decision}: ${item.answer}`;
     const titleLayout = this.wrapText(title, this.contentWidth - 28, 9.8, FONT.bold, 1.35);
     const detail = `Source: ${item.source}   |   Date: ${item.date}`;
     const detailLayout = this.wrapText(detail, this.contentWidth - 28, 8.1, FONT.regular, 1.35);
     const quoteText = item.quote?.trim()
-      ? `Client reply: "${item.quote.trim()}"`
-      : "No verbatim client reply recorded.";
+      ? `${approval ? "Approval evidence" : "Client reply"}: "${item.quote.trim()}"`
+      : approval ? "No approval evidence supplied." : "No verbatim client reply recorded.";
     const quoteLayout = this.wrapText(quoteText, this.contentWidth - 42, 8.5, FONT.italic, 1.35);
     const cardHeight = titleLayout.height + detailLayout.height + quoteLayout.height + 35;
     this.ensureSpace(cardHeight + 5);
@@ -938,7 +939,7 @@ export function buildStandardBriefPdfDoc(input: StandardBriefPdfInput): {
   }
 
   if (input.confirmedClientDecisions?.length) {
-    b.addSectionHeading("Confirmed Client Decisions", `${input.confirmedClientDecisions.length} DECISIONS`);
+    b.addSectionHeading("Confirmed Clarification Replies", `${input.confirmedClientDecisions.length} DECISIONS`);
     input.confirmedClientDecisions.forEach((item) => {
       const attribution = [item.source, item.date].filter(Boolean).join(" · ");
       b.addBulletLine(`${item.decision}: ${item.answer}${attribution ? ` (${attribution})` : ""}${item.quote ? ` - Reply evidence: "${item.quote}"` : ""}`);
@@ -975,7 +976,7 @@ export function buildAgreedBriefPdfDoc(input: AgreedBriefPdfInput): {
     input.projectTitle,
     input.date,
     input.version,
-    ...input.agreedWithClient.flatMap((item) => [
+    ...[...(input.scopeApprovals ?? []), ...(input.agreedWithClient ?? [])].flatMap((item) => [
       item.decision,
       item.answer,
       item.source,
@@ -997,17 +998,16 @@ export function buildAgreedBriefPdfDoc(input: AgreedBriefPdfInput): {
 
   if (input.budget) b.addMetadataGrid([{ label: "Budget", value: input.budget }]);
 
-  b.addSectionHeading(
-    "Agreed with the client",
-    `${input.agreedWithClient.length} DECISIONS`
-  );
-  if (!input.agreedWithClient.length) {
-    b.addParagraph("No client replies have been confirmed yet.", {
-      italic: true,
-      color: PDF_THEME.muted,
-      indent: 5,
-    });
-  } else {
+  if (input.scopeApprovals) {
+    b.addSectionHeading("Recorded Scope Approvals", `${input.scopeApprovals.length} APPROVALS`);
+    if (!input.scopeApprovals.length) {
+      b.addParagraph("No scope approvals recorded yet.", { italic: true, color: PDF_THEME.muted, indent: 5 });
+    }
+    input.scopeApprovals.forEach((item, index) => b.addDecisionCard(item, index, true));
+  }
+  // Older callers supplied general agreements, including clarification replies.
+  if (input.agreedWithClient?.length) {
+    b.addSectionHeading("Agreed with the client", `${input.agreedWithClient.length} DECISIONS`);
     input.agreedWithClient.forEach((item, index) => b.addDecisionCard(item, index));
   }
 
@@ -1017,7 +1017,7 @@ export function buildAgreedBriefPdfDoc(input: AgreedBriefPdfInput): {
   }
 
   if (input.confirmedClientDecisions?.length) {
-    b.addSectionHeading("Confirmed Client Decisions", `${input.confirmedClientDecisions.length} DECISIONS`);
+    b.addSectionHeading("Confirmed Clarification Replies", `${input.confirmedClientDecisions.length} DECISIONS`);
     input.confirmedClientDecisions.forEach((item, index) => b.addDecisionCard(item, index));
   }
 
@@ -1067,7 +1067,7 @@ export function buildAgreedBriefPdfDoc(input: AgreedBriefPdfInput): {
   }
 
   b.addFooter(
-    `Recorded from client replies on ${input.date}. This document records clarifications and is not a signed agreement.`
+    `Prepared on ${input.date} from project records. This document is not a signed agreement.`
   );
   return { doc: b.doc, containsNonLatinNotice: b.containsNonLatinNotice };
 }

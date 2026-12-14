@@ -1,5 +1,13 @@
 # Round 3 progress
 
+## F5.4 — Final UX clarity and accessibility repairs
+
+Local work on `round3-dev` at base `e89cf3e0af276475eff857b9767a39ba318227af`. The handoff reports that F5.1–F5.3 were committed, pushed and independently source-reviewed. F5.4 covers only LQA-04, LQA-05, LQA-10 and LQA-11. No dependency or persisted schema changes.
+
+**Automated checks.** All 260 tests in 22 files passed, along with lint, TypeScript, production build and Git whitespace checks. Vitest retained its Vite config-loader warning. The suite includes server-rendered Brief markup, approval coverage across versions, PDF commands and focus controller tests with DOM doubles.
+
+**Local browser verification.** Headless Chromium ran the production build on localhost with isolated synthetic saved projects. Checked clarification and approval states, historical warning behavior, modal focus and dismissal, long-link fallback, preview and header layout in all three themes. The clipboard was mocked. Independent release QA, real-device and assistive technology checks remain pending.
+
 ## F5.3 — Confirmed brief completeness and multilingual presentation
 
 Local changes on `round3-dev` at base `58a8d8b114f038a9fa90201190ed99f1a8823ccc`. F5.1 and F5.2 were committed, pushed and independently source-reviewed according to the handoff. Live regression remains pending.

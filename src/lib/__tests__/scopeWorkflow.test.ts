@@ -1,19 +1,21 @@
 import { describe, expect, it, vi } from "vitest";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { createHash } from "node:crypto";
 import { AuditResultSchema, type AuditItem } from "../schema";
 import { briefPresentation } from "../briefPresentation";
 import { buildBriefDraft } from "../brief";
 import { buildStandardBriefPdfDoc } from "../pdfExport";
-import { formatBriefAsText } from "../../components/BriefEditor";
+import { BriefEditor, formatBriefAsText } from "../../components/BriefEditor";
 import { analyzeFollowUp } from "../scopeAnalysis";
 import { generateWithFailover } from "../llm";
 import { fingerprint } from "../scopeContract";
 import { ScopeSession } from "../scopeSession";
 import { unresolvedInstructions } from "../scopeEvidence";
-import { resumeProposal, approve, confirmBaseline, receiveProposal, requestText, review, scopeBaseline, versionLabel } from "../scopeWorkflow";
+import { recordedScopeApprovals, history, resumeProposal, approve, confirmBaseline, receiveProposal, requestText, review, scopeBaseline, versionLabel } from "../scopeWorkflow";
 import { insertProjectRecord, loadSavedBrief, loadSavedBriefs, loadActiveProjectId, resolveActiveSavedProject, setActiveProjectId, newProjectRecord, updateSavedBrief, type StorageLike } from "../workspaceStore";
 import { deriveExclusions } from "../exclusions";
-import { compareBriefSnapshots } from "../scopeVersioning";
+import { expansionCovered, compareBriefSnapshots } from "../scopeVersioning";
 import { exportProjectBackup, restoreProjectBackup } from "../workspaceStore";
 
 vi.mock("../llm", () => ({ generateWithFailover: vi.fn() }));
@@ -251,6 +253,73 @@ describe("scope review and approval", () => {
     expect(() => updateSavedBrief(p.id, next, storage, saved)).toThrow();
   });
 
+  function renderBrief(project: ReturnType<typeof fixture>) {
+    const { confirmedClientDecisions, scopeTerms } = briefPresentation(project);
+    return renderToStaticMarkup(createElement(BriefEditor, {
+      draft: project.result.brief, items: project.result.items, deliverables: [], exclusions: project.exclusions,
+      notes: "", confirmedClientDecisions, scopeTerms, approvedVersions: [...recordedScopeApprovals(project).keys()],
+      onDraftChange: vi.fn(), onNotesChange: vi.fn(), onReset: vi.fn(),
+      onDeliverablesChange: vi.fn(), onExclusionsChange: vi.fn(),
+    }));
+  }
+
+  it("distinguishes a baseline and a pending expansion from approval", async () => {
+    const p = kothrudFixture();
+    expect(renderBrief(p)).toContain("No confirmed clarification replies yet.");
+    expect(renderBrief(p)).not.toContain("Client approval recorded");
+    const pending = await proposed(p);
+    expect(pending.proposals[0].changes[0].isPotentialScopeCreep).toBe(true);
+    expect(recordedScopeApprovals(pending).size).toBe(0);
+  });
+
+  it("shows scope approval separately with or without clarification replies", async () => {
+    const pending = await proposed(kothrudFixture());
+    const p = await approve(pending, pending.proposals[0].proposalId, approval);
+    expect(renderBrief(p)).toContain("No confirmed clarification replies yet.");
+    expect(renderBrief(p)).toContain("Client approval recorded for scope changes in v2");
+    p.decisions.push({ questionId: "colour", answer: "Indigo", source: "Entered by me after a call", date: "2026-12-01" });
+    const html = renderBrief(p);
+    expect(html).toContain("Indigo");
+    expect(html).toContain("Client approval recorded for scope changes in v2");
+    expect(html).not.toContain("No confirmed clarification");
+    expect(html).not.toContain(approval.evidence);
+  });
+
+  it("requires matching recorded approval for every expansion, regardless of snapshot labels", async () => {
+    const pending = await proposed();
+    const p = await approve(pending, pending.proposals[0].proposalId, approval);
+    const versions = history(p);
+    const report = compareBriefSnapshots(versions[0], versions[1]);
+    const covered = () => expansionCovered(report, versions, recordedScopeApprovals(p));
+    expect(covered()).toBe(true);
+    expect(report.scopeCreepWarning).toBe(true);
+    expect(report.addedCount).toBe(1);
+    const a = p.proposals[0];
+    a.decisions[a.changes[0].id] = "reject";
+    expect(covered()).toBe(false);
+    a.decisions[a.changes[0].id] = "accept";
+    a.projectId = "unrelated";
+    expect(covered()).toBe(false);
+    a.projectId = p.id;
+    a.approval!.evidence = " ";
+    expect(covered()).toBe(false);
+    p.proposals = [];
+    expect(covered()).toBe(false);
+  });
+
+  it("does not use a later approval to cover a missing intermediate approval", async () => {
+    const first = await proposed();
+    const v2 = await approve(first, first.proposals[0].proposalId, approval);
+    const second = await proposed(v2, "Add reporting dashboard", [{ ...payment, value: "reporting dashboard" }]);
+    const v3 = await approve(second, second.proposals[0].proposalId, approval);
+    const versions = history(v3);
+    const report = compareBriefSnapshots(versions[0], versions[2]);
+    expect(expansionCovered(report, versions, recordedScopeApprovals(v3))).toBe(true);
+    expect(expansionCovered(report, [versions[0], versions[2]], recordedScopeApprovals(v3))).toBe(false);
+    v3.proposals = v3.proposals.filter(a => a.approval?.version === 3);
+    expect(expansionCovered(report, versions, recordedScopeApprovals(v3))).toBe(false);
+  });
+
   it("keeps the Kothrud website scope and summaries coherent across V1, V2, and V3", async () => {
     const v1 = kothrudFixture();
     expect(v1.result.brief.confirmedDeliverables).toEqual([
@@ -299,6 +368,7 @@ describe("scope review and approval", () => {
     ]);
     expect(v3.result.brief.summary).toContain("3 confirmed scope item(s)");
     expect(v3.result.brief.confirmedDeliverables.filter(value => /Razorpay/i.test(value))).toHaveLength(1);
+    expect(briefPresentation(v3).confirmedClientDecisions).toEqual([]);
     const pageEvidence = v3.result.items.find(item => item.id === "pages");
     expect(pageEvidence).toMatchObject({ status: "Confirmed by client reply", answer: "Home, Repairs, About, Contact",
       quote: "Pages: Home, Bikes, Repairs, About and Contact", source: pageApproval.source, date: approval.date,

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   buildAnswerLinkPayload,
@@ -16,6 +16,37 @@ interface AnswerLinkModalProps {
   onFallbackCopyWhatsApp: () => void;
 }
 
+// The enabled controls can change when a link crosses the WhatsApp length limit.
+export function openAnswerDialog(dialog: HTMLDialogElement) {
+  const doc = dialog.ownerDocument;
+  const trigger = doc.activeElement as HTMLElement | null;
+  const controls = () => Array.from(dialog.querySelectorAll<HTMLElement>("button:enabled, a[href]"))
+    .filter(el => el.tabIndex >= 0 && el.getClientRects().length && getComputedStyle(el).visibility === "visible");
+  function containTab(event: KeyboardEvent) {
+    if (event.key !== "Tab") return;
+    const enabled = controls();
+    const position = enabled.indexOf(doc.activeElement as HTMLElement);
+    if (position < 0 || position === (event.shiftKey ? 0 : enabled.length - 1)) {
+      event.preventDefault();
+      (event.shiftKey ? enabled.at(-1) : enabled[0])?.focus();
+    }
+  }
+
+  // Native modal mode makes the rest of the document inert, including portals.
+  dialog.showModal();
+  controls()[0]?.focus();
+  dialog.addEventListener("keydown", containTab);
+  return () => {
+    dialog.removeEventListener("keydown", containTab);
+    dialog.close();
+    if (trigger?.isConnected && trigger !== doc.body) {
+      trigger.focus({ preventScroll: true });
+      if (doc.activeElement === trigger) return;
+    }
+    doc.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
+  };
+}
+
 export function AnswerLinkModal({
   open,
   onClose,
@@ -26,14 +57,11 @@ export function AnswerLinkModal({
   const [copied, setCopied] = useState(false);
   const [saveError, setSaveError] = useState(false);
 
-  useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open, onClose]);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+
+  useLayoutEffect(() => {
+    if (open && dialogRef.current) return openAnswerDialog(dialogRef.current);
+  }, [open]);
 
   const encoded = useMemo(() => {
     if (!open || questions.length === 0) return null;
@@ -62,19 +90,15 @@ export function AnswerLinkModal({
   }
 
   const modal = (
-    <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-white/25 p-4 backdrop-blur-xl"
-      role="presentation"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
+    <dialog
+      ref={dialogRef}
+      aria-label="Share answer link"
+      aria-modal="true"
+      onCancel={event => { event.preventDefault(); onClose(); }}
+      onClick={event => { if (event.target === event.currentTarget) onClose(); }}
+      className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg overflow-y-auto overscroll-contain rounded-2xl bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-white/25 backdrop:backdrop-blur-xl"
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="Share answer link"
-        className="answer-link-modal-panel w-full max-w-lg space-y-4 rounded-2xl border border-slate-200 bg-white p-5 text-slate-900 shadow-2xl"
-      >
+      <div className="answer-link-modal-panel space-y-4 p-4 sm:p-5">
         {/* Upper half: small BriefReady logo + title + short description */}
         <div className="space-y-2">
           <div className="flex items-center justify-between gap-2">
@@ -90,7 +114,7 @@ export function AnswerLinkModal({
               type="button"
               onClick={onClose}
               aria-label="Close"
-              className="rounded-md px-2 py-1 text-sm font-semibold text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+              className="min-h-11 min-w-11 rounded-md px-2 py-1 text-sm font-semibold text-slate-500 hover:bg-slate-100 hover:text-slate-900"
             >
               ✕
             </button>
@@ -133,7 +157,7 @@ export function AnswerLinkModal({
           </p>
         )}
 
-        <div className="flex items-center gap-2 pt-0.5">
+        <div className="flex flex-wrap items-center gap-2 pt-0.5">
           <button
             type="button"
             disabled={!encoded || encoded.tooLong}
@@ -155,7 +179,7 @@ export function AnswerLinkModal({
           )}
         </div>
       </div>
-    </div>
+    </dialog>
   );
 
   return typeof document === "undefined" ? null : createPortal(modal, document.body);

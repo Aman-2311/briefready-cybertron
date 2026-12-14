@@ -76,7 +76,7 @@ import { deriveExclusions, isExplicitExclusion } from "@/lib/exclusions";
 import { BriefEditor, formatBriefAsText } from "@/components/BriefEditor";
 import { ItemDetailsDrawer } from "@/components/ItemDetailsDrawer";
 import { ScopeReview } from "@/components/ScopeReview";
-import { versionLabel } from "@/lib/scopeWorkflow";
+import { recordedScopeApprovals, versionLabel } from "@/lib/scopeWorkflow";
 import { SpotlightTour } from "@/components/SpotlightTour";
 import {
   ClientContactsView,
@@ -136,6 +136,7 @@ function WorkspaceApp() {
   const { budget, exclusions, scopeTerms, confirmedClientDecisions } = project
     ? briefPresentation(project)
     : { budget: "", exclusions: "", scopeTerms: [], confirmedClientDecisions: [] };
+  const approvedVersions = project ? [...recordedScopeApprovals(project).keys()].sort((a, b) => a - b) : [];
   const draft = result ? { ...result.brief, budget } : null;
 
   const [activeTab, setActiveTab] = useState<WorkbenchTab>("Requirements");
@@ -549,8 +550,8 @@ function WorkspaceApp() {
 
       version: documentVersion,
 
-      agreedWithClient: [
-        ...project.proposals.flatMap(({ approval }) => approval ? [{
+      scopeApprovals: [
+        ...project.proposals.flatMap(({ approval, projectId }) => approval && projectId === project.id && approvedVersions.includes(approval.version) ? [{
           decision: "Scope changes v" + approval.version,
           answer: approval.request, source: approval.source, date: approval.date, quote: approval.evidence,
         }] : []),
@@ -748,8 +749,8 @@ function WorkspaceApp() {
             <div aria-live="polite">
               {result && draft && project && !isEditingInput && !isLoading && (
                 <div key={project.id} className="space-y-5">
-                  <div className="flex flex-wrap items-center gap-3">
-                    <div className="min-w-0 flex-1 basis-64">
+                  <div className="project-heading flex flex-wrap items-center gap-2 rounded-2xl border border-border p-3 sm:gap-3 sm:p-4">
+                    <div className="min-w-0 basis-full sm:flex-1 sm:basis-64">
                       <h1 className="type-h2 break-words">{clientName.trim() || project.title} · {PROJECT_LABELS[result.projectType]}</h1>
                       {clientName.trim() && <p className="type-small truncate text-secondary" title={project.title}>{project.title}</p>}
                       <p className="type-small mt-1 text-secondary">
@@ -883,6 +884,7 @@ function WorkspaceApp() {
 
                   <section role="tabpanel" id="panel-Brief" aria-labelledby="stage-Brief" hidden={activeTab !== "Brief"}>
                     <BriefEditor
+                      approvedVersions={approvedVersions}
                       draft={result.brief}
                       displayBudget={budget}
                       scopeTerms={scopeTerms}

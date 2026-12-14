@@ -10,6 +10,7 @@ interface BriefEditorProps {
   draft: BriefDraft;
   displayBudget?: string;
   scopeTerms?: string[];
+  approvedVersions?: number[];
   onDraftChange: (next: BriefDraft) => void;
   deliverables: DeliverableEntry[];
   onDeliverablesChange: (next: DeliverableEntry[]) => void;
@@ -63,7 +64,7 @@ export function formatBriefAsText(
     "",
     "Client Responsibilities:",
     responsibilities,
-    confirmedClientDecisions.length ? `\nConfirmed Client Decisions:\n${confirmedClientDecisions.map((d) => `- ${d.decision}: ${d.answer}${d.source ? ` (Source: ${d.source}${d.date ? `, ${d.date}` : ""})` : ""}${d.quote ? `\n  Reply evidence: “${d.quote}”` : ""}`).join("\n")}` : "",
+    confirmedClientDecisions.length ? `\nConfirmed Clarification Replies:\n${confirmedClientDecisions.map((d) => `- ${d.decision}: ${d.answer}${d.source ? ` (Source: ${d.source}${d.date ? `, ${d.date}` : ""})` : ""}${d.quote ? `\n  Reply evidence: “${d.quote}”` : ""}`).join("\n")}` : "",
     exclusions.trim() ? `\nExclusions / Out of Scope:\n${exclusions.trim()}` : "",
     notes.trim() ? `\nFreelancer Notes:\n${notes.trim()}` : "",
     "",
@@ -78,6 +79,7 @@ export function BriefEditor({
   draft,
   displayBudget = draft.budget,
   scopeTerms = [],
+  approvedVersions = [],
   onDraftChange,
   deliverables,
   onDeliverablesChange,
@@ -315,9 +317,9 @@ export function BriefEditor({
       </div>
 
       <div className="rounded-card border border-confirmed-border bg-confirmed-bg p-4 space-y-2">
-        <h3 className="type-label text-confirmed-text">Confirmed Client Decisions</h3>
+        <h3 className="type-label text-confirmed-text">Confirmed Clarification Replies</h3>
         {confirmedClientDecisions.length === 0 ? (
-          <p className="type-small text-secondary">No client decisions recorded yet.</p>
+          <p className="type-small text-secondary">No confirmed clarification replies yet.</p>
         ) : (
           <ul className="space-y-2">
             {confirmedClientDecisions.map((decision, index) => (
@@ -330,6 +332,13 @@ export function BriefEditor({
           </ul>
         )}
       </div>
+
+      {approvedVersions.length > 0 && (
+        <p className="rounded-control border border-border bg-surface p-3 text-sm text-ink">
+          Client approval recorded for scope changes in {approvedVersions.map(v => "v" + v).join(", ")}.
+          {" "}See Changes for approval evidence.
+        </p>
+      )}
 
       {/* Responsibilities, Exclusions & Notes */}
       <div className="rounded-card border border-border bg-surface p-4 space-y-4">

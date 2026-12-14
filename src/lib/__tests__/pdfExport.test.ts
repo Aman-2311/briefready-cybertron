@@ -11,13 +11,26 @@ describe("Agreed Brief PDF export", () => {
   it("renders canonical answers in a distinct confirmed client decisions section", () => {
     const { doc } = buildAgreedBriefPdfDoc({
       projectTitle: "Bakery Website", date: "2026-12-14", version: "v1",
-      agreedWithClient: [], confirmedFromOriginal: [], stillToBeConfirmed: [],
+      scopeApprovals: [], confirmedFromOriginal: [], stillToBeConfirmed: [],
       confirmedClientDecisions: [{ decision: "Hosting assistance?", answer: "Client manages it", source: "Email", date: "2026-12-14" }],
     });
     const content = doc.internal.pages.flat().join("\n");
-    expect(content).toContain("Confirmed Client Decisions");
+    expect(content).toContain("Confirmed Clarification Replies");
+    expect(content).toContain("No scope approvals recorded yet.");
     expect(content).toContain("Hosting assistance?");
     expect(content).toContain("Client manages it");
+  });
+  it("labels approval evidence independently of legacy client replies", () => {
+    const record = { decision: "Change", answer: "Approved", source: "Call", date: "2026-12-14" };
+    const { doc } = buildAgreedBriefPdfDoc({
+      projectTitle: "Test", date: record.date, version: "v2", confirmedFromOriginal: [], stillToBeConfirmed: [],
+      scopeApprovals: [{ ...record, quote: "Approved scope" }],
+      agreedWithClient: [{ ...record, quote: "Reply only" }],
+    });
+    const content = doc.internal.pages.flat().join("\n");
+    expect(content).toContain("Recorded Scope Approvals");
+    expect(content).toContain('Approval evidence: "Approved scope"');
+    expect(content).toContain('Client reply: "Reply only"');
   });
   it("generates an English PDF without throwing", () => {
     const input: AgreedBriefPdfInput = {
@@ -85,7 +98,7 @@ describe("PDF currency normalization", () => {
       confirmedClientDecisions: [{ decision: "Maintenance expectations?", answer: "As needed", source: "WhatsApp", date: "2026-12-14" }],
     });
     const content = doc.internal.pages.flat().join("\n");
-    expect(content).toContain("Confirmed Client Decisions");
+    expect(content).toContain("Confirmed Clarification Replies");
     expect(content).toContain("Maintenance expectations?: As needed");
   });
   it("preserves Indian currency amounts", () => {

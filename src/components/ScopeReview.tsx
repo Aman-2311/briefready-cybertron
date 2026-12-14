@@ -3,7 +3,7 @@
 import { useEffect, useId, useLayoutEffect, useState, useSyncExternalStore } from "react";
 import type { SavedBriefEntry as Project } from "@/lib/workspaceStore";
 import { blocked, unresolvedInstructions } from "@/lib/scopeEvidence";
-import { accepted, approve, canRequest, resumeProposal, confirmBaseline, history, receiveProposal, requestText,
+import { accepted, approve, canRequest, resumeProposal, confirmBaseline, history, recordedScopeApprovals, receiveProposal, requestText,
   review, scopeBaseline } from "@/lib/scopeWorkflow";
 import { guardInput } from "@/lib/guard";
 import { ScopeSession } from "@/lib/scopeSession";
@@ -197,7 +197,7 @@ export function ScopeReview({ project, disabled, save }: Props) {
           if (await run(() => resumeProposal(project, a.proposalId), "Previous proposal resumed.")) setMessage(a.message);
         }}>Resume previous proposal</button>
     </div>)}
-    <ScopeVersionPanel key={project.scopeVersions.length} versions={history(project)} />
+    <ScopeVersionPanel key={project.scopeVersions.length} versions={history(project)} approvals={recordedScopeApprovals(project)} />
     {project.confirmedBaseline && project.scopeVersions[0]?.label !== "Freelancer baseline" &&
       <details><summary className="cursor-pointer">Original audit input · read only</summary>
         <p className="whitespace-pre-wrap">{project.originalAnalysis.originalText}</p>

@@ -63,7 +63,7 @@ These existing captures are retained as visual references. They predate the curr
 5. Try Gemini, then Groq, then deterministic rule-only analysis.
 6. Verify extracted quotes against the original request.
 7. Switch freely between Requirements, Clarify, Changes and Brief. Inspect source evidence, share unanswered questions, record client replies and review proposed changes. Analyze a new message or use **Resume previous proposal** to reopen saved work. Resolve missing instructions and accept or reject each change before requesting approval. Recording client approval with evidence creates a new scope version.
-8. Review confirmed revision limits under **Confirmed Scope Terms** or the existing client decision. English briefs show supported budget amounts and payment exclusions with first-version qualifiers. Original evidence remains in the audit.
+8. Review confirmed revision limits under **Confirmed Scope Terms** or the existing clarification reply. Recorded scope approvals are listed separately by version. English briefs show supported budget amounts and payment exclusions with first-version qualifiers. Original evidence remains in the audit.
 9. Export the standard or agreed PDF, Markdown, or JSON backup.
 
 ```mermaid
@@ -216,7 +216,7 @@ The workspace keeps the active saved project ID in a separate browser storage ke
 The F5.1 working-tree verification, run on 2026-12-15 on `round3-dev` at base HEAD `4577fbd` (changes uncommitted), passed:
 
 ```text
-npm test           22 test files passed, 251 tests passed
+npm test           22 test files passed, 260 tests passed
 npm run lint       passed
 npx tsc --noEmit   passed
 npm run build      passed

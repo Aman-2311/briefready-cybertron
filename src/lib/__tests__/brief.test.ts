@@ -146,7 +146,7 @@ describe("Brief generation with client decisions", () => {
     const text = formatBriefAsText(brief, [], "", "", [], [
       { decision: "Will you provide hosting?", answer: "Client manages hosting", source: "Client's email (pasted)", date: "2026-12-14" },
     ]);
-    expect(text).toContain("Confirmed Client Decisions:");
+    expect(text).toContain("Confirmed Clarification Replies:");
     expect(text).toContain("Will you provide hosting?: Client manages hosting");
     expect(text).not.toContain("Confirmed Deliverables Checklist:\n- [ ] Will you provide hosting?");
   });

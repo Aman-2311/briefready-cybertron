@@ -1,6 +1,6 @@
 import { approvalSchema, baselineSchema, digest, fingerprint, responseSchema,
   type Approval, type Proposal, type Row } from "./scopeContract";
-import { createNextSnapshot, normalizeToken, resolved, reverses } from "./scopeVersioning";
+import { type ExpansionApprovals, createNextSnapshot, normalizeToken, resolved, reverses } from "./scopeVersioning";
 import { blocked, clausesOf, unresolvedInstructions, pageRequest, pageTarget, websitePages } from "./scopeEvidence";
 import { evidenceField, revisionCue } from "./briefFields";
 import { isExplicitExclusion } from "./exclusions";
@@ -144,6 +144,28 @@ export function history(p: Project) {
   return p.scopeVersions.map(v => base?.version === v.version ? base : v).sort((a, b) => a.version - b.version);
 }
 
+// Expose only the accepted values needed to check expansion coverage. Historical
+// records predate current request wording, so never regenerate their approval text.
+export function recordedScopeApprovals(p: Project): ExpansionApprovals {
+  const versions = new Set(p.scopeVersions.map(v => v.version));
+  const records = new Map<number, { value: string; previous: string | null; reversal?: string }[]>();
+  for (const proposal of p.proposals) {
+    const { approval, version, projectId, changes, decisions } = proposal;
+    if (!approval || !p.confirmedBaseline || version < p.confirmedBaseline.version ||
+        p.proposals.some(other => other !== proposal && other.approval?.version === approval.version) ||
+        projectId !== p.id || !versions.has(version) || !versions.has(version + 1) ||
+        approval.version !== version + 1 || !approval.request.trim() || !approvalSchema.safeParse(approval).success ||
+        !changes.every(c => decisions[c.id]) || !changes.some(c => decisions[c.id] === "accept")) continue;
+    const acceptedWork = changes.filter(c => decisions[c.id] === "accept");
+    if (acceptedWork.some(c => c.kind === "unclear" || c.kind === "unchanged" ||
+        !c.evidence.every(e => proposal.message.includes(e)))) continue;
+    records.set(approval.version, acceptedWork.flatMap(c =>
+      c.area === "deliverable" && c.proposedValue && c.evidence.some(e => e.includes(c.proposedValue!))
+        ? [{ value: c.proposedValue, previous: c.previousValue, reversal: c.reversedExclusion?.value }] : []));
+  }
+  return records;
+}
+
 export function versionLabel(p: Project, unsaved = false) {
   const latest = history(p).at(-1);
   const prefix = latest ? "v" + latest.version : "Unversioned";
@@ -152,7 +174,7 @@ export function versionLabel(p: Project, unsaved = false) {
   const { version, brief, items, sourceText, deliverables, notes, exclusions } = latest;
   if (JSON.stringify({ brief, items, sourceText, deliverables, notes, exclusions }) !== JSON.stringify(snapshotFields(p)))
     return prefix + " · Working edits";
-  return prefix + " · " + (p.proposals.some(a => a.approval?.version === version)
+  return prefix + " · " + (recordedScopeApprovals(p).has(version)
     ? "Client-approved changes" : "Freelancer baseline");
 }
 

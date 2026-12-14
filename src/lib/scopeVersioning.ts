@@ -434,6 +434,30 @@ export function compareBriefSnapshots(
   };
 }
 
+export type ExpansionApprovals = ReadonlyMap<number, readonly {
+  value: string; previous: string | null; reversal?: string;
+}[]>;
+
+export function expansionCovered(report: ScopeDiffReport, versions: BriefSnapshot[], approvals: ExpansionApprovals) {
+  if (!report.scopeCreepWarning || report.toVersion <= report.fromVersion) return false;
+  const path = versions.filter(v => v.version >= report.fromVersion && v.version <= report.toVersion);
+  if (path.length !== report.toVersion - report.fromVersion + 1) return false;
+  const verified = new Set<string>();
+  for (const [index, snapshot] of path.entries()) {
+    if (snapshot.version !== report.fromVersion + index) return false;
+    if (!index) continue;
+    const approved = approvals.get(snapshot.version);
+    if (!approved) return false;
+    const step = path.length === 2 ? report : compareBriefSnapshots(path[index - 1], snapshot);
+    for (const change of step.changes.filter(c => c.isPotentialScopeCreep)) {
+      if (!change.currentValue || !approved.some(c => c.value === change.currentValue &&
+          c.previous === (change.previousValue ?? null) && c.reversal === change.reversedExclusion)) return false;
+      verified.add(change.currentValue);
+    }
+  }
+  return report.changes.every(c => !c.isPotentialScopeCreep || verified.has(c.currentValue ?? ""));
+}
+
 export function createNextSnapshot(
   existingVersions: BriefSnapshot[],
   input: Omit<BriefSnapshot, "version" | "createdAt">

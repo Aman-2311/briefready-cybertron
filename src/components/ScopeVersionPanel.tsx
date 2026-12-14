@@ -9,13 +9,14 @@ import {
   PlusCircle,
 } from "lucide-react";
 import {
-  compareBriefSnapshots,
+  compareBriefSnapshots, expansionCovered, type ExpansionApprovals,
   type BriefSnapshot,
   type ScopeChangeKind,
 } from "@/lib/scopeVersioning";
 
 interface ScopeVersionPanelProps {
   versions: BriefSnapshot[];
+  approvals: ExpansionApprovals;
 }
 
 const BADGE_STYLE: Record<
@@ -43,7 +44,7 @@ const BADGE_STYLE: Record<
 };
 
 export function ScopeVersionPanel({
-  versions,
+  versions, approvals,
 }: ScopeVersionPanelProps) {
   const [selectedToIdx, setSelectedToIdx] = useState<number>(
     Math.max(0, versions.length - 1)
@@ -77,6 +78,7 @@ export function ScopeVersionPanel({
     );
   }
 
+  const covered = report && expansionCovered(report, versions, approvals);
   const filteredChanges =
     report?.changes.filter((c) =>
       filterKind === "all" ? true : c.kind === filterKind
@@ -192,7 +194,11 @@ export function ScopeVersionPanel({
             </div>
           </div>
 
-          {report.scopeCreepWarning && (
+          {covered ? (
+            <p className="rounded-control border border-confirmed-border bg-confirmed-bg px-3.5 py-2 text-sm text-confirmed-text">
+              Scope expanded between v{report.fromVersion} and v{report.toVersion}. Client approval recorded for the expansion.
+            </p>
+          ) : report.scopeCreepWarning && (
             <div
               role="status"
               className="flex items-center gap-2 rounded-control border border-unclear-border bg-unclear-bg px-3.5 py-2 text-[13px] font-medium text-unclear-text"
@@ -239,8 +245,8 @@ export function ScopeVersionPanel({
                         {meta.label} • {change.area}
                       </span>
                       {change.isPotentialScopeCreep && (
-                        <span className="text-[11px] font-semibold text-unclear-text">
-                          Scope creep check
+                        <span className={covered ? "text-xs text-secondary" : "text-xs font-semibold text-unclear-text"}>
+                          {covered ? "Approved expansion" : "Scope creep check"}
                         </span>
                       )}
                     </div>

@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { openAnswerDialog } from "../../components/AnswerLinkModal";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { compressToEncodedURIComponent } from "lz-string";
 import {
   buildAnswerLinkPayload,
@@ -91,5 +92,79 @@ describe("answerLink", () => {
     expect(text).toContain("1) Deadline: b) One month");
     expect(text).toContain("2) Pages: Not sure");
     expect(text).toContain("Code: 1b 2c");
+  });
+});
+
+// Vitest runs in Node. These doubles exercise the focus controller, not native
+// browser inertness, the Tab default action, layout or dialog cancel events.
+describe("answer dialog focus controller", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  function setup() {
+    vi.stubGlobal("getComputedStyle", () => ({ visibility: "visible" }));
+    const doc = { activeElement: null as unknown, querySelector: () => fallback };
+    const control = () => ({
+      isConnected: true, tabIndex: 0, disabled: false, getClientRects: () => [1],
+      focus() { doc.activeElement = this; },
+    });
+    const trigger = control(), fallback = control(), close = control(), copy = control(), preview = control();
+    const controls = [close, copy, preview];
+    const dialog = Object.assign(new EventTarget(), {
+      ownerDocument: doc, showModal: vi.fn(), close: vi.fn(),
+      querySelectorAll: (selector: string) => controls.filter(c => !selector.includes(":enabled") || !c.disabled),
+    });
+    trigger.focus();
+    const open = () => openAnswerDialog(dialog as unknown as HTMLDialogElement);
+    function tab(shiftKey = false) {
+      const event = Object.assign(new Event("keydown", { cancelable: true }), { key: "Tab", shiftKey });
+      dialog.dispatchEvent(event);
+      return event.defaultPrevented;
+    }
+    return { doc, dialog, trigger, fallback, close, copy, preview, controls, control, open, tab };
+  }
+
+  it("enters the first control, wraps in both directions and allows interior navigation", () => {
+    const { doc, open, close, preview, tab } = setup();
+    const cleanup = open();
+    expect(doc.activeElement).toBe(close);
+    expect(tab()).toBe(false);
+    expect(tab(true)).toBe(true);
+    expect(doc.activeElement).toBe(preview);
+    expect(tab()).toBe(true);
+    expect(doc.activeElement).toBe(close);
+    cleanup();
+  });
+
+  it("rechecks disabled controls and dynamically inserted alternatives", () => {
+    const { doc, open, copy, preview, controls, control, tab, close } = setup();
+    const cleanup = open();
+    copy.disabled = true;
+    preview.tabIndex = -1;
+    expect(tab()).toBe(true);
+    expect(doc.activeElement).toBe(close);
+    const alternative = control();
+    controls.push(alternative);
+    tab(true);
+    expect(doc.activeElement).toBe(alternative);
+    cleanup();
+  });
+
+  it("restores the trigger and removes listeners through repeated setup and cleanup", () => {
+    const { doc, dialog, open, tab, trigger } = setup();
+    for (let i = 0; i < 3; i++) {
+      const cleanup = open();
+      cleanup();
+      expect(doc.activeElement).toBe(trigger);
+      expect(tab()).toBe(false);
+    }
+    expect(dialog.close).toHaveBeenCalledTimes(3);
+  });
+
+  it("returns to the selected tab if the trigger disappears", () => {
+    const { doc, trigger, open, fallback } = setup();
+    const cleanup = open();
+    trigger.isConnected = false;
+    cleanup();
+    expect(doc.activeElement).toBe(fallback);
   });
 });
