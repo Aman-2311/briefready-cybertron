@@ -68,3 +68,33 @@ export function pageTarget(rows: Row[], text: string) {
   if (!name) return;
   return rows.find(r => r.id.startsWith("page:") && key(r.value) === key(name + " page"));
 }
+
+// Only reconstruct entire, unconditional clauses. Keep the original value verbatim.
+export function explicitInstruction(text: string) {
+  const payment = /^(?:change of plan:\s*)?(?:please\s+)?(?:add|include|integrate)\s+(Razorpay(?: online)?(?: payments?)?(?: in V1)?)$/i.exec(text);
+  if (payment) return { area: "deliverable" as const, value: payment[1] };
+  const budget = /^(?:please\s+)?(?:increase|raise|set|change|reduce|update)\s+(?:the )?(?:total )?budget to ((?:\p{Sc}|INR|USD|Rs)\s*(?:\d+|\d{1,3}(?:,\d{2})*,\d{3})(?:\.\d{1,2})?)$/iu.exec(text);
+  if (budget) return { area: "budget" as const, value: budget[1] };
+}
+
+export function unresolvedInstructions(a: Proposal) {
+  const entries = [...a.changes, ...a.unchanged];
+  return clausesOf(a.message).filter(text => {
+    if (/^(?:thanks|thank you|please|hi|hello|change of plan:?)$/i.test(text)) return false;
+    const explicit = explicitInstruction(text);
+    // A single evidence string can contain multiple instructions without punctuation.
+    const actions = text.match(/\b(?:add|include|remove|increase|raise|reduce|set|move|update|replace|integrate|extend|drop|delete|implement|switch|lower)\b/gi) ?? [];
+    const matching = entries.filter(c => c.evidence.includes(text));
+    if (actions.length > matching.length) return true;
+    if (/\b(?:budget|price)\b/i.test(text) && !matching.some(c => c.area === "budget")) return true;
+    if (/\b(?:deadline|due date)\b/i.test(text) && !matching.some(c => c.area === "deadline")) return true;
+    return !matching.some(c => {
+      if (c.kind === "unclear") return a.decisions[c.id] === "reject";
+      if (explicit && (c.area !== explicit.area || c.proposedValue !== explicit.value)) return false;
+      if (c.kind !== "unchanged") return true;
+      if (!c.baselineId || !c.previousValue || key(c.previousValue) !== key(c.proposedValue ?? "")) return false;
+      if (explicit) return true;
+      return !actions.length || key(text).includes(key(c.previousValue));
+    });
+  });
+}

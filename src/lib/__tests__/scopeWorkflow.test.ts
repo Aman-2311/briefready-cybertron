@@ -7,7 +7,9 @@ import { formatBriefAsText } from "../../components/BriefEditor";
 import { analyzeFollowUp } from "../scopeAnalysis";
 import { generateWithFailover } from "../llm";
 import { fingerprint } from "../scopeContract";
-import { approve, confirmBaseline, receiveProposal, requestText, review, scopeBaseline, versionLabel } from "../scopeWorkflow";
+import { ScopeSession } from "../scopeSession";
+import { unresolvedInstructions } from "../scopeEvidence";
+import { resumeProposal, approve, confirmBaseline, receiveProposal, requestText, review, scopeBaseline, versionLabel } from "../scopeWorkflow";
 import { insertProjectRecord, loadSavedBrief, loadSavedBriefs, loadActiveProjectId, resolveActiveSavedProject, setActiveProjectId, newProjectRecord, updateSavedBrief, type StorageLike } from "../workspaceStore";
 import { deriveExclusions } from "../exclusions";
 import { compareBriefSnapshots } from "../scopeVersioning";
@@ -312,11 +314,11 @@ describe("scope review and approval", () => {
     ]);
   });
 
-  it("does not lift rejected exclusions or include them in the client request", async () => {
+  it("separates rejected changes without lifting their exclusions", async () => {
     const p = await proposed();
     const a = p.proposals[0];
     const rejected = review(p, { decisions: { ...a.decisions, [a.changes[0].id]: "reject" } });
-    expect(requestText(rejected.proposals[0])).not.toContain("Razorpay");
+    expect(requestText(rejected.proposals[0])).toMatch(/Rejected .*Razorpay/);
     const next = await approve(rejected, a.proposalId, approval);
     expect(next.exclusions).toBe(p.exclusions);
     expect(next.result.brief.confirmedDeliverables).toEqual(p.result.brief.confirmedDeliverables);
@@ -393,8 +395,117 @@ describe("scope review and approval", () => {
       decisions: { ...a.decisions, [a.changes[1].id]: "clarify" },
     });
     expect(edited.proposals[0].fee).toBe("");
-    const next = await approve(edited, a.proposalId, approval);
-    expect(next.result.brief.budget).toBe("INR 45,000");
-    expect(next.proposals[0].approval?.request).not.toContain("55,000");
+    expect(() => requestText(edited.proposals[0])).toThrow();
+    await expect(approve(edited, a.proposalId, approval)).rejects.toThrow();
+  });
+
+  const combined = "Change of plan: add Razorpay online payments in V1. Increase the budget to ₹55,000. Keep the launch deadline unchanged.";
+  const gateway = { ...payment, value: "Razorpay online payments in V1" };
+  const total = { ...price, value: "₹55,000" };
+  const uncertainDeadline = { clause: 2, area: "deadline", target: 5, kind: "unclear", value: null };
+  it.each([[[gateway, total]], [[gateway]], [[total]], [[]], [[gateway, total, uncertainDeadline]]])("reconciles combined evidence %#", async requests => {
+    const p = await proposed(fixture(), combined, requests);
+    const a = p.proposals[0];
+    expect(a.changes).toMatchObject([{ proposedValue: gateway.value, reversedExclusion: { value: "No online payments in V1" } },
+      { proposedValue: total.value, kind: "modified" }]);
+    expect(a.unchanged).toMatchObject([{ area: "deadline" }]);
+    const next = await approve(p, a.proposalId, approval);
+    expect(next.result.brief).toMatchObject({ budget: total.value, timeline: "15 February 2027" });
+    expect(next.exclusions).toBe("");
+  });
+
+  it("blocks omitted instructions even with the warning cleared", async () => {
+    const p = await proposed(fixture(), message + " Add a customer portal.");
+    const a = p.proposals[0];
+    a.reviewRequired = false;
+    expect(unresolvedInstructions(a)).toEqual(["Add a customer portal"]);
+    expect(() => requestText(a)).toThrow();
+    await expect(approve(p, a.proposalId, approval)).rejects.toThrow();
+  });
+
+  it("rejects an old partial proposal even when the omitted request is labeled unchanged", async () => {
+    const p = await proposed(fixture(), combined);
+    const a = p.proposals[0];
+    const budget = a.changes.pop()!;
+    a.unchanged.push({ ...budget, kind: "unchanged", proposedValue: budget.previousValue });
+    expect(unresolvedInstructions(a)).toEqual(["Increase the budget to ₹55,000"]);
+    await expect(approve(p, a.proposalId, approval)).rejects.toThrow();
+  });
+
+  it("does not count one evidence quote as two actionable instructions", async () => {
+    const p = await proposed(fixture(), "Add Razorpay payments then add a dashboard", [payment]);
+    expect(() => requestText(p.proposals[0])).toThrow();
+  });
+
+  it("permits advisory warnings on a complete request", async () => {
+    const p = await proposed(fixture(), message + " Thanks!");
+    const a = p.proposals[0];
+    expect(a.reviewRequired).toBe(true);
+    expect(requestText(a)).not.toContain("All other scope");
+    await approve(p, a.proposalId, approval);
+  });
+
+  it("blocks conflicting totals even with another accepted change", async () => {
+    const text = combined + " Set budget to ₹60,000.";
+    const p = fixture();
+    vi.mocked(generateWithFailover).mockResolvedValueOnce({ mode: "gemini", warning: null, extraction: { requests: [] } });
+    const pending = await receiveProposal(p, text, await analyzeFollowUp(scopeBaseline(p), text));
+    const a = pending.proposals[0];
+    expect(a.changes[1].kind).toBe("unclear");
+    a.decisions[a.changes[0].id] = "accept";
+    a.decisions[a.changes[1].id] = "clarify";
+    await expect(approve(pending, a.proposalId, approval)).rejects.toThrow();
+  });
+
+  it("pauses on edit, failure and refresh until explicit validated resume", async () => {
+    const p = await proposed();
+    const a = p.proposals[0];
+    const session = new ScopeSession();
+    const save = vi.fn();
+    const resume = () => session.run(p, () => resumeProposal(p, a.proposalId), save);
+    await resume();
+    expect(session.snapshot().activeId).toBe(a.proposalId);
+    session.edit("new request", a.message);
+    session.edit(a.message, a.message);
+    expect(session.snapshot().activeId).toBe("");
+    await expect(session.run(p, async () => { throw new Error("timeout"); }, save)).rejects.toThrow();
+    expect(session.snapshot().activeId).toBe("");
+    await resume();
+    expect(save.mock.lastCall?.[0].proposals[0].decisions).toEqual(a.decisions);
+    expect(new ScopeSession().snapshot().activeId).toBe("");
+    p.result.brief.budget = "INR 70,000";
+    await expect(resume()).rejects.toThrow(/Stale/);
+    expect(session.snapshot().activeId).toBe("");
+  });
+
+  it("invalidates late work and activates only successfully saved results", async () => {
+    const p = await proposed();
+    const next = await proposed(p, combined, []);
+    const session = new ScopeSession();
+    const save = vi.fn();
+    const late = session.run(p, async () => p, save);
+    expect(session.snapshot()).toEqual({ activeId: "", busy: true });
+    session.suspend();
+    await session.run(p, async () => next, save);
+    expect(await late).toBe(false);
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(session.snapshot().activeId).toBe(next.proposals[0].proposalId);
+    await expect(session.run(p, async () => next, () => { throw new Error("quota"); })).rejects.toThrow();
+    expect(session.snapshot().activeId).toBe("");
+    await expect(session.run(fixture(), async () => next, save)).rejects.toThrow();
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps history inactive when no changes verify", async () => {
+    const p = await proposed();
+    const session = new ScopeSession();
+    const save = vi.fn();
+    await session.run(p, async () => p, save);
+    vi.mocked(generateWithFailover).mockResolvedValueOnce({ mode: "gemini", warning: null, extraction: { requests: [] } });
+    const text = "Add a reporting portal";
+    const raw = await analyzeFollowUp(scopeBaseline(p), text);
+    await expect(session.run(p, () => receiveProposal(p, text, raw), save)).rejects.toThrow(/No verified/);
+    expect(session.snapshot().activeId).toBe("");
+    expect(save).toHaveBeenCalledTimes(1);
   });
 });

@@ -1,7 +1,7 @@
 import { approvalSchema, baselineSchema, digest, fingerprint, responseSchema,
   type Approval, type Proposal, type Row } from "./scopeContract";
 import { createNextSnapshot, normalizeToken, resolved, reverses } from "./scopeVersioning";
-import { blocked, clausesOf, pageRequest, pageTarget, websitePages } from "./scopeEvidence";
+import { blocked, clausesOf, unresolvedInstructions, pageRequest, pageTarget, websitePages } from "./scopeEvidence";
 import { evidenceField } from "./briefFields";
 import { isExplicitExclusion } from "./exclusions";
 import { projectDeliverables, type SavedBriefEntry as Project } from "./workspaceStore";
@@ -203,12 +203,23 @@ async function validate(p: Project, message: string, raw: unknown) {
   return r;
 }
 
+export async function resumeProposal(p: Project, id: string): Promise<Project> {
+  const a = p.proposals.find(item => item.proposalId === id);
+  if (!a || a.approval) throw new Error("Proposal closed or unavailable.");
+  await validate(p, a.message, a);
+  return { ...p, proposals: [a, ...p.proposals.filter(item => item !== a)] };
+}
+
 export async function receiveProposal(p: Project, message: string, raw: unknown): Promise<Project> {
   const r = await validate(p, message, raw);
-  if (!r.changes.length) throw new Error(r.reviewRequired ? "Review required. No verified changes available." : "No changes detected.");
+  if (!r.changes.length) {
+    const missing = unresolvedInstructions({ ...r, message, decisions: {}, fee: "", timelineImpact: "" });
+    if (missing.length) throw new Error("No verified changes. Clarify and analyze again: " + missing.join(" / "));
+    throw new Error(r.reviewRequired ? "Review required. No verified changes available." : "No changes detected.");
+  }
   const existing = p.proposals.find(a => a.proposalId === r.proposalId);
   const reusable = existing && JSON.stringify(existing.changes) === JSON.stringify(r.changes);
-  const next = reusable ? existing : { ...r, message, decisions: {}, fee: "", timelineImpact: "" };
+  const next = reusable ? { ...existing, ...r } : { ...r, message, decisions: {}, fee: "", timelineImpact: "" };
   return { ...p, proposals: [next, ...p.proposals.filter(a => a !== existing)] };
 }
 
@@ -224,7 +235,17 @@ export function review(p: Project, edits: Partial<Pick<Proposal, "decisions" | "
 }
 
 export const accepted = (a: Proposal) => a.changes.filter(c => a.decisions[c.id] === "accept" && !blocked(c, a.message));
+export function canRequest(a: Proposal) {
+  const chosen = accepted(a);
+  const targets = chosen.flatMap(c => [c.baselineId, c.reversedExclusion?.id]).filter(Boolean);
+  return !a.approval && chosen.length > 0 && new Set(targets).size === targets.length &&
+    !a.unchanged.some(c => targets.includes(c.baselineId)) && a.changes.every(c =>
+    a.decisions[c.id] === "reject" || (a.decisions[c.id] === "accept" && !blocked(c, a.message))) &&
+    unresolvedInstructions(a).length === 0;
+}
+
 export function requestText(a: Proposal) {
+  if (!canRequest(a)) throw new Error("Resolve every instruction before requesting approval.");
   const changes = accepted(a);
   const total = changes.some(c => c.area === "budget" && c.proposedValue);
   return [
@@ -234,7 +255,10 @@ export function requestText(a: Proposal) {
       (c.reversedExclusion ? " (lift exclusion: " + c.reversedExclusion.value + ")" : "")),
     a.fee.trim() && (total ? "Fee included in revised total: " : "Additional fee: ") + a.fee,
     a.timelineImpact.trim() && "Timeline impact: " + a.timelineImpact,
-    "All other scope stays unchanged. Please reply with your approval.",
+    ...a.unchanged.map(c => "Confirmed unchanged: " + c.area + " · " + c.previousValue),
+    ...a.changes.filter(c => a.decisions[c.id] === "reject").map(c =>
+      "Rejected (outside this approval): " + c.area + " · " + c.kind + " · " + c.evidence.join(" / ")),
+    "Please reply with approval for the accepted changes above only.",
   ].filter(Boolean).join("\n");
 }
 
@@ -244,9 +268,7 @@ export async function approve(p: Project, id: string, input: Approval): Promise<
   const approval = approvalSchema.parse(input);
   await validate(p, a.message, a);
   const changes = accepted(a);
-  if (!changes.length || a.changes.some(c => !a.decisions[c.id]) ||
-      changes.some(c => c.kind === "unclear" || c.kind === "unchanged"))
-    throw new Error("Review every change and accept only clear requests.");
+  const request = requestText(a);
 
   const previousGeneratedSummary = buildBriefDraft(p.result.projectType, p.result.items).summary;
   const next = structuredClone(p);
@@ -366,6 +388,6 @@ export async function approve(p: Project, id: string, input: Approval): Promise<
   }
   if (changes.some(c => c.reversedExclusion || c.area === "exclusion")) next.exclusions = excluded.filter(Boolean).join("\n");
   next.scopeVersions = createNextSnapshot(p.scopeVersions, snapshot(next, "Client-approved changes"));
-  next.proposals = [{ ...a, approval: { ...approval, request: requestText(a), version: versionOf(next) } }, ...rest];
+  next.proposals = [{ ...a, approval: { ...approval, request, version: versionOf(next) } }, ...rest];
   return next;
 }

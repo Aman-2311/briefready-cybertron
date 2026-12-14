@@ -1,4 +1,4 @@
-import { additionArea, blocked, clausesOf, keepsExclusion, pageRequest, pageTarget } from "./scopeEvidence";
+import { additionArea, blocked, clausesOf, explicitInstruction, keepsExclusion, pageRequest, pageTarget } from "./scopeEvidence";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { maskPII } from "./guard";
@@ -123,7 +123,28 @@ export async function analyzeFollowUp(input: Baseline, message: string) {
     entries.push(entry);
     groups.set(group, entries);
   }
+  const reconciled = new Set<number>();
   clauses.forEach((text, index) => {
+    const explicit = clauses.length > 1 && explicitInstruction(text);
+    if (explicit) {
+      const target = explicit.area === "budget" ? rows.findIndex(r => r.area === "budget") : -1;
+      const entry = verify({ ...explicit, clause: index, target: target < 0 ? null : target,
+        kind: target < 0 ? "added" : "modified" }, rows, text);
+      if (entry) {
+        record(entry);
+        reconciled.add(index);
+        covered.add(index);
+        return;
+      }
+    }
+    const deadline = rows.find(r => r.area === "deadline");
+    if (deadline && /^(?:please )?keep (?:the )?(?:launch )?deadline unchanged$/i.test(text)) {
+      record({ area: deadline.area, baselineId: deadline.id, previousValue: deadline.value,
+        proposedValue: deadline.value, kind: "unchanged", evidence: text });
+      reconciled.add(index);
+      covered.add(index);
+      return;
+    }
     if (pageRequest(text)) {
       const page = pageTarget(rows, text);
       record({ area: "requirement", baselineId: page?.id ?? null, previousValue: page?.value ?? null,
@@ -140,7 +161,7 @@ export async function analyzeFollowUp(input: Baseline, message: string) {
   });
   for (const request of parsed.data?.requests ?? []) {
     const text = clauses[request.clause];
-    if (text && pageRequest(text)) continue;
+    if (reconciled.has(request.clause) || (text && pageRequest(text))) continue;
     const entry = text && verify(request, rows, text);
     if (!entry) { rejected = true; continue; }
     record(entry);

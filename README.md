@@ -14,7 +14,7 @@
 
 **Production:** [https://briefready-cybertron.vercel.app/](https://briefready-cybertron.vercel.app/)
 
-**Round 3 development preview:** the separate `round3-dev` deployment is under independent live browser QA as of this update. Its URL is not listed here; the production link above is not the preview.
+**Round 3 development preview:** The independent baseline browser QA report was received. Numbered cases had 3 passes, 6 partial passes, 1 failure and 10 blocked cases. Historical snapshot verification was an additional partial pass. This baseline does not verify F5.1 or F5.2. Its URL is not listed here; the production link above is not the preview.
 
 > The production URL is separate from the Round 3 preview. This README does not claim production contains the latest Round 3 implementation. Confirm reconciliation to `main`, production deployment, and post-deployment verification before advertising those changes as production features.
 
@@ -62,7 +62,7 @@ These existing captures are retained as visual references. They predate the curr
 4. Run local vague-word, fact, project-type, tension, and checklist analysis.
 5. Try Gemini, then Groq, then deterministic rule-only analysis.
 6. Verify extracted quotes against the original request.
-7. Switch freely between Requirements, Clarify, Changes and Brief. Inspect source evidence, share unanswered questions, record client replies and review proposed changes. Recording client approval with evidence creates a new scope version.
+7. Switch freely between Requirements, Clarify, Changes and Brief. Inspect source evidence, share unanswered questions, record client replies and review proposed changes. Analyze a new message or use **Resume previous proposal** to reopen saved work. Resolve missing instructions and accept or reject each change before requesting approval. Recording client approval with evidence creates a new scope version.
 8. Export the standard or agreed PDF, Markdown, or JSON backup.
 
 ```mermaid
@@ -215,7 +215,7 @@ The workspace keeps the active saved project ID in a separate browser storage ke
 The F5.1 working-tree verification, run on 2026-12-15 on `round3-dev` at base HEAD `4577fbd` (changes uncommitted), passed:
 
 ```text
-npm test           22 test files passed, 217 tests passed
+npm test           22 test files passed, 230 tests passed
 npm run lint       passed
 npx tsc --noEmit   passed
 npm run build      passed

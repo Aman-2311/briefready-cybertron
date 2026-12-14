@@ -1,17 +1,22 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useState, useSyncExternalStore } from "react";
 import type { SavedBriefEntry as Project } from "@/lib/workspaceStore";
-import { blocked } from "@/lib/scopeEvidence";
-import { accepted, approve, confirmBaseline, history, receiveProposal, requestText,
+import { blocked, unresolvedInstructions } from "@/lib/scopeEvidence";
+import { accepted, approve, canRequest, resumeProposal, confirmBaseline, history, receiveProposal, requestText,
   review, scopeBaseline } from "@/lib/scopeWorkflow";
 import { guardInput } from "@/lib/guard";
-import { fingerprint } from "@/lib/scopeContract";
+import { ScopeSession } from "@/lib/scopeSession";
 import { ScopeVersionPanel } from "./ScopeVersionPanel";
 
 const field = "mt-1 block w-full rounded-control border border-border bg-page p-2 text-ink";
 const card = "space-y-3 rounded-control border border-border bg-surface p-4";
 type Props = { project: Project; disabled: boolean; save: (next: Project) => void };
+
+function baselineKey(project: Project) {
+  try { return JSON.stringify(scopeBaseline(project)); }
+  catch { return null; }
+}
 
 export function ScopeReview({ project, disabled, save }: Props) {
   const fieldIdPrefix = useId().replace(/:/g, "");
@@ -24,72 +29,80 @@ export function ScopeReview({ project, disabled, save }: Props) {
   const approvalConfirmedId = `${fieldIdPrefix}-approval-confirmed`;
   const [message, setMessage] = useState("");
   const [notice, setNotice] = useState("");
-  const [busy, setBusy] = useState(false);
-  const active = useRef(true);
-  useEffect(() => {
-    active.current = true;
-    return () => { active.current = false; };
-  }, []);
+  const [session] = useState(() => new ScopeSession());
+  const { busy, activeId } = useSyncExternalStore(session.subscribe, session.snapshot, session.snapshot);
+  useLayoutEffect(() => () => {
+    if (session.snapshot().busy) session.suspend();
+  }, [session, project, disabled]);
   const proposal = project.proposals[0];
-  const open = proposal && !proposal.approval;
-  const [checked, setChecked] = useState<{ project: Project; valid: boolean }>();
+  const open = proposal && !proposal.approval && activeId === proposal.proposalId && !busy && !disabled;
+  // Review-only edits should not unmount the focused fee or timeline input.
+  const validationKey = open && JSON.stringify([baselineKey(project), project.confirmedBaseline,
+    proposal.proposalId, proposal.projectId, proposal.message, proposal.version, proposal.fingerprint,
+    proposal.changes, proposal.unchanged]);
+  const [checked, setChecked] = useState<{ validationKey: typeof validationKey; valid: boolean }>();
   useEffect(() => {
     if (!open) return;
     let current = true;
-    Promise.resolve().then(() => fingerprint(scopeBaseline(project)))
-      .then(value => {
-        if (current) setChecked({ project, valid: value === proposal.fingerprint });
+    resumeProposal(project, proposal.proposalId)
+      .then(() => {
+        if (current) setChecked({ validationKey, valid: true });
       }).catch(() => {
-        if (current) setChecked({ project, valid: false });
+        if (current) setChecked({ validationKey, valid: false });
       });
     return () => { current = false; };
-  }, [open, project, proposal]);
-  const stale = checked?.project === project && !checked.valid;
+  }, [open, project, proposal, validationKey]);
+  const stale = checked && checked.validationKey === validationKey && !checked.valid;
   const chosen = proposal ? accepted(proposal) : [];
-  const ready = open && !stale && chosen.length > 0 && proposal.changes.every(c => proposal.decisions[c.id]);
+  const valid = open && checked && checked.validationKey === validationKey && checked.valid;
+  const ready = valid && canRequest(proposal);
+  const saveError = "Save failed. Check browser storage or reopen the project if it changed. Nothing was applied.";
 
   function persist(next: Project, success = "") {
-    if (!active.current) return;
     try {
       save(next);
       setNotice(success);
     } catch {
-      setNotice("Save failed. Check browser storage or reopen the project if it changed. Nothing was applied.");
+      session.suspend();
+      setNotice(saveError);
     }
   }
 
-  async function analyze() {
-    const input = guardInput(message);
-    if (!input.ok) return setNotice(input.error);
-    setBusy(true);
+  async function run(task: () => Promise<Project>, success: string) {
+    if (disabled || session.snapshot().busy) return;
     setNotice("");
     try {
+      const saved = await session.run(project, task, next => {
+        try { save(next); } catch { throw new Error(saveError); }
+      });
+      if (saved) setNotice(success);
+      return saved;
+    } catch (error) {
+      setNotice(error instanceof Error && error.name === "Error" ? error.message :
+        "Could not verify the response. Check the project and try again.");
+    }
+  }
+
+  function analyze() {
+    void run(async () => {
+      const input = guardInput(message);
+      if (!input.ok) throw new Error(input.error);
       const response = await fetch("/api/scope-analysis", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ baseline: scopeBaseline(project), message: input.cleanText }),
         signal: AbortSignal.timeout(35000),
       });
       if (!response.ok) throw new Error("Analysis unavailable. Check the message and retry.");
-      const next = await receiveProposal(project, input.cleanText, await response.json());
-      persist(next, "Proposal saved for review.");
-    } catch (error) {
-      setNotice(error instanceof Error && error.name === "Error" ? error.message :
-        "Could not verify the response. Check the project and try again.");
-    } finally { setBusy(false); }
+      return receiveProposal(project, input.cleanText, await response.json());
+    }, "Proposal saved for review.");
   }
 
-  async function apply(data: FormData) {
-    setBusy(true);
-    setNotice("");
-    try {
-      const next = await approve(project, proposal.proposalId, {
-        confirmed: data.has("confirmed") as true, date: String(data.get("date")),
-        source: String(data.get("source")), evidence: String(data.get("evidence")),
-      });
-      persist(next, "Client approval saved and new version created.");
-    } catch {
-      setNotice("Approval blocked. Check the evidence and analyze again if the scope changed.");
-    } finally { setBusy(false); }
+  function apply(data: FormData) {
+    if (!ready || session.snapshot().activeId !== proposal.proposalId) return;
+    void run(() => approve(project, proposal.proposalId, {
+      confirmed: data.has("confirmed") as true, date: String(data.get("date")),
+      source: String(data.get("source")), evidence: String(data.get("evidence")),
+    }), "Client approval saved and new version created.");
   }
 
   return <div className="min-w-0 space-y-4 break-words text-sm text-ink">
@@ -101,13 +114,21 @@ export function ScopeReview({ project, disabled, save }: Props) {
         <button type="button" className="btn-secondary" onClick={() => persist(confirmBaseline(project), "Baseline saved.")}>Confirm current baseline</button>
       </> : <>
         <label htmlFor={messageId} className="block">New client message
-          <textarea id={messageId} className={field} rows={3} value={message} onChange={e => setMessage(e.target.value)} />
+          <textarea id={messageId} className={field} rows={3} value={message} onChange={e => {
+            session.edit(e.target.value, proposal?.message ?? "");
+            setMessage(e.target.value);
+            setNotice("");
+          }} />
         </label>
         <button type="button" className={open ? "btn-secondary" : "btn-primary"} onClick={analyze}>{busy ? "Working…" : "Analyze scope changes"}</button>
       </>}
       {open && <div className="space-y-4" key={proposal.proposalId}>
         <p className="whitespace-pre-wrap">Review against v{proposal.version} · {proposal.message}</p>
         {stale && <p role="alert" className="text-missing-text">This proposal no longer matches the project. Analyze the message again before approval.</p>}
+        {valid && <>
+        {unresolvedInstructions(proposal).map((text, i) => <p key={i} role="alert">
+          Unresolved instruction · “{text}”. Clarify with the client and analyze the complete revised message.
+        </p>)}
         {proposal.reviewRequired && <p role="alert" className="text-unclear-text">Review required. Some instructions may be unclear or missing. Verify against the full message.</p>}
         {proposal.unchanged.map(c => <p key={c.id}>Unchanged · {c.area} · {c.previousValue}</p>)}
         {proposal.changes.map(c => <section key={c.id} className={card}>
@@ -130,7 +151,7 @@ export function ScopeReview({ project, disabled, save }: Props) {
             })}
           </div>
         </section>)}
-        <p>Only accepted changes go to the client. Your review does not record client approval.</p>
+        <p>Rejected changes are listed separately. Resolve all clarifications before requesting approval. Your review does not record client approval.</p>
         <div className="grid gap-3 sm:grid-cols-2">
           <label htmlFor={feeId}>{chosen.some(c => c.area === "budget" && c.proposedValue) ? "Fee included in revised total (optional)" : "Additional fee with currency (optional)"}
             <input id={feeId} className={field} value={proposal.fee} onChange={e => persist(review(project, { fee: e.target.value }))} /></label>
@@ -140,8 +161,14 @@ export function ScopeReview({ project, disabled, save }: Props) {
         {ready ? <>
           <pre className="whitespace-pre-wrap rounded-control bg-page p-3 font-sans">{requestText(proposal)}</pre>
           <button type="button" className="btn-secondary" onClick={async () => {
-            try { await navigator.clipboard.writeText(requestText(proposal)); setNotice("Client request copied."); }
-            catch { setNotice("Clipboard unavailable. Select the request above and copy manually."); }
+            const current = session.snapshot();
+            if (current.activeId !== proposal.proposalId) return;
+            try {
+              await navigator.clipboard.writeText(requestText(proposal));
+              if (session.snapshot() === current) setNotice("Client request copied.");
+            } catch {
+              if (session.snapshot() === current) setNotice("Clipboard unavailable. Select the request above and copy manually.");
+            }
           }}>Copy client request</button>
           <form className={card} key={requestText(proposal)} onSubmit={e => {
             e.preventDefault();
@@ -154,7 +181,8 @@ export function ScopeReview({ project, disabled, save }: Props) {
             <label htmlFor={approvalConfirmedId} className="block"><input id={approvalConfirmedId} type="checkbox" name="confirmed" required /> The client explicitly approved the request above, including any exclusion reversals and commercial terms.</label>
             <button type="submit" className="btn-primary">Record approval and create version</button>
           </form>
-        </> : !stale && <p>Review every change and accept at least one to prepare a request.</p>}
+        </> : !stale && <p>Accept or reject every change and accept at least one to prepare a request.</p>}
+        </>}
       </div>}
     </fieldset>
     <p role="status" className="font-medium">{notice}</p>
@@ -162,10 +190,13 @@ export function ScopeReview({ project, disabled, save }: Props) {
       <summary className="cursor-pointer">v{a.approval.version} · Client approval · {a.approval.date}</summary>
       <p className="whitespace-pre-wrap">{a.approval.request}</p>
       <p>{a.approval.source} · {a.approval.evidence}</p>
-    </details> : index > 0 && <button type="button" key={a.proposalId} disabled={disabled || busy} className="btn-secondary max-w-full"
-      onClick={() => persist({ ...project, proposals: [a, ...project.proposals.filter(x => x !== a)] })}>
-      Resume v{a.version} proposal · {a.message.slice(0, 36)}
-    </button>)}
+    </details> : (index > 0 || !open) && <div key={a.proposalId}>
+      <p className="whitespace-pre-wrap">Saved proposal · v{a.version} · {a.message}</p>
+      <button type="button" disabled={disabled || busy} className="btn-secondary max-w-full"
+        onClick={async () => {
+          if (await run(() => resumeProposal(project, a.proposalId), "Previous proposal resumed.")) setMessage(a.message);
+        }}>Resume previous proposal</button>
+    </div>)}
     <ScopeVersionPanel key={project.scopeVersions.length} versions={history(project)} />
     {project.confirmedBaseline && project.scopeVersions[0]?.label !== "Freelancer baseline" &&
       <details><summary className="cursor-pointer">Original audit input · read only</summary>
