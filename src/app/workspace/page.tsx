@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   ArrowLeft,
@@ -26,6 +25,11 @@ import {
   DEFAULT_SETTINGS,
   loadContacts,
   loadSavedBriefs,
+  resolveActiveSavedProject,
+  loadActiveProjectId,
+  clearActiveProjectId,
+  setActiveProjectId,
+  saveProjectAndActivate,
   clearSavedBriefs,
   deleteSavedBrief,
   loadWorkspaceSettings,
@@ -76,7 +80,6 @@ import {
   SettingsView,
 } from "@/components/SettingsAndIntegrations";
 import rawExamples from "../../../data/examples.json";
-import { hasWorkspaceEntry } from "@/lib/landingGate";
 
 const EXAMPLES: Record<ExampleKey, unknown> = rawExamples;
 
@@ -167,14 +170,17 @@ function WorkspaceApp() {
   useEffect(() => {
     const timer = setTimeout(() => {
       const storedBriefs = loadSavedBriefs();
+      const activeProject = resolveActiveSavedProject(storedBriefs);
       const storedContacts = loadContacts();
       const storedSettings = loadWorkspaceSettings();
 
       setSavedBriefs(storedBriefs);
+      setProject(activeProject);
+      setInputText(activeProject?.result.originalText ?? "");
       setContacts(storedContacts);
       setSettings(storedSettings);
       setTheme(loadStoredTheme() ?? "minimal");
-      setOutputLanguage(storedSettings.defaultOutputLanguage);
+      setOutputLanguage(activeProject?.result.outputLanguage ?? storedSettings.defaultOutputLanguage);
 
       if (!storedSettings.showSplashOnBoot) {
         setShowSplash(false);
@@ -218,12 +224,12 @@ function WorkspaceApp() {
   function saveProject(next: SavedBriefEntry): boolean {
     setProject(next);
     try {
-      const entries = pendingInsert.current
+      const entries = saveProjectAndActivate(next.id, () => pendingInsert.current
         ? insertProjectRecord(next)
-        : updateSavedBrief(next.id, next, undefined, savedBriefs.find(entry => entry.id === next.id));
+        : updateSavedBrief(next.id, next, undefined, savedBriefs.find(entry => entry.id === next.id)));
       pendingInsert.current = false;
       setSavedBriefs(entries);
-      setProject(entries[0]);
+      setProject(entries.find((entry) => entry.id === next.id) ?? next);
       setSaveFailed(false);
       return true;
     } catch {
@@ -286,6 +292,7 @@ function WorkspaceApp() {
   }
 
   function resetEditor() {
+    clearActiveProjectId();
     setDraftSequence(n => n + 1);
     setImportNotice("");
     setIsLoading(false);
@@ -323,6 +330,7 @@ function WorkspaceApp() {
       (closing && saveFailed ? " Unsaved project edits will also be lost." : "") + " This cannot be undone.")) return;
     try {
       const entries = entry ? deleteSavedBrief(entry.id) : clearSavedBriefs();
+      if (!entry || loadActiveProjectId() === entry.id) clearActiveProjectId();
       if (closing) resetEditor();
       setSavedBriefs(entries);
     } catch {
@@ -611,6 +619,7 @@ function WorkspaceApp() {
   setLoadingStage(0);
 
   setProject(entry);
+  setActiveProjectId(entry.id);
   setIsEditingInput(false);
   setActiveQuoteId(null);
   setDrawerItemId(null);
@@ -1014,15 +1023,5 @@ function WorkspaceApp() {
 }
 
 export default function HomePage() {
-  const router = useRouter();
-  const workspaceAllowed = hasWorkspaceEntry();
-
-  useEffect(() => {
-    if (!hasWorkspaceEntry()) {
-      router.replace("/");
-    }
-  }, [router]);
-
-  if (!workspaceAllowed) return null;
   return <WorkspaceApp />;
 }

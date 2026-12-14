@@ -5,7 +5,7 @@ import { analyzeFollowUp } from "../scopeAnalysis";
 import { generateWithFailover } from "../llm";
 import { fingerprint } from "../scopeContract";
 import { approve, confirmBaseline, receiveProposal, requestText, review, scopeBaseline, versionLabel } from "../scopeWorkflow";
-import { insertProjectRecord, loadSavedBrief, newProjectRecord, updateSavedBrief, type StorageLike } from "../workspaceStore";
+import { insertProjectRecord, loadSavedBrief, loadSavedBriefs, loadActiveProjectId, resolveActiveSavedProject, setActiveProjectId, newProjectRecord, updateSavedBrief, type StorageLike } from "../workspaceStore";
 import { deriveExclusions } from "../exclusions";
 import { compareBriefSnapshots } from "../scopeVersioning";
 import { exportProjectBackup, restoreProjectBackup } from "../workspaceStore";
@@ -42,8 +42,10 @@ async function proposed(p = fixture(), text = message, requests: unknown[] = [pa
   return review(received, { decisions: Object.fromEntries(response.changes.map(c => [c.id, "accept"])) });
 }
 function memory(): StorageLike {
-  let value: string | null = null;
-  return { getItem: () => value, setItem: (_, v) => { value = v; }, removeItem: () => { value = null; } };
+  const values = new Map<string, string>();
+  return { getItem: (key) => values.get(key) ?? null,
+    setItem: (key, value) => { values.set(key, value); },
+    removeItem: (key) => { values.delete(key); } };
 }
 
 describe("scope review and approval", () => {
@@ -159,6 +161,14 @@ describe("scope review and approval", () => {
     const backup = exportProjectBackup(source);
     expect(restoreProjectBackup(backup, destination).entries).toEqual([saved]);
     expect(loadSavedBrief(p.id, destination)).toEqual(saved);
+    expect(exportProjectBackup(destination)).toBe(backup);
+    const originalV1 = structuredClone(saved.scopeVersions[0]);
+    setActiveProjectId(saved.id, destination);
+    const reopened = resolveActiveSavedProject(loadSavedBriefs(destination), destination);
+    expect(reopened).toEqual(saved);
+    expect(reopened?.scopeVersions).toHaveLength(2);
+    expect(reopened?.scopeVersions[0]).toEqual(originalV1);
+    expect(loadActiveProjectId(destination)).toBe(saved.id);
     expect(exportProjectBackup(destination)).toBe(backup);
     const tampered = JSON.parse(backup);
     tampered.projects[0].proposals[0].approval.version = 9;

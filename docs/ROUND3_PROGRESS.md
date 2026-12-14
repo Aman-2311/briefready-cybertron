@@ -1,5 +1,11 @@
 # Round 3 progress
 
+## QA repair batch F4.2 — BUG-08
+
+Removed the module-memory workspace gate while preserving the landing page’s `/workspace` CTAs. Added a separate active-project ID key, set only after successful saves or when opening a saved project. Refresh resolves the pointer against validated canonical records and restores the whole saved project, request text and project output language without running analysis or writing new records/snapshots. New blank requests and active-project deletion clear it; unrelated deletion preserves it. Missing/stale IDs and unavailable storage are handled safely. No schema or backup changes and no BUG-13 work.
+
+Verification: 202 tests passed across 20 files; lint, TypeScript, production build and `git diff --check` passed. Vitest emitted the existing Vite config-loader warning. Browser automation could not run because the Windows helper reported that its native pipe was unavailable, so direct navigation and refresh restoration remain unverified in a browser. README test counts and obsolete gate language were updated. See `ROUND3_REPORT.md` for details.
+
 ## QA repair batch F4.1 — BUG-07
 
 On `round3-dev` at `014ba0b`, added a dark-only solid body document background behind the fixed decorative backdrop. The transparent `--color-page` values remain unchanged. Workspace unmount now clears the root `data-theme` attribute to prevent theme CSS from persisting on landing or client answer routes. No BUG-08 or BUG-13 work was included.

@@ -18,6 +18,11 @@ import {
   projectDeliverables,
   withAuditItems,
   appendDistinctReplyNotes,
+  loadActiveProjectId,
+  setActiveProjectId,
+  clearActiveProjectId,
+  resolveActiveSavedProject,
+  saveProjectAndActivate,
   questionSnapshot,
   unresolvedQuestions,
   recordQuestionDecisions,
@@ -312,6 +317,73 @@ describe("workspaceStore (Saved Briefs, Contacts, Settings & Themes)", () => {
     expect(updated).toMatchObject({ id: first.id, createdAt: first.createdAt, title: "Revised" });
     expect(loadSavedBrief(second.id, storage)).toEqual(second);
     expect(() => updateSavedBrief("unknown", {}, storage)).toThrow("not found");
+  });
+
+  it("persists and restores the selected validated project without rewriting history", () => {
+    const storage = createMemoryStorage();
+    const saved = newProjectRecord(sample, "Selected client");
+    saveProjectAndActivate(saved.id, () => insertProjectRecord(saved, storage), storage);
+    const before = storage.getItem(key);
+
+    expect(loadActiveProjectId(storage)).toBe(saved.id);
+    expect(resolveActiveSavedProject(loadSavedBriefs(storage), storage)).toEqual(saved);
+    expect(storage.getItem(key)).toBe(before);
+  });
+
+  it("switches the active pointer when selecting a different saved project", () => {
+    const storage = createMemoryStorage();
+    const [first] = saveBriefToHistory(sample, "First", storage);
+    const [second] = saveBriefToHistory(sample, "Second", storage);
+    setActiveProjectId(first.id, storage);
+    setActiveProjectId(second.id, storage);
+    expect(resolveActiveSavedProject(loadSavedBriefs(storage), storage)?.id).toBe(second.id);
+  });
+
+  it("clears the active pointer for a new project and active deletion, but preserves it for unrelated deletion", () => {
+    const storage = createMemoryStorage();
+    const [active] = saveBriefToHistory(sample, "Active", storage);
+    const [unrelated] = saveBriefToHistory(sample, "Unrelated", storage);
+    const [other] = saveBriefToHistory(sample, "Other", storage);
+    setActiveProjectId(active.id, storage);
+    deleteSavedBrief(unrelated.id, storage);
+    expect(loadActiveProjectId(storage)).toBe(active.id);
+    deleteSavedBrief(active.id, storage);
+    expect(loadActiveProjectId(storage)).toBeNull();
+
+    setActiveProjectId(other.id, storage);
+    clearActiveProjectId(storage);
+    expect(loadActiveProjectId(storage)).toBeNull();
+    setActiveProjectId(other.id, storage);
+    clearSavedBriefs(storage);
+    expect(loadActiveProjectId(storage)).toBeNull();
+  });
+
+  it("returns an empty selection for missing, malformed or stale active IDs", () => {
+    const storage = createMemoryStorage();
+    saveBriefToHistory(sample, "Latest", storage);
+    const projects = loadSavedBriefs(storage);
+    expect(resolveActiveSavedProject(projects, storage)).toBeNull();
+    storage.setItem("briefready_active_project_id_v1", "  ");
+    expect(resolveActiveSavedProject(projects, storage)).toBeNull();
+    expect(storage.getItem("briefready_active_project_id_v1")).toBeNull();
+    storage.setItem("briefready_active_project_id_v1", "deleted-project-id");
+    expect(resolveActiveSavedProject(projects, storage)).toBeNull();
+    expect(storage.getItem("briefready_active_project_id_v1")).toBeNull();
+  });
+
+  it("handles storage failures and never points to a project whose save failed", () => {
+    const storage = createMemoryStorage();
+    const project = newProjectRecord(sample);
+    const failing: StorageLike = {
+      getItem: () => { throw new Error("Storage blocked"); },
+      setItem: () => { throw new Error("Storage blocked"); },
+      removeItem: () => { throw new Error("Storage blocked"); },
+    };
+    expect(loadActiveProjectId(failing)).toBeNull();
+    expect(() => clearActiveProjectId(failing)).not.toThrow();
+    expect(setActiveProjectId(project.id, failing)).toBe(false);
+    expect(() => saveProjectAndActivate(project.id, () => { throw new Error("Quota"); }, storage)).toThrow("Quota");
+    expect(loadActiveProjectId(storage)).toBeNull();
   });
 
   it("round-trips a complete record and isolates scope versions", () => {

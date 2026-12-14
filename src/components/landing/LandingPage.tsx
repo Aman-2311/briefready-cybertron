@@ -3,7 +3,6 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { grantWorkspaceEntry } from "@/lib/landingGate";
 import styles from "./landing.module.css";
 
 const LiveVagueDemo = dynamic(
@@ -309,7 +308,6 @@ export function LandingPage() {
           <Link
             href="/workspace"
             className={styles.lpBtnPrimary}
-            onClick={grantWorkspaceEntry}
           >
             Get Started
           </Link>
@@ -338,7 +336,6 @@ export function LandingPage() {
                   <Link
                     href="/workspace"
                     className={styles.lpBtnPrimary}
-                    onClick={grantWorkspaceEntry}
                   >
                     Get Started
                   </Link>
@@ -531,7 +528,6 @@ export function LandingPage() {
                 <Link
                   href="/workspace"
                   className={styles.lpBtnPrimary}
-                  onClick={grantWorkspaceEntry}
                 >
                   Get Started
                 </Link>

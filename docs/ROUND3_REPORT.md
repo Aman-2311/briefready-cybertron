@@ -1,5 +1,17 @@
 # Round 3 engineering report
 
+## QA repair batch F4.2 — BUG-08
+
+Implemented on `round3-dev` at `500249a` (the cleanup descendant of F4.1). `/workspace` previously depended on a module-memory flag granted by landing-page click handlers. A reload resets that flag, so the workspace page redirected to `/`. The workspace also loaded the saved collection without restoring the active record.
+
+- Removed the module-memory route gate and its landing CTA handlers; the existing `/workspace` links remain unchanged and the route renders directly.
+- Added `briefready_active_project_id_v1` as a separate browser-storage key. The workspace sets it after a successful canonical project save/create and when opening a validated saved project. A failed project write cannot set it; active-pointer storage errors are contained.
+- Hydration resolves the stored ID only against `loadSavedBriefs` validated records. It restores the complete saved record, original request text and its output language, keeping the Requirements tab default. Missing IDs leave the workbench empty; malformed or stale pointers are safely cleared. Hydration reads the saved record without running analysis, generating snapshots or rewriting project history.
+- Starting a new blank request clears the pointer. Deleting the active record or clearing all records clears it in storage helpers; deleting an unrelated record preserves it. The pointer does not change the project or backup schemas.
+- Added regression tests for activation/restoration, project switching, pointer clearing, active versus unrelated deletion, absent/invalid/stale IDs, unavailable storage, failed saves and approved V2 restoration. The approved-project test compares the original V1 snapshot and backup before and after resolution to confirm no record or snapshot duplication.
+- **Verification.** `npm test` passed 202 tests across 20 files. `npm run lint`, `npx tsc --noEmit`, `npm run build` and `git diff --check` passed. The existing Vite config-loader compatibility warning appeared during Vitest.
+- **Limits.** The browser automation helper failed to initialize (native pipe unavailable), so direct navigation, refresh restoration and route transitions were not browser-verified. The automated tests cover storage resolution and state invariants, not the rendered client workflow.
+
 ## QA repair batch F4.1 — BUG-07
 
 Started on `round3-dev` at `014ba0b`. In Midnight Focus (`data-theme="dark"`), `--color-page` is intentionally transparent and the decorative `ThemeBackdrop` is fixed to the viewport. The document canvas could therefore show its default white background beyond the backdrop during long-page rendering.

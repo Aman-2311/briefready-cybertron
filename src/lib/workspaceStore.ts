@@ -99,6 +99,7 @@ export interface WorkspaceSettings {
 export type StorageLike = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
 const HISTORY_KEY = "briefready_saved_briefs_v1";
+const ACTIVE_PROJECT_KEY = "briefready_active_project_id_v1";
 const CONTACTS_KEY = "briefready_contacts_v1";
 const SETTINGS_KEY = "briefready_settings_v1";
 const THEME_KEY = "briefready_theme_v1";
@@ -331,6 +332,69 @@ export function loadSavedBrief(
   storage: StorageLike | null = getDefaultStorage()
 ): SavedBriefEntry | undefined {
   return loadSavedBriefs(storage).find((entry) => entry.id === id);
+}
+
+export function loadActiveProjectId(
+  storage: StorageLike | null = getDefaultStorage()
+): string | null {
+  if (!storage) return null;
+  let id: string | null;
+  try {
+    id = storage.getItem(ACTIVE_PROJECT_KEY);
+  } catch {
+    return null;
+  }
+  if (id === null) return null;
+  if (!id.trim() || id !== id.trim() || id.length > 200) {
+    clearActiveProjectId(storage);
+    return null;
+  }
+  return id;
+}
+
+export function setActiveProjectId(
+  id: string,
+  storage: StorageLike | null = getDefaultStorage()
+): boolean {
+  if (!storage || !id.trim() || id !== id.trim() || id.length > 200) return false;
+  try {
+    storage.setItem(ACTIVE_PROJECT_KEY, id);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function clearActiveProjectId(
+  storage: StorageLike | null = getDefaultStorage()
+): void {
+  if (!storage) return;
+  try {
+    storage.removeItem(ACTIVE_PROJECT_KEY);
+  } catch {
+    // Browser storage may be unavailable or read-only.
+  }
+}
+
+export function resolveActiveSavedProject(
+  projects: SavedBriefEntry[],
+  storage: StorageLike | null = getDefaultStorage()
+): SavedBriefEntry | null {
+  const id = loadActiveProjectId(storage);
+  if (!id) return null;
+  const project = projects.find((entry) => entry.id === id) ?? null;
+  if (!project) clearActiveProjectId(storage);
+  return project;
+}
+
+export function saveProjectAndActivate(
+  id: string,
+  save: () => SavedBriefEntry[],
+  storage: StorageLike | null = getDefaultStorage()
+): SavedBriefEntry[] {
+  const entries = save();
+  if (entries.some((entry) => entry.id === id)) setActiveProjectId(id, storage);
+  return entries;
 }
 
 // Mutations propagate validation and storage errors. Read the raw collection
@@ -608,6 +672,7 @@ export function deleteSavedBrief(
   if (!storage) throw new Error("Browser storage is unavailable.");
   const next = readProjectEntries(storage).filter((entry) => parseProject(entry)?.id !== id);
   storage.setItem(HISTORY_KEY, JSON.stringify(next));
+  if (loadActiveProjectId(storage) === id) clearActiveProjectId(storage);
   return visibleProjects(next);
 }
 
@@ -616,6 +681,7 @@ export function clearSavedBriefs(
 ): SavedBriefEntry[] {
   if (!storage) throw new Error("Browser storage is unavailable.");
   storage.removeItem(HISTORY_KEY);
+  clearActiveProjectId(storage);
   return [];
 }
 

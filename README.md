@@ -49,7 +49,7 @@
 
 ## Workflow
 
-1. Open `/` and enter the workspace through a Get Started CTA.
+1. Open `/workspace` directly or follow a Get Started CTA from `/`.
 2. Paste, type, dictate, import supported text, or add a screenshot.
 3. Validate and normalize the request; email and phone patterns are masked for text AI calls.
 4. Run local vague-word, fact, project-type, tension, and checklist analysis.
@@ -181,6 +181,8 @@ The microphone locale guides recognition. A local word-based suggestion uses up 
 > [!NOTE]
 > Projects, contacts, settings and themes use browser localStorage. JSON downloads are unencrypted and may contain sensitive client messages and approval evidence. Keep them private. Restore accepts files up to 10 MiB and preserves existing projects on ID conflicts. Contacts, settings and themes are outside the project backup. The rate limiter is server memory only and is per server instance.
 
+The workspace keeps the active saved project ID in a separate browser storage key and resolves it against validated saved projects on refresh. If there is no valid active ID, the workbench opens empty; it does not choose the latest project automatically.
+
 - Email and 10–13 digit phone patterns are masked before text AI calls (`src/lib/guard.ts`).
 - Client text and image text are marked as untrusted in the model prompts (`src/lib/llm.ts`, `src/app/api/extract-image/route.ts`).
 - Zod validates checklist data, AI output, answer links, and final results.
@@ -192,8 +194,11 @@ The microphone locale guides recognition. A local word-based suggestion uses up 
 The latest local verification passed:
 
 ```text
-npm test       6 test files passed, 32 tests passed
-npm run lint   passed, exit 0
+npm test           20 test files passed, 202 tests passed
+npm run lint       passed
+npx tsc --noEmit   passed
+npm run build      passed
+git diff --check   passed
 ```
 
 The GitHub Actions workflow also runs TypeScript type checking, linting, tests, and a production build (`.github/workflows/ci.yml`).
@@ -218,7 +223,7 @@ Set `GOOGLE_GENERATIVE_AI_API_KEY` or `GEMINI_API_KEY` for Gemini and `GROQ_API_
 > - Rate limiting is in-memory and per server instance, not a distributed production limiter.
 > - AI availability depends on provider keys, provider errors, timeouts, and available quota.
 > - Voice input depends on browser Speech Recognition support and permissions.
-> - The workspace entry gate is client-side memory, not server authorization.
+> - `/workspace` is directly accessible. Browser-local project storage is not authentication or server-side access control.
 > - Formal authenticated or signed client approval is not implemented.
 
 ### Three Major Improvements in BriefReady
@@ -252,6 +257,6 @@ No `LICENSE` file was present in the repository at the time of inspection. Runti
 - Removed the unsupported “zero-storage” framing and replaced it with precise browser-storage and external-provider wording.
 - Reworded browser voice privacy language because the app cannot guarantee browser-vendor processing.
 - Limited import claims to `.txt`, `.md`, `.eml`, PNG, JPEG/JPG, and WEBP, matching the code.
-- Added the `/answer` route, workspace gate, rule-only fallback, exact limits, and actual test count.
+- Added the `/answer` and directly accessible `/workspace` routes, rule-only fallback, exact limits, and actual test count.
 - Light and dark screenshots are stored under `docs/assets/`: `screenshot-home.png`, `screenshot-home-dark.png`, `screenshot-review.png`, and `screenshot-review-dark.png`.
 - Remaining placeholders: live demo URL, three roadmap items, development-tool disclosure, and team names/roles.
