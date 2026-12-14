@@ -1,7 +1,8 @@
 
 import type { AuditItem, BriefDraft } from "./schema";
 import { getChecklists, type ProjectType } from "./detectType";
-import { isExplicitExclusion } from "./exclusions";
+import { evidenceField, resolveField } from "./briefFields";
+import { isExplicitExclusion, needsExclusionReview } from "./exclusions";
 
 const TBC = "To be confirmed";
 
@@ -13,23 +14,6 @@ function isConfirmed(item: AuditItem): boolean {
       Boolean(item.answer?.trim())
     )
   );
-}
-
-function confirmedValue(
-  item: AuditItem,
-  preferQuote = false
-): string {
-  if (item.status === "Confirmed" && item.answer?.trim()) return item.answer.trim();
-  if (
-    item.status === "Confirmed by client reply" &&
-    item.answer?.trim()
-  ) {
-    return item.answer.trim();
-  }
-
-  return preferQuote
-    ? item.quote?.trim() || item.label
-    : item.label;
 }
 
 function describeDecision(item: AuditItem): string {
@@ -92,34 +76,14 @@ export function buildBriefDraft(
       (item) =>
         (item.category === "deliverable" ||
           item.category === "feature") &&
-        !isExplicitExclusion(item)
+        !isExplicitExclusion(item) && !needsExclusionReview(item) && !evidenceField(item)
     )
     .map(describeDecision);
 
-  const confirmedDate = confirmed.find(
-    (item) => item.category === "date"
-  );
-
-  const timeline = confirmedDate
-    ? confirmedValue(confirmedDate, true)
-    : TBC;
-
-  const confirmedBudget = confirmed.find((item) => {
-    if (item.category !== "constraint") return false;
-
-    const text = `${item.label} ${item.quote ?? ""} ${
-      item.answer ?? ""
-    }`;
-
-    return (
-      /\b(budget|rs|inr|lakh|cost|price)\b/i.test(text) ||
-      /[₹$]\s*\d/.test(text)
-    );
-  });
-
-  const budget = confirmedBudget
-    ? confirmedValue(confirmedBudget, true)
-    : TBC;
+  const deadline = resolveField(confirmed, "timeline");
+  const price = resolveField(confirmed, "budget");
+  const timeline = deadline.value ?? TBC;
+  const budget = price.value ?? TBC;
 
   const clientResponsibilities = confirmed
     .filter((item) => item.category === "responsibility")
@@ -133,6 +97,8 @@ export function buildBriefDraft(
     )
     .map((item) => item.label);
 
+  if (price.conflict) openQuestions.push("Confirm the conflicting project budgets.");
+  if (deadline.conflict) openQuestions.push("Confirm the conflicting deadlines.");
   const contextSuffix =
     contextLabels.length > 0
       ? ` (${contextLabels.join("; ")})`

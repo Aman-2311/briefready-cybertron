@@ -59,7 +59,7 @@ import { QuestionList } from "@/components/QuestionList";
 import { RecordReplyPanel } from "@/components/RecordReplyPanel";
 import type { ConfirmedClientReply, ReplySource } from "@/lib/replyParser";
 import { buildBriefDraft } from "@/lib/brief";
-import { deriveExclusions } from "@/lib/exclusions";
+import { deriveExclusions, isExplicitExclusion } from "@/lib/exclusions";
 import { BriefEditor, formatBriefAsText } from "@/components/BriefEditor";
 import { ItemDetailsDrawer } from "@/components/ItemDetailsDrawer";
 import { ScopeReview } from "@/components/ScopeReview";
@@ -579,6 +579,7 @@ function WorkspaceApp() {
         .filter(
           (item) =>
             item.status === "Confirmed" &&
+            !isExplicitExclusion(item) &&
             item.category !== "context" &&
             Boolean(item.quote?.trim())
         )

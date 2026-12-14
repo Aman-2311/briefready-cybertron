@@ -394,6 +394,7 @@ export function withAuditItems(project: SavedBriefEntry, items: AuditResult["ite
   }
   return {
     ...project, result: { ...result, items, brief },
+    exclusions: project.exclusions === deriveExclusions(result.items) ? deriveExclusions(items) : project.exclusions,
     deliverableCompletion: brief.confirmedDeliverables === result.brief.confirmedDeliverables
       ? project.deliverableCompletion : brief.confirmedDeliverables.map(() => false),
   };

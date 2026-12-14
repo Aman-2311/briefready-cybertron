@@ -80,6 +80,7 @@ function buildSystemPrompt(
     "1. The client message may be in English, Hindi, Marathi, Hinglish (code-mixed), or any other language. Report the detected language in `detectedLanguage` (e.g., 'English', 'Hinglish', 'Hindi', 'Marathi').",
     `2. Write every \`label\`, \`note\`, and \`why\` clearly in ${outputLanguage}.`,
     "3. CRITICAL EVIDENCE RULE: Every `quote` MUST be copied 100% VERBATIM from the client JSON string in its ORIGINAL language and script — NEVER translate or paraphrase `quote`.",
+    "Use constraint for project budget and date for delivery deadline. Quote each with its cue. Keep product prices and unrelated dates separate. Preserve negation in the original language and split mixed requests into independent quotes.",
     "4. NEVER invent deliverables, budgets, deadlines, platforms, or tech stacks.",
     "5. Put business background (e.g., 'for my bakery', 'mere restaurant ke liye') under category='context', NOT deliverable.",
     "6. Mark subjective/vague words ('modern', 'simple', 'similar to Swiggy but simpler', 'before the festival', 'jaldi', 'sasta', 'ASAP') as status='Unclear' with a brief `note`. Comparisons like 'similar to X' are a direction, NOT a confirmed feature list.",

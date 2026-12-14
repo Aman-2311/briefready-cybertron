@@ -1,5 +1,15 @@
 # Round 3 engineering report
 
+## QA repair batch F1
+
+Started on round3-dev at 6ec83be. Replayed the browser QA failure with Gemini-shaped candidates through quote verification, gap analysis and brief generation. These tests use fixed provider output. No live Gemini call or browser session was run for F1.
+
+- **BUG-01** The first date candidate could put “Budget is ₹45,000” in Timeline and suppress the real deadline. Both checklist coverage and brief generation now check the evidence. The fixture retains the budget and 15 February 2027 even when the provider omits the explicitly anchored deadline. Product prices and meeting dates do not resolve those fields. Conflicting values require review. Confirmed answers take precedence over extracted values. Budget and timeline are editable through the existing project save path. Tests cover reopening after edits and subsequent audit changes.
+- **BUG-03** Positive feature labels could turn negative payment requests into deliverables. The four English, Hinglish, Hindi and Marathi examples now retain the original exclusion text in the project and scope baseline. For recognized short feature quotes the verifier's source offsets allow recovery of adjacent negation. Mixed requests can require clarification. The agreed PDF omits exclusions from its confirmed evidence list and retains the separate exclusion section. Standard PDF, copy and Markdown use the edited project fields.
+- **Files** Updated workspace/page.tsx, BriefEditor.tsx, brief.ts, exclusions.ts, gaps.ts, llm.ts and workspaceStore.ts. Added briefFields.ts and qaBrief.test.ts. Scope approval and incremental reconciliation remain unchanged for F2.
+- **Verification** npm test passed 172 tests across 17 files, including 17 new cases and the existing scope workflow suite. An initial rule-only failure for “Launch the website by 15 February 2027” was fixed and retested. npm run lint, npx tsc --noEmit, npm run build and git diff --check passed. Vite emitted its existing future config-loader warning.
+- **Limits** Cue and negation rules cover specific phrases. Unusual date formats, ambiguous amounts, repeated fragments and unsupported language variants still need human review. Equivalent values written differently may trigger review. Existing saved drafts are not bulk rewritten. Browser editing, live provider behavior and multilingual PDF glyph rendering were not verified in this pass.
+
 ## Security and reliability hardening
 
 - All three POST routes check media type and count streamed bytes before parsing. Analysis allows 32 KiB, scope requests 256 KiB and screenshots 5 MiB plus 16 KiB multipart overhead. Uploads have a five-second read deadline. The 30-second route budgets allow one 11-second Gemini and one 9-second Groq attempt for text, or one 20-second Gemini Vision attempt. SDK retries are disabled. Application logs omit raw provider errors. Hosting and provider logs were outside this review.

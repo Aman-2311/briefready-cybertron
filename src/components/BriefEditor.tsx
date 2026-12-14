@@ -174,6 +174,16 @@ export function BriefEditor({
 
       </div>
 
+      <div className="grid gap-4 sm:grid-cols-2">
+        {(["budget", "timeline"] as const).map(field => (
+          <label key={field} className="type-label min-w-0 text-secondary">
+            {field === "budget" ? "Project budget" : "Timeline / deadline"}
+            <input className="type-body mt-1.5 w-full rounded-control border border-border-strong bg-page p-3"
+              value={draft[field]} onChange={e => onDraftChange({ ...draft, [field]: e.target.value })} />
+          </label>
+        ))}
+      </div>
+
       {/* Confirmed Deliverables Checklist */}
       <div className="rounded-card border border-border bg-surface p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
