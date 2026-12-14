@@ -191,6 +191,10 @@ function WorkspaceApp() {
     document.documentElement.setAttribute("data-theme", theme);
   }, [theme]);
 
+  useEffect(() => () => {
+    document.documentElement.removeAttribute("data-theme");
+  }, []);
+
   // Advance 3-stage pipeline loader while waiting on /api/analyze
   useEffect(() => {
     if (!isLoading) return;

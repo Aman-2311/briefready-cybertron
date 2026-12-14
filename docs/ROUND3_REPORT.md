@@ -1,5 +1,15 @@
 # Round 3 engineering report
 
+## QA repair batch F4.1 — BUG-07
+
+Started on `round3-dev` at `014ba0b`. In Midnight Focus (`data-theme="dark"`), `--color-page` is intentionally transparent and the decorative `ThemeBackdrop` is fixed to the viewport. The document canvas could therefore show its default white background beyond the backdrop during long-page rendering.
+
+- Added a solid dark `background-color` (`#14110f`, matching the existing dark backdrop's bottom tone) to the body under the dark theme selector. This gives the document canvas a theme-matched fallback independent of the fixed decorative layer. Existing `--color-page` tokens remain transparent; gradients, glass effects, animation and component colors are unchanged.
+- Added workspace unmount cleanup for the root `data-theme` attribute. Theme selectors therefore stop matching after leaving the workspace and do not carry over to the landing or client answer routes.
+- Added source-contract regression tests for the dark-only body background, unchanged transparent token and workspace theme cleanup.
+- **Verification.** `npm test` passed 194 tests across 19 files. `npm run lint`, `npx tsc --noEmit`, `npm run build` and `git diff --check` passed. Vitest emitted its existing Vite config-loader compatibility warning.
+- **Limits.** No browser rendering or full-page screenshot verification was performed. The CSS source test checks declarations and cleanup wiring; it does not establish the rendered background or route-transition appearance in a browser.
+
 ## QA repair batch F3
 
 Started on `round3-dev` at `d28b5af`. The work repairs BUG-09 through BUG-12 using the existing project record and decision model.

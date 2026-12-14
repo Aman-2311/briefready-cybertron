@@ -580,6 +580,11 @@ aside,
     linear-gradient(135deg, #f7f2ea 0%, #edf3f4 52%, #e3eef2 100%);
 }
 
+/* Keep the document canvas dark below the fixed decorative backdrop. */
+[data-theme="dark"] body {
+  background-color: #14110f;
+}
+
 [data-theme="editorial"] .bg-page {
   background-color: rgba(247, 242, 234, 0.64);
 }

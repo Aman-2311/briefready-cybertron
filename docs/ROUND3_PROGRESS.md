@@ -1,5 +1,11 @@
 # Round 3 progress
 
+## QA repair batch F4.1 — BUG-07
+
+On `round3-dev` at `014ba0b`, added a dark-only solid body document background behind the fixed decorative backdrop. The transparent `--color-page` values remain unchanged. Workspace unmount now clears the root `data-theme` attribute to prevent theme CSS from persisting on landing or client answer routes. No BUG-08 or BUG-13 work was included.
+
+Verification: `npm test` passed 194 tests across 19 files; `npm run lint`, `npx tsc --noEmit`, `npm run build` and `git diff --check` passed. Vitest showed the existing Vite config-loader compatibility warning. The automated regression checks source declarations and cleanup wiring only; no browser rendering or route-transition screenshot was checked. See `ROUND3_REPORT.md` for root cause and implementation detail.
+
 ## QA repair batch F3
 
 Implemented BUG-09 through BUG-12 on `round3-dev` at `d28b5af`. Confirmed context uses original evidence, all missing and unclear requirements remain visible, and canonical confirmed client decisions have a distinct section in the Brief and all exports. Equivalent uncertainty choices normalize only for newly generated question sets. Reply notes and duplicate replies are idempotent, and reply-confirmed cards open saved evidence without requiring source offsets. Existing snapshots, manual edits and canonical project storage are preserved.
