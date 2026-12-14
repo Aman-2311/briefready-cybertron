@@ -254,6 +254,8 @@ function compareRequirements(previous: BriefSnapshot, current: BriefSnapshot, ch
 
 function exclusionSubject(text: string) {
   return normalizeToken(text)
+    .replace(/ (?:nahi+n? chahiye|नहीं चाहिए|नको|नकोय|नाही हवे)$/, "")
+    .replace(/^(?:ऑनलाइन )?(?:भुगतान|पेमेंट)$/, "online payments")
     .replace(/^(?:no|without|excluded|out of scope|do not include) /, "")
     .replace(/ (?:in |for )?v\d+$/, "")
     .replace(/ (?:is |are )?(?:not included|not required|out of scope|excluded)$/, "")
@@ -263,11 +265,13 @@ function exclusionSubject(text: string) {
 export function reverses(exclusion: string, requested: string) {
   const subject = exclusionSubject(exclusion);
   const value = normalizeToken(requested);
-  if (!subject || /\b(?:no|without|excluded|not)\b/.test(value)) return false;
+  if (!subject || /\b(?:no|without|excluded|not|nahi|nahin)\b|नहीं|नको/.test(value)) return false;
+  if (/^(?:online )?payments?(?: gateway| integration)?$/.test(subject) &&
+      /\b(?:offline|cash|terms|schedule|policy|preference|fees?|receipt|reminder)\b/.test(value)) return false;
   if (value === subject || (` ${value} `).includes(` ${subject} `)) return true;
   // A named gateway may replace a generic online payment exclusion.
   return /^(?:online )?payments?(?: gateway| integration)?$/.test(subject) &&
-    /\b(?:payments?|razorpay|stripe|paypal)\b/.test(value) &&
+    (/\b(?:payments?|razorpay|stripe|paypal)\b/.test(value) || /भुगतान|पेमेंट/.test(value)) &&
     !/\b(?:offline|cash|terms|schedule)\b/.test(value);
 }
 

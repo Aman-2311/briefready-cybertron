@@ -16,12 +16,12 @@ const message = "Add Razorpay payments, increase budget to INR 55,000 and keep t
 const approval = { confirmed: true as const, source: "Email", date: "2026-12-14", evidence: "Approved both changes." };
 const payment = { clause: 0, area: "deliverable", target: null, kind: "added", value: "Razorpay payments" };
 const price = { clause: 1, area: "budget", target: 4, kind: "modified", value: "INR 55,000" };
-function fixture() {
+function fixture(exclusion = "No online payments in V1", originalText = "Website for booking") {
   const item = { category: "constraint", status: "Confirmed", start: null, end: null, confidence: "high", note: null, why: "" };
   const result = AuditResultSchema.parse({
-    originalText: "Website for booking", projectType: "website", mode: "gemini", warning: null,
+    originalText, projectType: "website", mode: "gemini", warning: null,
     questions: [], items: [
-      { ...item, id: "pay", label: "Payments", quote: "No online payments in V1" },
+      { ...item, id: "pay", label: "Payments", quote: exclusion },
       { ...item, id: "price", label: "Budget", quote: "INR 45,000" },
       { ...item, id: "revs", label: "Revision limit", quote: null, answer: "2 revisions", status: "Confirmed by client reply" },
     ],
@@ -47,6 +47,103 @@ function memory(): StorageLike {
 }
 
 describe("scope review and approval", () => {
+  it.each(["No online payments in V1", "Online payment nahi chahiye.", "ऑनलाइन भुगतान नहीं चाहिए।", "ऑनलाइन पेमेंट नको।"])(
+    "repairs Gemini requirement classification, lifts %s and counts the budget once", async exclusion => {
+      const p = fixture(exclusion);
+      const value = "Razorpay online payments in V1";
+      const text = message.replace(payment.value, value);
+      const before = structuredClone(p);
+      const reviewed = await proposed(p, text, [{ ...payment, area: "requirement", value }, price]);
+      const proposal = reviewed.proposals[0];
+      expect(proposal.changes).toMatchObject([
+        { area: "deliverable", reversedExclusion: { value: exclusion } }, { area: "budget" },
+      ]);
+      const next = await approve(reviewed, proposal.proposalId, approval);
+      expect(next.result.brief).toMatchObject({ confirmedDeliverables: ["Five-page website", "WhatsApp booking", value],
+        budget: "INR 55,000", timeline: "15 February 2027" });
+      expect(next.exclusions).toBe("");
+      expect(deriveExclusions(next.result.items)).toBe("");
+      expect(next.result.items.map(i => i.label)).toEqual(expect.arrayContaining([value, "Project budget"]));
+      expect(next.deliverableCompletion).toEqual([true, false, false]);
+      expect(next.scopeVersions[1].brief).toEqual(next.result.brief);
+      expect(next.scopeVersions[0]).toEqual(before.scopeVersions[0]);
+      expect(next.decisions).toEqual(before.decisions);
+      expect(p).toEqual(before);
+      expect(compareBriefSnapshots(next.scopeVersions[0], next.scopeVersions[1]))
+        .toMatchObject({ addedCount: 1, modifiedCount: 1, removedCount: 0 });
+    });
+
+  it("retains preferences as requirements and flags ambiguous additions", async () => {
+    const value = "blue color preference";
+    const change = { ...payment, area: "requirement", value };
+    const p = await proposed(fixture(), "Add " + value, [change]);
+    const next = await approve(p, p.proposals[0].proposalId, approval);
+    expect(next.result.brief.confirmedDeliverables).not.toContain(value);
+    expect(next.result.items.at(-1)).toMatchObject({ label: value, category: "other" });
+    vi.mocked(generateWithFailover).mockResolvedValueOnce({ mode: "gemini", warning: null,
+      extraction: { requests: [{ ...change, value: "more flexibility" }] } });
+    expect((await analyzeFollowUp(scopeBaseline(next), "Add more flexibility")).changes[0].kind).toBe("unclear");
+  });
+
+  it("removes only a verified page and preserves the parent, checklist and prior snapshot", async () => {
+    const p = fixture(undefined, "Five-page website: Home, Bikes, Repairs, About and Contact.");
+    const text = "Remove the Bikes page from the website.";
+    const reviewed = await proposed(p, text, [{ ...payment, target: 0, kind: "removed", value: null }]);
+    expect(reviewed.proposals[0].changes).toMatchObject([{ kind: "removed", previousValue: "Bikes page" }]);
+    const tampered = structuredClone(reviewed);
+    const website = scopeBaseline(p).requirements[0];
+    Object.assign(tampered.proposals[0].changes[0], { area: "deliverable", baselineId: website.id,
+      previousValue: website.value, evidence: [text] });
+    await expect(approve(tampered, tampered.proposals[0].proposalId, approval)).rejects.toThrow();
+    const next = await approve(reviewed, reviewed.proposals[0].proposalId, approval);
+    expect(next.result.brief.confirmedDeliverables).toEqual(["4-page website (Home, Repairs, About, Contact)", "WhatsApp booking"]);
+    expect(next.deliverableCompletion).toEqual([true, false]);
+    expect(scopeBaseline(next).requirements.filter(r => r.id.startsWith("page:")).map(r => r.value))
+      .toEqual(["Home page", "Repairs page", "About page", "Contact page"]);
+    expect(next.scopeVersions[0]).toEqual(p.scopeVersions[0]);
+    const store = memory();
+    insertProjectRecord(next, store);
+    expect(restoreProjectBackup(exportProjectBackup(store), memory()).entries[0].result).toEqual(next.result);
+  });
+
+  it("uses a recorded page list without overwriting the original decision", async () => {
+    const p = fixture();
+    p.decisions.push({ ...p.decisions[0], questionId: "page_list", answer: "Home, Bikes, Repairs, About and Contact" });
+    const reviewed = await proposed(p, "Remove the Bikes page from the website.", []);
+    const next = await approve(reviewed, reviewed.proposals[0].proposalId, approval);
+    expect(next.decisions).toEqual(p.decisions);
+    expect(scopeBaseline(next).requirements.some(row => row.value.includes("Bikes"))).toBe(false);
+    expect(scopeBaseline(next).requirements.some(row => row.value.includes("Blue"))).toBe(true);
+  });
+
+  it("requires clarification when only an AI note names the component", async () => {
+    const p = fixture();
+    p.result.items.push({ ...p.result.items[0], id: "site", category: "deliverable", label: "Five-page website",
+      quote: "Website for booking", note: "Home, Bikes, Repairs, About and Contact" });
+    vi.mocked(generateWithFailover).mockResolvedValueOnce({ mode: "gemini", warning: null, extraction: { requests: [] } });
+    const r = await analyzeFollowUp(scopeBaseline(p), "Remove the Bikes page from the website.");
+    expect(r).toMatchObject({ reviewRequired: true, changes: [{ kind: "unclear", proposedValue: null }] });
+  });
+
+  it("blocks a kept exclusion even if a stored change is altered after review", async () => {
+    const p = fixture();
+    const text = "Keep no online payments in V1 and add Stripe payments.";
+    const value = "Stripe payments";
+    vi.mocked(generateWithFailover).mockResolvedValueOnce({ mode: "gemini", warning: null, extraction: {
+      requests: [{ ...payment, area: "requirement", clause: 1, value }] } });
+    const result = await analyzeFollowUp(scopeBaseline(p), text);
+    expect(result.changes).toMatchObject([{ kind: "unclear", proposedValue: null }]);
+    const pending = await receiveProposal(p, text, result);
+    const a = pending.proposals[0];
+    const c = a.changes[0];
+    expect(() => review(pending, { decisions: { [c.id]: "accept" } })).toThrow();
+    Object.assign(c, { kind: "added", proposedValue: value, evidence: ["add Stripe payments"],
+      reversedExclusion: scopeBaseline(p).requirements[3] });
+    a.unchanged = [];
+    a.decisions[c.id] = "accept";
+    await expect(approve(pending, a.proposalId, approval)).rejects.toThrow(/Conflicting/);
+  });
+
   it("round-trips a complete reviewed and approved project with its question history", async () => {
     const source = memory();
     const destination = memory();

@@ -1,5 +1,16 @@
 # Round 3 engineering report
 
+## QA repair batch F2
+
+Started on round3-dev at 5ec0cca. Regression fixtures replay the incorrect Gemini area values reported by browser QA. They use mocked provider responses and exercise the real analysis, review, approval, snapshot and storage functions.
+
+- **BUG-02 and BUG-04** Gemini returned Razorpay online payments in V1 as a generic requirement. Shared evidence rules recognize implementation requests before grouping, preserve identifiable preferences as requirements and route uncertain classifications to clarification. Approved work enters the brief, checklist, audit and V2. Audit labels describe the work or project field. Tests verify a single payment addition and a single budget modification from INR 45,000 to INR 55,000, with 15 February 2027 unchanged. Matching English, Hinglish, Hindi and Marathi payment exclusions are lifted only on approval.
+- **BUG-05** A counted website can expose individual page references in its fingerprinted baseline. Page lists come from the original request, recorded answers or the current explicit website list. AI notes provide no authority. A verified Bikes removal updates the parent to a four-page website listing Home, Repairs, About and Contact. The initial decision and prior snapshot survive. The revised list takes precedence in subsequent analysis. A missing or inconsistent list produces a clarification for the tested removal wording. A forged whole-site removal fails validation.
+- **BUG-06** Keeping the payment exclusion while requesting Stripe produces an unclear change. The UI disables acceptance. Review and approval independently check the message, including when the stored change or unchanged array has been altered.
+- **Files** Added src/lib/scopeEvidence.ts. Updated src/lib/scopeAnalysis.ts, src/lib/scopeWorkflow.ts, src/lib/scopeVersioning.ts, src/components/ScopeReview.tsx, src/lib/__tests__/scopeWorkflow.test.ts and both Round 3 reports. Existing project and backup schemas are unchanged. No approved history is rewritten. Pending proposals with changed baseline fingerprints need fresh analysis.
+- **Verification** npm test passed 181 tests across 17 files, including nine new cases. npm run lint, npx tsc --noEmit, npm run build and git diff --check passed. Git gave line-ending warnings and Vite warned about future config loading.
+- **Limits** Component handling is conservative and specific to one counted website with a recognizable page list and explicit English removal wording. Multiple edits targeting the same parent can require separate reviews. Other component types and unfamiliar multilingual expressions may need clarification. Live Gemini, interactive review controls and browser persistence were not retested in this batch.
+
 ## QA repair batch F1
 
 Started on round3-dev at 6ec83be. Replayed the browser QA failure with Gemini-shaped candidates through quote verification, gap analysis and brief generation. These tests use fixed provider output. No live Gemini call or browser session was run for F1.

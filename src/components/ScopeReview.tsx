@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { SavedBriefEntry as Project } from "@/lib/workspaceStore";
+import { blocked } from "@/lib/scopeEvidence";
 import { accepted, approve, confirmBaseline, history, receiveProposal, requestText,
   review, scopeBaseline } from "@/lib/scopeWorkflow";
 import { guardInput } from "@/lib/guard";
@@ -102,7 +103,8 @@ export function ScopeReview({ project, disabled, save }: Props) {
         {proposal.reviewRequired && <p role="alert" className="text-unclear-text">Review required. Some instructions may be unclear or missing. Verify against the full message.</p>}
         {proposal.unchanged.map(c => <p key={c.id}>Unchanged · {c.area} · {c.previousValue}</p>)}
         {proposal.changes.map(c => <section key={c.id} className={card}>
-          <h4 className="font-semibold">{c.area} · {c.kind}</h4>
+          <h4 className="font-semibold">{c.baselineId?.startsWith("page:") ? "Website page" : c.area} · {c.kind}</h4>
+          {c.baselineId?.startsWith("page:") && c.kind === "removed" && <p>Only this page will be removed. The website stays in scope.</p>}
           <p>Before · {c.previousValue ?? "No previous value"}</p>
           <p>Proposed · {c.proposedValue ?? (c.kind === "removed" ? "Remove" : "Clarify with client")}</p>
           {c.evidence.map(e => <blockquote key={e} className="border-l-2 border-border pl-3 text-secondary">“{e}”</blockquote>)}
@@ -112,7 +114,7 @@ export function ScopeReview({ project, disabled, save }: Props) {
             {(["accept", "reject", "clarify"] as const).map(action => {
               const selected = proposal.decisions[c.id] === action;
               return <button type="button" key={action} aria-pressed={selected}
-                disabled={action === "accept" && c.kind === "unclear"}
+                disabled={action === "accept" && blocked(c, proposal.message)}
                 className={selected ? "btn-secondary !border-brand !bg-brand-tint !text-brand" : "btn-secondary"}
                 onClick={() => persist(review(project, { decisions: { ...proposal.decisions, [c.id]: action } }))}>
                 {{ accept: "Accept for proposal", reject: "Reject", clarify: "Needs clarification" }[action]}

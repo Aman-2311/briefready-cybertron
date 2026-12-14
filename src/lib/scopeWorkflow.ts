@@ -1,6 +1,8 @@
 import { approvalSchema, baselineSchema, digest, fingerprint, responseSchema,
   type Approval, type Proposal, type Row } from "./scopeContract";
 import { createNextSnapshot, normalizeToken, resolved, reverses } from "./scopeVersioning";
+import { blocked, clausesOf, pageRequest, pageTarget, websitePages } from "./scopeEvidence";
+import { evidenceField } from "./briefFields";
 import { isExplicitExclusion } from "./exclusions";
 import { projectDeliverables, type SavedBriefEntry as Project } from "./workspaceStore";
 import type { AuditItem } from "./schema";
@@ -8,7 +10,6 @@ import type { AuditItem } from "./schema";
 export const versionOf = (p: Project) => Math.max(0, ...p.scopeVersions.map(v => v.version));
 const exclusions = (p: Project) => p.exclusions.split(/[\n;]/).map(s => s.trim()).filter(Boolean);
 const revision = /\b(revisions?|rounds? of edits|edit limit)\b|रिवीजन|दुरुस्ती/i;
-const budget = /\b(budget|price|cost|inr|rs|lakh)\b|[₹$]|बजेट|बजट/i;
 const confirmed = (i: AuditItem) => i.status === "Confirmed" || i.status === "Confirmed by client reply";
 const same = (a: string, b: string) => normalizeToken(a) === normalizeToken(b);
 
@@ -39,10 +40,11 @@ export function scopeBaseline(p: Project) {
     if (isExplicitExclusion(i)) continue;
     const value = i.answer?.trim() || i.quote?.trim() || i.label;
     const description = i.label + ": " + value;
+    const fieldType = evidenceField(i);
     if (revision.test(description) && !requirements.some(r => r.area === "revisions")) {
       push("revisions", "item-" + i.id, value);
-    } else if (i.category === "date" || (i.category === "constraint" && budget.test(description))) {
-      const area = i.category === "date" ? "deadline" : "budget";
+    } else if (fieldType) {
+      const area = fieldType === "timeline" ? "deadline" : "budget";
       const field = requirements.find(r => r.area === area);
       if (!field) push(area, area, value);
       else if (!resolved(field.value) && i.answer) field.value = value;
@@ -56,6 +58,30 @@ export function scopeBaseline(p: Project) {
     const q = questions.find(q => q.id === d.questionId);
     if ((!q?.linkedItemId || !items.some(i => i.id === q.linkedItemId && i.answer)) && resolved(d.answer))
       push("requirement", "decision-" + d.questionId, (q?.question ?? d.questionId) + ": " + d.answer);
+  }
+  const sites = requirements.filter(r => r.area === "deliverable" && /\bwebsite\b/i.test(r.value));
+  if (sites.length === 1) {
+    const site = sites[0];
+    const sources = p.originalAnalysis.originalText.split(/[.!?;\n]/).filter(t =>
+      /\bpages?\b|\bwebsite\s*(?:with|including|:|\()/i.test(t));
+    const pageDecisions = p.decisions.filter(d => {
+      const q = questions.find(q => q.id === d.questionId) ??
+        p.sentQuestions.flatMap(snapshot => snapshot.questions).find(q => q.id === d.questionId);
+      return /page/i.test([d.questionId, q?.question, q && "decisionKey" in q ? q.decisionKey : ""].join(" "));
+    });
+    const pages = websitePages(site.value, [...sources,
+      ...pageDecisions.map(d => d.answer),
+      ...items.filter(i => confirmed(i) && i.answer && /page/i.test(i.label)).map(i => i.answer!)]);
+    if (pages.length && requirements.length + pages.length <= 100) {
+      // Keep the source decision in history without reintroducing an obsolete page list.
+      const pageSourceIds = new Set(pageDecisions.map(d => "decision-" + d.questionId));
+      for (const i of items.filter(i => i.answer && /page/i.test(i.label))) pageSourceIds.add("item-" + i.id);
+      for (let i = requirements.length - 1; i >= 0; i--) {
+        const row = requirements[i];
+        if (pageSourceIds.has(row.id) && pages.every(page => normalizeToken(row.value).includes(normalizeToken(page)))) requirements.splice(i, 1);
+      }
+      pages.forEach((name, index) => push("requirement", "page:" + site.id + ":" + index, name + " page"));
+    }
   }
   return baselineSchema.parse({ projectId: p.id, version: versionOf(p), requirements });
 }
@@ -109,6 +135,16 @@ async function validate(p: Project, message: string, raw: unknown) {
     const reversalExpected = c.area === "deliverable" && c.proposedValue &&
       (c.kind === "added" || c.kind === "modified") &&
       baseline.requirements.some(row => row.area === "exclusion" && reverses(row.value, c.proposedValue!));
+    if (c.kind !== "unclear" && c.kind !== "unchanged") {
+      if (blocked(c, message)) throw new Error("Conflicting or ambiguous request. Analyze again.");
+      const pages = clausesOf(message).filter(t => pageRequest(t) && c.evidence.some(e => t.includes(e) || e.includes(t)));
+      if (c.kind === "removed" && old && !old.id.startsWith("page:") &&
+          !c.evidence.some(e => (" " + normalizeToken(e) + " ").includes(" " + normalizeToken(old.value) + " ")))
+        throw new Error("Removal must name the original requirement.");
+      if ((pages.length || old?.id.startsWith("page:")) &&
+          (pages.length !== 1 || c.kind !== "removed" || !old || pageTarget(baseline.requirements, pages[0])?.id !== old.id))
+        throw new Error("Cannot verify the page removal.");
+    }
     if (ids.has(c.id) || c.evidence.some(e => !message.includes(e)) ||
         r.unchanged.includes(c) !== (c.kind === "unchanged") ||
         Boolean(reversalExpected) !== Boolean(reversal) ||
@@ -131,7 +167,8 @@ export async function receiveProposal(p: Project, message: string, raw: unknown)
   const r = await validate(p, message, raw);
   if (!r.changes.length) throw new Error(r.reviewRequired ? "Review required. No verified changes available." : "No changes detected.");
   const existing = p.proposals.find(a => a.proposalId === r.proposalId);
-  const next = existing ?? { ...r, message, decisions: {}, fee: "", timelineImpact: "" };
+  const reusable = existing && JSON.stringify(existing.changes) === JSON.stringify(r.changes);
+  const next = reusable ? existing : { ...r, message, decisions: {}, fee: "", timelineImpact: "" };
   return { ...p, proposals: [next, ...p.proposals.filter(a => a !== existing)] };
 }
 
@@ -139,12 +176,14 @@ export function review(p: Project, edits: Partial<Pick<Proposal, "decisions" | "
   const [current, ...rest] = p.proposals;
   if (!current || current.approval) throw new Error("Proposal is closed.");
   const next = { ...current, ...edits };
+  if (next.changes.some(c => next.decisions[c.id] === "accept" && blocked(c, next.message)))
+    throw new Error("Clarify conflicting changes first.");
   const total = (a: Proposal) => accepted(a).some(c => c.area === "budget" && c.proposedValue);
   if (total(current) !== total(next)) next.fee = "";
   return { ...p, proposals: [next, ...rest] };
 }
 
-export const accepted = (a: Proposal) => a.changes.filter(c => a.decisions[c.id] === "accept");
+export const accepted = (a: Proposal) => a.changes.filter(c => a.decisions[c.id] === "accept" && !blocked(c, a.message));
 export function requestText(a: Proposal) {
   const changes = accepted(a);
   const total = changes.some(c => c.area === "budget" && c.proposedValue);
@@ -179,7 +218,8 @@ export async function approve(p: Project, id: string, input: Approval): Promise<
   const ownerPositions = owners.flatMap((text, i) => text.trim() ? [i] : []);
   const indices = new Map<string, number>();
   const counts = new Map<string, number>();
-  for (const row of scopeBaseline(p).requirements) {
+  const rows = scopeBaseline(p).requirements;
+  for (const row of rows) {
     const position = counts.get(row.area) ?? 0;
     indices.set(row.id, position);
     counts.set(row.area, position + 1);
@@ -198,7 +238,19 @@ export async function approve(p: Project, id: string, input: Approval): Promise<
     next.result.items = next.result.items.filter(i => !(isExplicitExclusion(i) && same(i.quote!, value)));
   }
 
-  for (const c of changes) {
+  for (const change of changes) {
+    // A component removal is displayed as such, then applied as a parent edit.
+    let c = change;
+    if (change.baselineId?.startsWith("page:")) {
+      const parentId = change.baselineId.split(":")[1];
+      const parent = rows.find(r => r.id === parentId);
+      if (!parent) throw new Error("Missing website.");
+      const names = rows.filter(r => r.id.startsWith("page:" + parent.id + ":") && r.id !== change.baselineId)
+        .map(r => r.value.slice(0, -5));
+      if (!names.length) throw new Error("Clarify the website scope.");
+      c = { ...change, area: "deliverable", kind: "modified", baselineId: parent.id,
+        previousValue: parent.value, proposedValue: names.length + "-page website (" + names.join(", ") + ")" };
+    }
     const target = c.baselineId;
     const value = c.proposedValue ?? "";
     if (c.reversedExclusion) lift(c.reversedExclusion.id);
@@ -233,8 +285,8 @@ export async function approve(p: Project, id: string, input: Approval): Promise<
     const matching = (i: AuditItem) => {
       if (target === "item-" + i.id) return true;
       if (!confirmed(i) || isExplicitExclusion(i) || !c.previousValue) return false;
-      if (c.area === "budget") return i.category === "constraint" && budget.test(i.label + " " + (i.quote ?? ""));
-      if (c.area === "deadline") return i.category === "date";
+      if (c.area === "budget") return evidenceField(i) === "budget" || (i.category === "constraint" && same(i.quote ?? "", c.previousValue));
+      if (c.area === "deadline") return evidenceField(i) === "timeline" || (i.category === "date" && same(i.quote ?? "", c.previousValue));
       if (c.area === "deliverable" ? !["feature", "deliverable"].includes(i.category) :
         c.area !== "responsibility" || i.category !== "responsibility") return false;
       return [i.label, i.label + ": " + i.answer, i.answer, i.quote].some(v => v && same(v, c.previousValue!));
@@ -247,10 +299,10 @@ export async function approve(p: Project, id: string, input: Approval): Promise<
     if (value) {
       const category = { deliverable: "deliverable", responsibility: "responsibility",
         deadline: "date", budget: "constraint", revisions: "constraint", requirement: "other" } as const;
-      const label = ["deliverable", "responsibility"].includes(c.area) ? value :
-        old?.label ?? c.area;
+      const label = c.area === "budget" ? "Project budget" : c.area === "deadline" ? "Project deadline" :
+        c.area === "revisions" ? "Revision limit" : value;
       next.result.items.push({
-        id: old?.id ?? "scope-" + c.id, category: old?.category ?? category[c.area],
+        id: old?.id ?? "scope-" + c.id, category: category[c.area],
         status: "Confirmed", label, quote: null, answer: value, start: null, end: null,
         replyQuote: approval.evidence, date: approval.date, note: approval.source,
         confidence: "high", why: "Recorded client approval for " + a.proposalId,

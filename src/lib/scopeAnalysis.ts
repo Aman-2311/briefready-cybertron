@@ -1,3 +1,4 @@
+import { additionArea, blocked, clausesOf, keepsExclusion, pageRequest, pageTarget } from "./scopeEvidence";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { maskPII } from "./guard";
@@ -44,7 +45,9 @@ function mentions(area: Row["area"], text: string, old?: Row) {
 }
 
 function verify(c: Candidate, rows: Row[], evidence: string) {
-  const { area, target, kind } = c;
+  const { target, kind } = c;
+  const inferred = kind === "added" && c.value ? additionArea(c.area, c.value, evidence) : c.area;
+  const area = inferred === "unclear" ? c.area : inferred;
   const old = target === null ? undefined : rows[target];
   if (target !== null && old?.area !== area) return;
   if (!old && (kind === "removed" || kind === "modified" || kind === "unchanged")) return;
@@ -56,7 +59,7 @@ function verify(c: Candidate, rows: Row[], evidence: string) {
   const previousValue = old?.value ?? null;
   const base = { area, baselineId: old?.id ?? null, previousValue, evidence };
   const unclear = { ...base, kind: "unclear" as const, proposedValue: null };
-  if (kind === "unclear") return unclear;
+  if (kind === "unclear" || inferred === "unclear" || old?.id.startsWith("page:")) return unclear;
   if (keep.test(evidence)) return old && !remove.test(evidence) && !add.test(evidence) &&
     !edit.test(evidence.replace(/(?:do not|don't) change/i, ""))
     ? { ...base, kind: "unchanged" as const, proposedValue: previousValue } : unclear;
@@ -97,8 +100,7 @@ export async function analyzeFollowUp(input: Baseline, message: string) {
   const fingerprint = await baselineFingerprint(baseline);
   const proposalId = hash([fingerprint, message]);
   const identity = { projectId: baseline.projectId, version: baseline.version, fingerprint, proposalId };
-  const clauses = message.split(/[,](?!\d)|[;\n।]|[.!](?=\s|$)|\s+(?:and|but|और|आणि|aur)\s+/i)
-    .map(s => s.trim()).filter(Boolean);
+  const clauses = clausesOf(message);
   const prompt = JSON.stringify({
     baseline: rows.map(({ area, value }) => ({ area, value: maskPII(value).llmSafeText })),
     clauses: clauses.map(s => maskPII(s).llmSafeText),
@@ -108,7 +110,7 @@ export async function analyzeFollowUp(input: Baseline, message: string) {
   if (prompt.length > 20000 || clauses.length > 60) return fallback;
   const result = await generateWithFailover(system, prompt, outputSchema).catch(() => null);
   const parsed = outputSchema.safeParse(result?.extraction);
-  if (!parsed.success) return fallback;
+  if (!parsed.success && !clauses.some(pageRequest)) return fallback;
 
   type Entry = NonNullable<ReturnType<typeof verify>>;
   const groups = new Map<string, Entry[]>();
@@ -122,15 +124,23 @@ export async function analyzeFollowUp(input: Baseline, message: string) {
     groups.set(group, entries);
   }
   clauses.forEach((text, index) => {
-    if (!keep.test(text)) return;
-    for (const old of rows.filter(r => mentions(r.area, text, r))) {
+    if (pageRequest(text)) {
+      const page = pageTarget(rows, text);
+      record({ area: "requirement", baselineId: page?.id ?? null, previousValue: page?.value ?? null,
+        proposedValue: null, kind: page ? "removed" : "unclear", evidence: text });
+      covered.add(index);
+      return;
+    }
+    if (!keep.test(text) && !rows.some(r => r.area === "exclusion" && keepsExclusion(text, r.value))) return;
+    for (const old of rows.filter(r => (keep.test(text) && mentions(r.area, text, r)) || (r.area === "exclusion" && keepsExclusion(text, r.value)))) {
       record({ area: old.area, baselineId: old.id, previousValue: old.value,
         proposedValue: old.value, kind: "unchanged", evidence: text });
       covered.add(index);
     }
   });
-  for (const request of parsed.data.requests) {
+  for (const request of parsed.data?.requests ?? []) {
     const text = clauses[request.clause];
+    if (text && pageRequest(text)) continue;
     const entry = text && verify(request, rows, text);
     if (!entry) { rejected = true; continue; }
     record(entry);
@@ -140,7 +150,7 @@ export async function analyzeFollowUp(input: Baseline, message: string) {
     groups.get("row:" + r.id)?.some(i => i.kind === "unchanged"));
   const entries = Array.from(groups, ([group, items]) => {
     const first = items[0];
-    if (first.area === "deliverable" && first.proposedValue) {
+    if (first.kind !== "unchanged" && first.proposedValue) {
       const kept = keptExclusions.find(r => reverses(r.value, first.proposedValue!));
       if (kept) items.push(...groups.get("row:" + kept.id)!);
     }
@@ -149,12 +159,17 @@ export async function analyzeFollowUp(input: Baseline, message: string) {
     const proposedValue = conflict ? null : first.proposedValue;
     const reversal = first.area === "deliverable" && proposedValue && kind !== "unchanged"
       ? rows.find(r => r.area === "exclusion" && reverses(r.value, proposedValue)) : undefined;
-    return { ...first, kind, proposedValue, id: hash([proposalId, group, kind, proposedValue]),
+    const change = { ...first, kind, proposedValue, id: hash([proposalId, group, kind, proposedValue]),
       evidence: [...new Set(items.map(i => i.evidence))],
       reversedExclusion: reversal ?? null,
       isPotentialScopeCreep: Boolean(reversal || (kind === "added" && first.area === "deliverable")),
       clarification: kind === "unclear" || (kind === "modified" && !resolved(first.previousValue ?? "")),
     };
+    if (kind !== "unchanged" && blocked(change, message)) {
+      return { ...change, kind: "unclear" as const, proposedValue: null, reversedExclusion: null,
+        clarification: true, isPotentialScopeCreep: false };
+    }
+    return change;
   });
   return { ...identity, reviewRequired: rejected || covered.size !== clauses.length ||
     entries.some(e => e.kind === "unclear"),

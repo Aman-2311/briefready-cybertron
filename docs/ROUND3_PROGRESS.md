@@ -1,5 +1,9 @@
 # Round 3 progress
 
+## QA repair batch F2
+
+Replayed BUG-02, BUG-04, BUG-05 and BUG-06 on round3-dev at 5ec0cca. Payment additions now update the checklist and lift matching exclusions after approval. Verified page removals update the website in place. Ambiguous requests and contradictory payment instructions are blocked from acceptance. All 181 tests in 17 files passed, along with lint, TypeScript, build and whitespace checks. Live Gemini and browser retesting remain outstanding.
+
 ## Security and reliability hardening
 
 Bounded all three API request paths, removed provider error details from application logs, preserved screenshot previews, tightened evidence and answer-link handling, and guarded stale analysis and failed writes. All 155 tests across 16 files, lint, TypeScript, production build and whitespace checks passed. npm audit reported zero vulnerabilities. The engineering report describes the limited credential scan, mocked coverage and outstanding deployment checks.
