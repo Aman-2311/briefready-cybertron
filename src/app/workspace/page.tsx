@@ -109,6 +109,7 @@ function WorkspaceApp() {
 
   // Workbench input & active audit state
   const [inputText, setInputText] = useState("");
+  const [draftSequence, setDraftSequence] = useState(0);
   const [importNotice, setImportNotice] = useState("");
   const [isEditingInput, setIsEditingInput] = useState(false);
   const [newClientName, setNewClientName] = useState("");
@@ -254,6 +255,7 @@ function WorkspaceApp() {
 
   function handleNewRequest() {
     if (!canLeaveProject()) return false;
+    setDraftSequence(n => n + 1);
     setImportNotice("");
     setIsLoading(false);
     setActivePage("workbench");
@@ -713,7 +715,7 @@ function WorkspaceApp() {
                 </div>
 
                 <PasteBox
-                  key={project?.id ?? "draft"}
+                  key={project?.id ?? "draft-" + draftSequence}
                   onImport={previewImport}
                   importNotice={importNotice}
                   value={inputText}
@@ -772,7 +774,7 @@ function WorkspaceApp() {
 
                     <div className="flex flex-wrap items-center gap-2">
                       <p className="type-small mr-2 text-muted">
-                        {result.detectedLanguage} → {result.outputLanguage} •{" "}
+                        {result.mode === "rule-only" ? "Language unverified" : result.detectedLanguage} → {result.outputLanguage} •{" "}
                         <span className="uppercase">{result.mode}</span>
                       </p>
                       <button

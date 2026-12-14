@@ -1,5 +1,23 @@
 # Round 3 engineering report
 
+## Multilingual voice input and transcript language suggestions
+
+### Changes and decisions
+
+- `src/lib/voiceInput.ts` handles idle, starting, listening, stopping and error transitions for standard and prefixed browser recognition. It consumes each finalized result index once per session, allowing deliberately repeated words. Stop accepts remaining final results until the end event. Disposal invalidates callbacks before aborting. Startup and stop time out after 20 and five seconds respectively.
+- `src/components/useVoiceInput.ts` keeps manual edits and recognition callbacks synchronized, updates the editable draft and disposes the controller when the input unmounts. `src/components/PasteBox.tsx` exposes accessible controls and status, locks locale changes during a session and prevents overlapping imports or analysis. `src/components/useDocumentImport.ts` exposes the existing synchronous import lock.
+- `src/app/workspace/page.tsx` gives new drafts a fresh input instance and shows the existing analysis language when available. `src/app/api/analyze/route.ts` reports uncertainty for missing language output. Rule-only results are marked unverified. No schema migration is required.
+- `README.md`, `src/components/SettingsAndIntegrations.tsx` and `src/components/FooterModals.tsx` explain browser-provider audio processing, browser availability and transcript handling. BriefReady does not directly store audio recordings. Explicitly submitted text can reach configured analysis providers and local saved history.
+- `src/lib/__tests__/voiceInput.test.ts` covers mocked recognition and local suggestions. This update also changes `docs/ROUND3_PROGRESS.md` and `docs/ROUND3_REPORT.md`.
+
+### Verification
+
+`npm test` passed 140 tests across 14 files. Twelve mocked recognition cases cover repeated sessions, duplicate events, interim results, late callbacks, simulated project disposal, manual edits, locale changes, unsupported browsers, permission and device failures, network and speech errors, unexpected termination, timeouts and transcript bounds. Six text examples cover English, Hinglish, Hindi, Marathi and uncertainty. `npm run lint`, `npx tsc --noEmit`, `npm run build` and `git diff --check` passed. Vite warned about future configuration loading and Git reported line-ending conversion for the document hook.
+
+### Limitations
+
+No real microphone, browser permission dialog, screen reader, browser navigation or provider accuracy tests were performed. Recognition availability depends on the browser, device and speech service. Locale selection guides transcription. Local suggestions check words in the most recent 1,500 characters of finalized session text and may miss short, transliterated or mixed phrases. Unfinalized speech can be lost when exiting. A segment that would exceed 100,000 draft characters stops recognition with a warning and must be repeated after editing. The analysis limit remains 5,000 characters. No new dependencies, keys or audio backend were added.
+
 ## PDF chat import and unified document extraction
 
 ### Implementation and dependencies

@@ -28,5 +28,5 @@ export function useDocumentImport(receive: DocumentReceiver, status: (text: stri
     }
   }
 
-  return { reading, read };
+  return { reading, read, busy: () => current.current !== null };
 }

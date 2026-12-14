@@ -13,6 +13,8 @@ import {
   User,
 } from "lucide-react";
 import { MAX_INPUT_CHARS } from "@/lib/constants";
+import { MIC_LOCALES, type Locale } from "@/lib/voiceInput";
+import { useVoiceInput } from "./useVoiceInput";
 import type { OutputLanguage } from "@/lib/schema";
 import { DOCUMENT_ACCEPT, DOCUMENT_PRIVACY } from "@/lib/fileImport";
 import { useDocumentImport, type DocumentReceiver } from "./useDocumentImport";
@@ -32,42 +34,9 @@ const OUTPUT_LANGUAGES: OutputLanguage[] = [
   "Marathi",
 ];
 
-const MIC_LOCALES: Array<{ label: string; code: string }> = [
-  { label: "EN / Hinglish", code: "en-IN" },
-  { label: "Hindi", code: "hi-IN" },
-  { label: "Marathi", code: "mr-IN" },
-];
 
 const MAX_SCREENSHOT_BYTES = 5 * 1024 * 1024;
 
-interface SpeechRecognitionResultLike {
-  isFinal: boolean;
-  0: { transcript: string };
-}
-interface SpeechRecognitionEventLike {
-  resultIndex: number;
-  results: ArrayLike<SpeechRecognitionResultLike>;
-}
-interface SpeechRecognitionInstance {
-  continuous: boolean;
-  interimResults: boolean;
-  lang: string;
-  onresult: ((event: SpeechRecognitionEventLike) => void) | null;
-  onerror: ((event: { error: string }) => void) | null;
-  onend: (() => void) | null;
-  start: () => void;
-  stop: () => void;
-}
-type SpeechRecognitionCtor = new () => SpeechRecognitionInstance;
-
-function getSpeechRecognitionCtor(): SpeechRecognitionCtor | null {
-  if (typeof window === "undefined") return null;
-  const win = window as unknown as {
-    SpeechRecognition?: SpeechRecognitionCtor;
-    webkitSpeechRecognition?: SpeechRecognitionCtor;
-  };
-  return win.SpeechRecognition ?? win.webkitSpeechRecognition ?? null;
-}
 
 function formatExampleLabel(key: string): string {
   if (key.toLowerCase().includes("bakery") || key.toLowerCase().includes("web")) {
@@ -148,16 +117,16 @@ export function PasteBox({
   onClientNameChange,
   isTourTarget = false,
 }: PasteBoxProps) {
-  const [isListening, setIsListening] = useState(false);
+  const voice = useVoiceInput(value, onChange);
+  const isListening = voice.active;
   const [isExtractingImage, setIsExtractingImage] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
-  const [micLocale, setMicLocale] = useState("en-IN");
   const [helperNotice, setHelperNotice] = useState<string | null>(null);
   const documents = useDocumentImport(onImport, setHelperNotice);
   const [debouncedGuide, setDebouncedGuide] =
     useState<LiveGuideSnapshot | null>(null);
 
-  const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
+  const imageBusy = useRef(false);
   const latestValueRef = useRef(value);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const imageInputRef = useRef<HTMLInputElement | null>(null);
@@ -166,11 +135,6 @@ export function PasteBox({
     latestValueRef.current = value;
   }, [value]);
 
-  useEffect(() => {
-    return () => {
-      recognitionRef.current?.stop();
-    };
-  }, []);
 
   // Offline 0-API Live Guide (debounced 300ms, only after 20+ chars)
   useEffect(() => {
@@ -189,7 +153,8 @@ export function PasteBox({
   const exampleKeys = Object.keys(rawExamples) as ExampleKey[];
   const charCount = value.length;
   const isOverLimit = charCount > MAX_INPUT_CHARS;
-  const isBusy = isLoading || isExtractingImage || documents.reading;
+  const importing = isLoading || isExtractingImage || documents.reading;
+  const isBusy = importing || isListening;
 
   function handleKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
     if (
@@ -204,6 +169,7 @@ export function PasteBox({
   }
 
   async function extractFromImageFile(file: File) {
+    if (voice.busy() || documents.busy() || imageBusy.current || isLoading) return;
     if (!file.type.startsWith("image/")) {
       setHelperNotice("Please choose a PNG, JPG, or WEBP screenshot.");
       return;
@@ -215,6 +181,7 @@ export function PasteBox({
       return;
     }
 
+    imageBusy.current = true;
     setIsExtractingImage(true);
     setHelperNotice("Reading text from screenshot...");
 
@@ -262,6 +229,7 @@ export function PasteBox({
     } catch {
       setHelperNotice("Network error while reading screenshot. Please retry.");
     } finally {
+      imageBusy.current = false;
       setIsExtractingImage(false);
     }
   }
@@ -277,7 +245,7 @@ export function PasteBox({
 
   async function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const files = e.target.files;
-    if (files && files.length > 0 && !isBusy && !isListening) {
+    if (files && files.length > 0 && !isBusy && !voice.busy() && !imageBusy.current) {
       await documents.read(Array.from(files));
     }
     if (fileInputRef.current) fileInputRef.current.value = "";
@@ -318,7 +286,7 @@ export function PasteBox({
     const dropped = Array.from(e.dataTransfer.files);
     if (dropped.length === 0) return;
 
-    if (isListening) return setHelperNotice("Stop voice input before importing documents.");
+    if (voice.busy() || imageBusy.current) return;
     if (dropped.length === 1 && dropped[0].type.startsWith("image/")) {
       await extractFromImageFile(dropped[0]);
       return;
@@ -326,76 +294,10 @@ export function PasteBox({
     await documents.read(dropped);
   }
 
-  function handleToggleMic() {
-    setHelperNotice(null);
-
-    if (isListening) {
-      recognitionRef.current?.stop();
-      setIsListening(false);
-      return;
-    }
-
-    const Ctor = getSpeechRecognitionCtor();
-    if (!Ctor) {
-      setHelperNotice(
-        "Voice input works in Chrome and Edge. Paste or type the message in this browser."
-      );
-      return;
-    }
-
-    try {
-      const recognition = new Ctor();
-      recognition.continuous = true;
-      recognition.interimResults = false;
-      recognition.lang = micLocale;
-
-      recognition.onresult = (event) => {
-        let spoken = "";
-        for (let i = event.resultIndex; i < event.results.length; i++) {
-          if (event.results[i].isFinal) {
-            spoken += event.results[i][0].transcript;
-          }
-        }
-        const cleaned = spoken.trim();
-        if (cleaned) {
-          const current = latestValueRef.current.trim();
-          const combined = current ? `${current} ${cleaned}` : cleaned;
-          onChange(combined);
-        }
-      };
-
-      recognition.onerror = (event) => {
-        setIsListening(false);
-        if (event.error === "not-allowed") {
-          setHelperNotice(
-            "Microphone permission blocked. Allow mic access in your browser address bar."
-          );
-        } else if (event.error !== "no-speech") {
-          setHelperNotice(`Voice capture stopped (${event.error}). Try again.`);
-        }
-      };
-
-      recognition.onend = () => {
-        setIsListening(false);
-      };
-
-      recognitionRef.current = recognition;
-      recognition.start();
-      setIsListening(true);
-    } catch {
-      setIsListening(false);
-      setHelperNotice("Could not start microphone. Please try again.");
-    }
-  }
-
   function handleClearClick() {
     setHelperNotice(null);
-    if (isListening) {
-      recognitionRef.current?.stop();
-      setIsListening(false);
-    }
     if (onClear) onClear();
-    else onChange("");
+    else voice.edit("");
   }
 
   return (
@@ -455,7 +357,7 @@ export function PasteBox({
           readOnly={documents.reading}
           rows={6}
           value={value}
-          onChange={(e) => onChange(e.target.value)}
+          onChange={(e) => voice.edit(e.target.value)}
           onKeyDown={handleKeyDown}
           onPaste={handlePaste}
           placeholder="Paste a chat, drop PDF, TXT, EML or MD files, or paste a screenshot."
@@ -561,8 +463,14 @@ export function PasteBox({
           <div className="inline-flex items-center overflow-hidden rounded-control border border-border-strong bg-surface">
             <button
               type="button"
-              onClick={handleToggleMic}
-              disabled={isBusy}
+              onClick={() => {
+                if (documents.busy() || imageBusy.current) return;
+                setHelperNotice(null);
+                voice.toggle();
+              }}
+              disabled={importing || voice.status.phase === "stopping"}
+              aria-label={isListening ? "Stop recording" : "Start voice dictation"}
+              aria-describedby="voice-guidance voice-status"
               aria-pressed={isListening}
               className={`inline-flex min-h-[36px] items-center gap-1.5 px-3 text-[13px] font-medium transition-colors ${
                 isListening
@@ -573,20 +481,20 @@ export function PasteBox({
               {isListening ? (
                 <>
                   <MicOff className="h-4 w-4" aria-hidden="true" />
-                  Stop mic
+                  {voice.status.phase === "stopping" ? "Stopping…" : "Stop recording"}
                 </>
               ) : (
                 <>
                   <Mic className="h-4 w-4" aria-hidden="true" />
-                  Speak
+                  Start voice dictation
                 </>
               )}
             </button>
             <select
               aria-label="Microphone language"
-              value={micLocale}
-              onChange={(e) => setMicLocale(e.target.value)}
-              disabled={isListening || isBusy}
+              value={voice.locale}
+              onChange={(e) => voice.setLocale(e.target.value as Locale)}
+              disabled={isBusy}
               className="min-h-[36px] border-l border-border bg-surface px-2.5 text-[13px] text-secondary"
             >
               {MIC_LOCALES.map((loc) => (
@@ -639,7 +547,7 @@ export function PasteBox({
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            disabled={isBusy || isListening}
+            disabled={isBusy}
             className="inline-flex min-h-[36px] items-center gap-1.5 rounded-control border border-border-strong bg-surface px-3 text-[13px] font-medium text-ink transition-colors hover:bg-surface-subtle disabled:opacity-50"
           >
             <Upload className="h-4 w-4" aria-hidden="true" />
@@ -676,6 +584,15 @@ export function PasteBox({
       </div>
 
       {/* Helper notice */}
+      <p id="voice-status" role="status" aria-live="polite" aria-atomic="true"
+        className={voice.status.phase === "error" ? "text-missing-text" : "text-ink"}>
+        {voice.status.message}
+        {voice.suggestion && <span className="block">Recent speech · Suggested language · {voice.suggestion}</span>}
+      </p>
+      <p id="voice-guidance" className="type-small mt-3 text-secondary">
+        Choose a recognition language before speaking. Hinglish is best-effort. Stop to switch languages.
+        Your browser may send audio to its speech provider. BriefReady does not store recordings.
+      </p>
       <p className="type-small mt-3 text-secondary">{DOCUMENT_PRIVACY}</p>
       {isOverLimit && <p role="alert" className="text-missing-text">Edit the preview down to {MAX_INPUT_CHARS.toLocaleString()} characters before analysis.</p>}
       {(helperNotice || importNotice) && (

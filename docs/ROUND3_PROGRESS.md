@@ -1,5 +1,11 @@
 # Round 3 progress
 
+## Multilingual voice input and transcript language suggestions
+
+Implemented on `round3-dev`. The workbench supports English (India), Hindi and Marathi recognition with best-effort Hinglish. Stop recording to switch languages and continue the editable draft. Transcript hints use words from finalized speech. Submitted analysis retains the provider's language result when available.
+
+All 140 tests passed across 14 files, including 12 mocked recognition cases and six language examples. Lint, TypeScript, production build and diff checks passed. Real microphones, browser permission prompts and recognition accuracy were not tested.
+
 ## PDF chat import and unified document extraction
 
 Implemented on `round3-dev`. The workbench picker, drop zone and Integrations importer accept PDF, TXT, EML and MD. Imports open an editable preview. Review stays disabled above 5,000 characters. Limits are five documents, 10 MiB each, 100 pages per PDF and 100,000 extracted characters per selection.

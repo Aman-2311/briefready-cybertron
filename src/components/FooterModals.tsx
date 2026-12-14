@@ -15,12 +15,13 @@ const MODAL_CONTENT: Record<
   { title: string; subtitle: string; points: string[] }
 > = {
   privacy: {
-    title: "Privacy & Zero-Storage Policy",
+    title: "Privacy and data handling",
     subtitle: "Your client messages never touch a BriefReady database.",
     points: [
       "PDF text extraction runs in your browser. When you submit the edited text for analysis, it may be sent to configured AI providers.",
       "Stateless backend: /api/analyze processes your request in memory and discards it immediately after returning the response.",
-      "Automatic PII redaction: Emails and phone numbers (including Indian +91 formats) are replaced with [EMAIL_REDACTED] and [PHONE_REDACTED] before any external AI call.",
+      "Voice dictation may send audio to your browser provider for recognition. BriefReady does not directly store audio recordings. Submitted transcripts can appear in locally saved briefs.",
+      "Text analysis masks recognized email and phone patterns before AI processing. This masking does not cover audio or screenshots.",
       "Browser-only history: Saved Briefs, Client Contacts, and Workspace Settings live strictly inside your browser's localStorage and can be wiped anytime in Settings.",
     ],
   },
@@ -44,7 +45,7 @@ const MODAL_CONTENT: Record<
     ],
   },
   security: {
-    title: "Zero-Storage Verified",
+    title: "Security safeguards",
     subtitle: "Engineering safeguards active on every request.",
     points: [
       "Prompt-injection isolation: Client text is wrapped inside untrusted <client_request> boundaries.",

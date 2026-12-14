@@ -96,7 +96,7 @@ export async function POST(request: Request) {
       : detected.projectType;
 
   const detectedLanguage =
-    llmRun.extraction?.detectedLanguage?.trim() || "English";
+    llmRun.extraction?.detectedLanguage?.trim() || "Uncertain";
 
   // 6. Verify every AI quote verbatim against originalText
   const verified = verifyExtractedItems(

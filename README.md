@@ -93,7 +93,7 @@ flowchart LR
 | Feature | What it does |
 |---|---|
 | Text input | Accepts 3–5,000 characters. |
-| Voice input | Uses browser Speech Recognition when available, with English, Hindi, and Marathi locales. |
+| Voice input | Choose English (India) (`en-IN`), Hindi (`hi-IN`) or Marathi (`mr-IN`). Hinglish is best-effort. Stop recording before changing language and restarting. |
 | Screenshot reader | Accepts PNG, JPEG/JPG, and WEBP images up to 5 MB. |
 | Text/chat import | Accepts `.txt`, `.md`, and `.eml`; WhatsApp-style messages are consolidated chronologically. |
 | WhatsApp copy | Formats up to 8 questions and adds “Not sure.” |
@@ -168,6 +168,10 @@ flowchart TD
 | Linting | ESLint / eslint-config-next | `^10` / `16.5.1` |
 
 ## Privacy and security
+
+Browser Speech Recognition may transmit audio to the browser provider's speech service. BriefReady does not directly store audio recordings. Finalized speech appends to the editable request. Only explicit review submits the text for analysis. Submitted transcripts can be saved in local brief history.
+
+The microphone locale guides recognition. A local word-based suggestion uses up to the most recent 1,500 characters of the current session and may report mixed or uncertain text. It cannot identify spoken language from audio. The analysis view uses the AI language result when available. Voice input stops before adding a segment that would take the draft over 100,000 characters and warns you to shorten the draft and repeat that segment. Edit requests to 5,000 characters or fewer before submitting.
 
 > [!IMPORTANT]
 > Text analysis sends the masked text copy to the configured AI providers. Uploaded screenshot bytes are sent to Gemini Vision and are not passed through the text PII masker. Provider retention is not controlled by this repository.

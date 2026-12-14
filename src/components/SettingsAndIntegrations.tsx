@@ -285,14 +285,15 @@ export function IntegrationsView({
               </span>
             </div>
             <p className="type-small text-secondary">
-              Dictate client calls directly inside the Audit Workbench using
-              English/Hinglish (`en-IN`), Hindi (`hi-IN`), or Marathi (`mr-IN`)
-              without sending audio to any third-party server.
+              Choose English (India), Hindi or Marathi in the workbench. Hinglish is best-effort.
+              The language selector guides recognition. Suggestions use the resulting text.
+              Stop recording to switch languages and continue editing the same request.
             </p>
           </div>
 
           <p className="type-small text-muted">
-            Supported in Chrome and Edge desktop/mobile browsers.
+            Availability varies by browser and device. Your browser may send audio to its speech provider.
+            BriefReady does not directly store audio recordings.
           </p>
         </div>
 
