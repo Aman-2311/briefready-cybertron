@@ -435,30 +435,169 @@ export function updateSavedBrief(
 /** Compatibility entry point for callers saving a new analysis. */
 export const saveBriefToHistory = createSavedBrief;
 
+export const MAX_BACKUP_BYTES = 10 * 1024 * 1024;
+const backupEnvelope = z.strictObject({
+  version: z.union([z.literal(1), z.literal(2)]),
+  projects: z.array(z.unknown()),
+});
+const legacyExport = z.strictObject({
+  id: z.string().min(1), title: z.string(), updatedAt: z.string(),
+  originalRequest: z.string(), briefData: z.unknown(),
+});
+
+// Key order in answer maps is immaterial. Array order carries scope and checklist meaning.
+function comparable(value: unknown) {
+  return JSON.stringify(value, (_, v) => v && typeof v === "object" && !Array.isArray(v)
+    ? Object.fromEntries(Object.keys(v).sort().map(key => [key, v[key]])) : v);
+}
+
+function uniqueIds(ids: string[]) {
+  return ids.every(id => id.trim()) && new Set(ids).size === ids.length;
+}
+
+function consistent(record: ProjectRecord) {
+  const versions = new Set(record.scopeVersions.map(s => s.version));
+  const approvals = new Set<number>();
+  if (!record.id.trim() || !Number.isFinite(Date.parse(record.savedAt)) ||
+      !Number.isFinite(Date.parse(record.createdAt)) ||
+      versions.size !== record.scopeVersions.length ||
+      (record.confirmedBaseline && !versions.has(record.confirmedBaseline.version)) ||
+      record.sentQuestions.some(s => !s.ref.trim() || !uniqueIds(s.questions.map(q => q.id)) ||
+        s.questions.some((q, index) => q.n !== index + 1)) ||
+      !uniqueIds(record.decisions.map(d => d.questionId)) ||
+      !uniqueIds(record.proposals.map(p => p.proposalId))) return false;
+  for (const snapshot of [...record.scopeVersions, ...(record.confirmedBaseline ? [record.confirmedBaseline] : [])]) {
+    if (!Number.isFinite(Date.parse(snapshot.createdAt)) ||
+        snapshot.deliverables.length !== snapshot.brief.confirmedDeliverables.length ||
+        snapshot.deliverables.some((d, i) => d.text !== snapshot.brief.confirmedDeliverables[i])) return false;
+  }
+  for (const proposal of record.proposals) {
+    const { changes, unchanged, decisions, approval } = proposal;
+    const ids = new Set(changes.map(c => c.id));
+    if (!record.confirmedBaseline || proposal.version < record.confirmedBaseline.version ||
+        proposal.projectId !== record.id || !versions.has(proposal.version) ||
+        !changes.length || !uniqueIds([...changes, ...unchanged].map(c => c.id)) ||
+        Object.keys(decisions).some(id => !ids.has(id)) ||
+        changes.some(c => c.kind === "unchanged" || (c.kind === "unclear" && decisions[c.id] === "accept") ||
+          (c.kind === "added" && (c.previousValue !== null || c.baselineId !== null)) ||
+          (c.kind === "removed" && c.proposedValue !== null) ||
+          (["modified", "removed"].includes(c.kind) && (!c.baselineId || !c.previousValue)) ||
+          (["added", "modified"].includes(c.kind) && (!c.proposedValue || !c.evidence.some(e => e.includes(c.proposedValue!)))) ||
+          (c.reversedExclusion && (c.area !== "deliverable" || c.reversedExclusion.area !== "exclusion"))) ||
+        unchanged.some(c => c.kind !== "unchanged") ||
+        [...changes, ...unchanged].some(c => c.evidence.some(e => !proposal.message.includes(e)))) return false;
+    if (approval) {
+      if (!versions.has(approval.version) || approval.version !== proposal.version + 1 ||
+          approvals.has(approval.version) || !approval.request.trim() ||
+          !changes.every(c => decisions[c.id]) || !changes.some(c => decisions[c.id] === "accept")) return false;
+      approvals.add(approval.version);
+    }
+  }
+  const baseVersion = record.confirmedBaseline?.version;
+  if (baseVersion && record.scopeVersions.some(s => s.version > baseVersion && !approvals.has(s.version))) return false;
+  return true;
+}
+
+function checkedCollection(storage: StorageLike) {
+  const raw = readProjectEntries(storage);
+  const records = raw.map(parseProject).filter(r => r !== null);
+  if (records.length !== raw.length || records.some(r => !consistent(r)) || !uniqueIds(records.map(r => r.id))) {
+    throw new Error("Saved projects contain unreadable or duplicate records. No data was changed.");
+  }
+  return { raw, records };
+}
+
+function checkSize(text: string) {
+  if (new TextEncoder().encode(text).length > MAX_BACKUP_BYTES) throw new Error("Backup exceeds 10 MiB.");
+}
+
+export function exportProjectBackup(storage = getDefaultStorage()) {
+  if (!storage) throw new Error("Browser storage is unavailable.");
+  const { records } = checkedCollection(storage);
+  const text = JSON.stringify({ version: 2, projects: records });
+  checkSize(text);
+  return text;
+}
+
+function migrateBackupRow(value: unknown): ProjectRecord | null {
+  const parsed = legacyExport.safeParse(value);
+  if (!parsed.success) return null;
+  const { id, title, updatedAt, originalRequest, briefData } = parsed.data;
+  const full = projectRecordSchema.safeParse(briefData);
+  if (full.success) {
+    const record = full.data;
+    return record.id === id && record.result.originalText === originalRequest &&
+      comparable(record) === comparable(briefData) ? record : null;
+  }
+  const result = AuditResultSchema.safeParse(briefData);
+  if (!result.success || result.data.originalText !== originalRequest) return null;
+  return projectRecordSchema.parse({
+    id, title, schemaVersion: 2, savedAt: updatedAt, createdAt: updatedAt, clientName: "",
+    originalAnalysis: result.data, result: result.data, ...defaultsForResult(result.data),
+  });
+}
+
+export function restoreProjectBackup(text: string, storage = getDefaultStorage()) {
+  if (!storage) throw new Error("Browser storage is unavailable.");
+  checkSize(text);
+  let input: unknown;
+  try { input = JSON.parse(text); } catch { throw new Error("Invalid JSON. Choose a BriefReady backup."); }
+  const parsed = backupEnvelope.safeParse(input);
+  if (!parsed.success) throw new Error("Unsupported backup version or format. Choose a BriefReady v1 or v2 file.");
+  const { version, projects } = parsed.data;
+  const incoming = new Map<string, ProjectRecord>();
+  let skipped = 0;
+  let conflicting = 0;
+  const invalidRows: number[] = [];
+  for (const [index, value] of projects.entries()) {
+    const canonical = version === 2 ? projectRecordSchema.safeParse(value) : null;
+    const record = canonical ? (canonical.success ? canonical.data : null) : migrateBackupRow(value);
+    // A canonical file must be lossless. Do not default missing arrays or strip future fields.
+    if (!record || !consistent(record) || (canonical && comparable(record) !== comparable(value))) {
+      invalidRows.push(index + 1);
+      continue;
+    }
+    const prior = incoming.get(record.id);
+    if (!prior) incoming.set(record.id, record);
+    else if (comparable(prior) === comparable(record)) skipped++;
+    else throw new Error("Conflicting duplicate IDs in the backup. No projects were imported.");
+  }
+  if (invalidRows.length) {
+    const reason = version === 1 ? "Legacy records need complete analysis data and matching original text." :
+      "Invalid or inconsistent project records.";
+    throw new Error("Rejected " + invalidRows.length + " of " + projects.length +
+      " (rows " + invalidRows.slice(0, 10).join(", ") + "). " + reason + " Nothing was imported.");
+  }
+  const { raw, records } = checkedCollection(storage);
+  const existing = new Map(records.map(r => [r.id, r]));
+  const added: ProjectRecord[] = [];
+  for (const record of incoming.values()) {
+    const saved = existing.get(record.id);
+    if (!saved) added.push(record);
+    else if (comparable(record) === comparable(saved)) skipped++;
+    else conflicting++;
+  }
+  const next = [...added, ...raw];
+  const entries = visibleProjects(next);
+  if (added.length) storage.setItem(HISTORY_KEY, JSON.stringify(next));
+  return { entries, version, summary: { added: added.length, skipped, conflicting, rejected: 0 } };
+}
+
 export function deleteSavedBrief(
   id: string,
   storage: StorageLike | null = getDefaultStorage()
 ): SavedBriefEntry[] {
-  if (!storage) return [];
-  try {
-    const next = readProjectEntries(storage).filter((entry) => parseProject(entry)?.id !== id);
-    storage.setItem(HISTORY_KEY, JSON.stringify(next));
-    return visibleProjects(next);
-  } catch {
-    return loadSavedBriefs(storage);
-  }
+  if (!storage) throw new Error("Browser storage is unavailable.");
+  const next = readProjectEntries(storage).filter((entry) => parseProject(entry)?.id !== id);
+  storage.setItem(HISTORY_KEY, JSON.stringify(next));
+  return visibleProjects(next);
 }
 
 export function clearSavedBriefs(
   storage: StorageLike | null = getDefaultStorage()
 ): SavedBriefEntry[] {
-  if (storage) {
-    try {
-      storage.removeItem(HISTORY_KEY);
-    } catch {
-      // Ignore storage errors
-    }
-  }
+  if (!storage) throw new Error("Browser storage is unavailable.");
+  storage.removeItem(HISTORY_KEY);
   return [];
 }
 

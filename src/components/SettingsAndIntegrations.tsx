@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Check,
   Cpu,
@@ -25,15 +25,9 @@ import type { OutputLanguage } from "@/lib/schema";
 import { DOCUMENT_ACCEPT, DOCUMENT_PRIVACY } from "@/lib/fileImport";
 import { useDocumentImport, type DocumentReceiver } from "./useDocumentImport";
 import {
-  deleteAllSavedProjects,
-  loadSavedProjects,
-  mergeImportedProjects,
-  parseImportedProjectsJson,
-  serializeProjectsForExport,
-  type SavedProject,
-} from "@/lib/savedProjects";
-import {
-  clearSavedBriefs,
+  exportProjectBackup,
+  restoreProjectBackup,
+  MAX_BACKUP_BYTES,
   DEFAULT_SETTINGS,
   saveWorkspaceSettings,
   type SavedBriefEntry,
@@ -42,6 +36,8 @@ import {
 } from "@/lib/workspaceStore";
 
 interface IntegrationsViewProps {
+  onRestored: (entries: SavedBriefEntry[]) => void;
+  restoreBlocked: boolean;
   savedBriefs: SavedBriefEntry[];
   hasActiveBrief: boolean;
   onImportTextToWorkbench: DocumentReceiver;
@@ -50,6 +46,8 @@ interface IntegrationsViewProps {
 }
 
 export function IntegrationsView({
+  onRestored,
+  restoreBlocked,
   savedBriefs,
   hasActiveBrief,
   onImportTextToWorkbench,
@@ -60,9 +58,10 @@ export function IntegrationsView({
   const imageRef = useRef<HTMLInputElement | null>(null);
   const [importStatus, setImportStatus] = useState<string | null>(null);
   const [isReadingImage, setIsReadingImage] = useState(false);
-  const [exportedJson, setExportedJson] = useState(false);
-  const [savedProjects, setSavedProjects] = useState<SavedProject[]>(loadSavedProjects);
-  const [projectImportError, setProjectImportError] = useState<string | null>(null);
+  const [backupStatus, setBackupStatus] = useState("");
+  const [restoring, setRestoring] = useState(false);
+  const pending = useRef<File | null>(null);
+  useEffect(() => () => { pending.current = null; }, []);
 
   const documents = useDocumentImport(onImportTextToWorkbench, setImportStatus);
 
@@ -120,41 +119,42 @@ export function IntegrationsView({
   }
 
   function handleBackupJson() {
-    const projects = savedProjects.length > 0 ? savedProjects : savedBriefs.map((brief) => ({
-      id: brief.id,
-      title: brief.title,
-      updatedAt: brief.savedAt,
-      originalRequest: brief.result.originalText,
-      briefData: brief.result,
-    }));
-    const blob = new Blob([serializeProjectsForExport(projects)], {
-      type: "application/json",
-    });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `briefready-projects-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-    setExportedJson(true);
-    setTimeout(() => setExportedJson(false), 2000);
+    try {
+      const blob = new Blob([exportProjectBackup()], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "briefready-projects-" + new Date().toISOString().slice(0, 10) + ".json";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setBackupStatus("Download requested. Check your downloads before clearing projects.");
+    } catch (error) {
+      setBackupStatus(error instanceof Error ? error.message : "Backup could not be created.");
+    }
   }
 
   async function handleProjectImport(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
-    if (!file) return;
+    e.target.value = "";
+    if (!file || pending.current || restoreBlocked) return;
+    if (file.size > MAX_BACKUP_BYTES) return setBackupStatus("Choose a backup no larger than 10 MiB.");
+    pending.current = file;
+    setRestoring(true);
+    setBackupStatus("Checking backup…");
     try {
-      const parsed = parseImportedProjectsJson(await file.text());
-      if (!parsed.ok) {
-        setProjectImportError(parsed.error);
-        return;
-      }
-      setSavedProjects(mergeImportedProjects(parsed.projects));
-      setProjectImportError(null);
-    } catch {
-      setProjectImportError("Could not read the selected project file.");
+      const text = new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer());
+      if (pending.current !== file) return;
+      const { entries, version, summary } = restoreProjectBackup(text);
+      onRestored(entries);
+      const { added, skipped, conflicting, rejected } = summary;
+      setBackupStatus(`Added ${added} · Skipped ${skipped} · Conflicting ${conflicting} · Rejected ${rejected}. Existing records were kept.` +
+        (version === 1 ? " Legacy files can only restore the data they contain. Missing history and approvals cannot be recovered." : ""));
+    } catch (error) {
+      setBackupStatus(error instanceof DOMException ? "Restore failed. Check browser storage permissions and free space." :
+        error instanceof Error ? error.message : "Could not read this backup.");
     } finally {
-      e.target.value = "";
+      pending.current = null;
+      setRestoring(false);
     }
   }
 
@@ -338,46 +338,24 @@ export function IntegrationsView({
             <button
               type="button"
               onClick={handleBackupJson}
-              disabled={savedProjects.length === 0 && savedBriefs.length === 0}
+              disabled={!savedBriefs.length || restoring}
               className="btn-secondary !min-h-[38px] !px-3 !text-[13px]"
             >
-              {exportedJson ? (
-                <>
-                  <Check
-                    className="h-4 w-4 text-confirmed-text"
-                    aria-hidden="true"
-                  />
-                  Backup saved
-                </>
-              ) : (
-                <>
-                  <Download className="h-4 w-4" aria-hidden="true" />
-                  Backup JSON ({savedProjects.length || savedBriefs.length})
-                </>
-              )}
+              <Download className="h-4 w-4" aria-hidden="true" />
+              Backup JSON ({savedBriefs.length})
             </button>
             <label className="btn-secondary !min-h-[38px] cursor-pointer !px-3 !text-[13px]">
-              Import project
-              <input
-                type="file"
-                accept="application/json,.json"
-                className="hidden"
-                onChange={handleProjectImport}
-              />
+              {restoring ? "Restoring…" : "Restore JSON backup"}
+              <input type="file" accept="application/json,.json" disabled={restoring || restoreBlocked}
+                className="sr-only" onChange={handleProjectImport} />
             </label>
-            <button
-              type="button"
-              onClick={() => {
-                deleteAllSavedProjects();
-                setSavedProjects([]);
-              }}
-              className="rounded-pill border border-red-300 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50"
-            >
-              Delete all saved data
-            </button>
           </div>
-          <p className="text-xs text-neutral-600">Saved only in this browser. Not sent anywhere.</p>
-          {projectImportError && <p className="text-xs text-red-600">{projectImportError}</p>}
+          <p className="type-small text-unclear-text">
+            JSON backups are unencrypted and may contain sensitive client messages, replies and approval evidence.
+            Store them securely. Restoration keeps existing projects when IDs conflict.
+          </p>
+          {restoreBlocked && <p>Finish analysis or save pending edits before restoring. Backups include saved data only.</p>}
+          {backupStatus && <p role="status" className="type-small text-secondary">{backupStatus}</p>}
         </div>
 
         {/* 3-Tier AI Engine Status */}
@@ -711,18 +689,15 @@ export function SettingsView({
       {/* Local Data Control */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-missing-border bg-surface p-5">
         <div>
-          <h2 className="type-h3 text-missing-text">Clear local browser data</h2>
+          <h2 className="type-h3 text-missing-text">Clear saved projects</h2>
           <p className="type-small text-secondary">
             Remove all {savedCount} saved brief(s) from this browser&apos;s
-            localStorage immediately.
+            storage, including decisions, approvals and version history. Contacts and settings are kept.
           </p>
         </div>
         <button
           type="button"
-          onClick={() => {
-            clearSavedBriefs();
-            onClearHistory();
-          }}
+          onClick={onClearHistory}
           disabled={savedCount === 0}
           className="btn-secondary !border-missing-border !text-missing-text hover:!bg-missing-bg"
         >

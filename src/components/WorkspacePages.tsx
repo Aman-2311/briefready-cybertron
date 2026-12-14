@@ -19,9 +19,7 @@ import type { AuditResult } from "@/lib/schema";
 import { detectVagueWords } from "@/lib/vague";
 import { runPrescan } from "@/lib/prescan";
 import {
-  clearSavedBriefs,
   deleteContact,
-  deleteSavedBrief,
   saveContact,
   type ClientContact,
   type SavedBriefEntry,
@@ -37,7 +35,7 @@ const PROJECT_BADGE: Record<AuditResult["projectType"], string> = {
 
 interface SavedBriefsViewProps {
   entries: SavedBriefEntry[];
-  onEntriesChange: (next: SavedBriefEntry[]) => void;
+  onDelete: (entry?: SavedBriefEntry) => void;
   searchQuery: string;
   onSearchChange: (q: string) => void;
   onOpenBrief: (entry: SavedBriefEntry) => void;
@@ -46,7 +44,7 @@ interface SavedBriefsViewProps {
 
 export function SavedBriefsView({
   entries,
-  onEntriesChange,
+  onDelete,
   searchQuery,
   onSearchChange,
   onOpenBrief,
@@ -88,7 +86,7 @@ export function SavedBriefsView({
           {entries.length > 0 && (
             <button
               type="button"
-              onClick={() => onEntriesChange(clearSavedBriefs())}
+              onClick={() => onDelete()}
               className="btn-secondary !min-h-[36px] !px-3 !text-[13px] !text-missing-text hover:!bg-missing-bg"
             >
               <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -204,7 +202,7 @@ export function SavedBriefsView({
                   </button>
                   <button
                     type="button"
-                    onClick={() => onEntriesChange(deleteSavedBrief(entry.id))}
+                    onClick={() => onDelete(entry)}
                     aria-label={`Delete saved brief ${entry.title}`}
                     className="btn-icon hover:text-missing-text"
                   >

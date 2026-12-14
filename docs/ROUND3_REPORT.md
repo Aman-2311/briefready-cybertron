@@ -1,5 +1,23 @@
 # Round 3 engineering report
 
+## Canonical project backup and restoration
+
+### Decisions and changed files
+
+- `src/lib/workspaceStore.ts` owns backup and restore. Version 2 JSON contains a `version` number and a `projects` array of validated canonical records. Derived UI counters are recalculated. The file includes original and current analysis, editor fields, answers, sent question sets, decisions, completion flags, exclusions, notes, confirmed baseline, proposals, approval evidence and scope history.
+- The 10 MiB limit applies to UTF-8 backup files. The importer checks the version, required fields, snapshot alignment, question numbering, project and change references, decisions and approval versions before writing. Invalid records or conflicting duplicate IDs within a file abort the batch. Identical duplicates are skipped. Existing same-ID conflicts keep the local record. New records are written together once. No-op restores do not write.
+- Version 1 exports can supply a complete canonical record or a validated analysis in `briefData` matching the original request. For analysis-only exports, the available analysis initializes both analysis fields, the legacy timestamp supplies creation and save time, and editor-only fields use empty defaults. Missing decisions, history and approvals cannot be recovered. Unsupported legacy rows are reported by position. The disconnected `savedProjects` storage key remains untouched.
+- `src/components/SettingsAndIntegrations.tsx` replaces the legacy controls with canonical download, restore, summary and a sensitive-data warning. `src/app/workspace/page.tsx` refreshes saved and active records and checks the previous saved state on editor writes. Restoration is unavailable while analysis or unsaved changes are pending. `src/components/WorkspacePages.tsx` shares confirmed deletion with Settings. Failed deletions leave the UI intact. Existing PDF and Markdown handlers are unchanged.
+- `README.md`, `docs/ROUND3_PROGRESS.md` and `docs/ROUND3_REPORT.md` document storage, privacy and restoration behavior.
+
+### Verification and limitations
+
+`src/lib/__tests__/projectBackup.test.ts` covers additions, isolation, duplicate and conflicting IDs, one-write restoration, rejected files, excessive size, legacy recovery, quota failure and deletion failure. `src/lib/__tests__/scopeWorkflow.test.ts` round-trips a reviewed and approved V2 project through separate stores, compares the entire record and serialized backup, and rejects inconsistent or missing approval history.
+
+`npm test` passed 146 tests in 15 files, including six new backup cases. `npm run lint`, `npx tsc --noEmit`, `npm run build` and `git diff --check` passed. Vite warned about future native configuration loading. Git warned about line-ending conversion for the scope workflow test.
+
+Tests used in-memory storage and mocked scope provider output. Browser downloads, picker interactions, confirmation dialogs and actual browser quotas were not manually tested. JSON is unencrypted and unauthenticated. Structural validation cannot verify client identity or prove evidence authenticity. Contacts, settings, themes and unsaved changes are outside project backups. Browser storage capacity may be below the file limit. Concurrent tabs do not share a transaction lock.
+
 ## Multilingual voice input and transcript language suggestions
 
 ### Changes and decisions

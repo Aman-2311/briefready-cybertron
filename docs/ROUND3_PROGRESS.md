@@ -1,5 +1,11 @@
 # Round 3 progress
 
+## Canonical project backup and restoration
+
+Implemented on `round3-dev`. Integrations exports complete saved workspace projects in version 2 JSON. Restore validates the full file, adds missing projects in one write, skips identical records and preserves local conflicts. Compatible version 1 exports can recover stored analysis. Unsupported rows block the batch. Backup files are unencrypted.
+
+All 146 tests passed across 15 files. Lint, TypeScript, production build and diff checks passed. Automated tests used in-memory storage, including quota failure and an approved V2 round-trip. Browser download, restoration and confirmation dialogs remain unverified. See the engineering report for details.
+
 ## Multilingual voice input and transcript language suggestions
 
 Implemented on `round3-dev`. The workbench supports English (India), Hindi and Marathi recognition with best-effort Hinglish. Stop recording to switch languages and continue the editable draft. Transcript hints use words from finalized speech. Submitted analysis retains the provider's language result when available.

@@ -8,6 +8,7 @@ import { approve, confirmBaseline, receiveProposal, requestText, review, scopeBa
 import { insertProjectRecord, loadSavedBrief, newProjectRecord, updateSavedBrief, type StorageLike } from "../workspaceStore";
 import { deriveExclusions } from "../exclusions";
 import { compareBriefSnapshots } from "../scopeVersioning";
+import { exportProjectBackup, restoreProjectBackup } from "../workspaceStore";
 
 vi.mock("../llm", () => ({ generateWithFailover: vi.fn() }));
 
@@ -46,6 +47,29 @@ function memory(): StorageLike {
 }
 
 describe("scope review and approval", () => {
+  it("round-trips a complete reviewed and approved project with its question history", async () => {
+    const source = memory();
+    const destination = memory();
+    const p = await proposed();
+    p.sentQuestions = [{ ref: "ABCD", questions: [
+      { id: "custom", n: 1, question: "Colour?", options: ["Blue", "Red"] },
+    ] }];
+    p.selectedAnswers = { custom: "Blue" };
+    p.proposals[0].fee = "INR 10,000";
+    p.proposals[0].timelineImpact = "No change";
+    const approved = await approve(p, p.proposals[0].proposalId, approval);
+    const [saved] = insertProjectRecord(approved, source);
+    const backup = exportProjectBackup(source);
+    expect(restoreProjectBackup(backup, destination).entries).toEqual([saved]);
+    expect(loadSavedBrief(p.id, destination)).toEqual(saved);
+    expect(exportProjectBackup(destination)).toBe(backup);
+    const tampered = JSON.parse(backup);
+    tampered.projects[0].proposals[0].approval.version = 9;
+    expect(() => restoreProjectBackup(JSON.stringify(tampered), destination)).toThrow(/Rejected/);
+    tampered.projects[0].proposals = [];
+    expect(() => restoreProjectBackup(JSON.stringify(tampered), destination)).toThrow(/Rejected/);
+    expect(exportProjectBackup(destination)).toBe(backup);
+  });
   it("uses the server SHA-256 format and effective fields", async () => {
     const p = fixture();
     const b = scopeBaseline(p);

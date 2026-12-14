@@ -25,6 +25,8 @@ import {
   DEFAULT_SETTINGS,
   loadContacts,
   loadSavedBriefs,
+  clearSavedBriefs,
+  deleteSavedBrief,
   loadWorkspaceSettings,
   newProjectRecord,
   insertProjectRecord,
@@ -188,7 +190,7 @@ function WorkspaceApp() {
     try {
       const entries = pendingInsert.current
         ? insertProjectRecord(next)
-        : updateSavedBrief(next.id, next);
+        : updateSavedBrief(next.id, next, undefined, savedBriefs.find(entry => entry.id === next.id));
       pendingInsert.current = false;
       setSavedBriefs(entries);
       setProject(entries[0]);
@@ -253,12 +255,10 @@ function WorkspaceApp() {
     startAnalysis(parsed.data);
   }
 
-  function handleNewRequest() {
-    if (!canLeaveProject()) return false;
+  function resetEditor() {
     setDraftSequence(n => n + 1);
     setImportNotice("");
     setIsLoading(false);
-    setActivePage("workbench");
     setProject(null);
     setNewClientName("");
     requestGeneration.current++;
@@ -270,7 +270,35 @@ function WorkspaceApp() {
     setErrorMessage(null);
     setActiveTab("review");
     setMobileTab("review");
+  }
+
+  function handleNewRequest() {
+    if (!canLeaveProject()) return false;
+    resetEditor();
+    setActivePage("workbench");
     return true;
+  }
+
+  function refreshProjects(entries: SavedBriefEntry[]) {
+    setSavedBriefs(entries);
+    if (!project) return;
+    const current = entries.find(entry => entry.id === project.id);
+    if (!current) resetEditor();
+    else setProject(current);
+  }
+
+  function removeProjects(entry?: SavedBriefEntry) {
+    const target = entry ? "“" + entry.title + "”" : "all saved projects";
+    const closing = project && (!entry || entry.id === project.id);
+    if (!window.confirm("Permanently delete " + target + " from this browser, including decisions, approvals and version history?" +
+      (closing && saveFailed ? " Unsaved project edits will also be lost." : "") + " This cannot be undone.")) return;
+    try {
+      const entries = entry ? deleteSavedBrief(entry.id) : clearSavedBriefs();
+      if (closing) resetEditor();
+      setSavedBriefs(entries);
+    } catch {
+      window.alert("Could not delete projects. Check browser storage permissions and try again.");
+    }
   }
 
   function previewImport(text: string, notice = "") {
@@ -1050,7 +1078,7 @@ function WorkspaceApp() {
         {activePage === "saved" && (
           <SavedBriefsView
             entries={savedBriefs}
-            onEntriesChange={setSavedBriefs}
+            onDelete={removeProjects}
             searchQuery={searchQuery}
             onSearchChange={setSearchQuery}
             onOpenBrief={handleOpenSavedBrief}
@@ -1091,6 +1119,8 @@ function WorkspaceApp() {
         {/* PAGE 5: INTEGRATIONS & EXPORT HUB */}
         {activePage === "integrations" && (
           <IntegrationsView
+            onRestored={refreshProjects}
+            restoreBlocked={saveFailed || isLoading}
             key={project?.id ?? "draft"}
             savedBriefs={savedBriefs}
             hasActiveBrief={Boolean(result && draft)}
@@ -1111,7 +1141,7 @@ function WorkspaceApp() {
             theme={theme}
             onThemeChange={handleThemeChange}
             savedCount={savedBriefs.length}
-            onClearHistory={() => setSavedBriefs([])}
+            onClearHistory={() => removeProjects()}
             onPreviewSplash={() => setShowSplash(true)}
           />
         )}
