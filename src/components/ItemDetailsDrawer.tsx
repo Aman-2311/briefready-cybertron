@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { openModal } from "@/lib/modalFocus";
 import {
   ArrowDown,
   ArrowUp,
@@ -73,25 +74,16 @@ export function ItemDetailsDrawer({
   const [editLabel, setEditLabel] = useState("");
   const [editWhy, setEditWhy] = useState("");
 
-  const closeBtnRef = useRef<HTMLButtonElement | null>(null);
-  const openerRef = useRef<HTMLElement | null>(null);
 
   const activeIndex = activeId ? items.findIndex((i) => i.id === activeId) : -1;
   const activeItem = activeIndex >= 0 ? items[activeIndex] : null;
   const isEditing = Boolean(activeItem && editingItemId === activeItem.id);
 
-  // Move focus into panel on open and restore opener focus on close
-  useEffect(() => {
-    if (activeItem) {
-      if (!openerRef.current && document.activeElement instanceof HTMLElement) {
-        openerRef.current = document.activeElement;
-      }
-      closeBtnRef.current?.focus();
-    } else if (openerRef.current) {
-      openerRef.current.focus();
-      openerRef.current = null;
-    }
-  }, [activeItem]);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const open = Boolean(activeItem);
+  useLayoutEffect(() => {
+    if (open && dialogRef.current) return openModal(dialogRef.current);
+  }, [open]);
 
   // Keyboard navigation: Esc closes, ArrowUp / ArrowDown steps between items
   useEffect(() => {
@@ -168,11 +160,11 @@ export function ItemDetailsDrawer({
   }
 
   return (
-    <div
-      role="dialog"
+    <dialog ref={dialogRef}
       aria-modal="true"
       aria-labelledby="item-drawer-title"
-      className="fixed inset-0 z-50 flex items-end justify-end bg-black/35 md:items-stretch"
+      className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none bg-transparent p-0 text-body backdrop:bg-black/45 open:flex open:items-end open:justify-end md:open:items-stretch"
+      onCancel={() => onSelectId(null)}
       onClick={() => onSelectId(null)}
     >
       <div
@@ -180,7 +172,7 @@ export function ItemDetailsDrawer({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between gap-2 border-b border-border px-5 py-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-5 py-4">
           <div className="flex items-center gap-2">
             <StatusBadge item={currentItem} />
             <span className="text-[12px] font-medium text-muted">
@@ -208,7 +200,7 @@ export function ItemDetailsDrawer({
               <ArrowDown className="h-4 w-4" aria-hidden="true" />
             </button>
             <button
-              ref={closeBtnRef}
+              data-initial-focus
               type="button"
               onClick={() => onSelectId(null)}
               aria-label="Close details panel (Esc)"
@@ -401,6 +393,6 @@ export function ItemDetailsDrawer({
           </div>
         )}
       </div>
-    </div>
+    </dialog>
   );
 }

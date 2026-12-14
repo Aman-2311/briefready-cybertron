@@ -1,5 +1,13 @@
 # Round 3 progress
 
+## F6 — Workspace readability and accessibility polish
+
+Local changes on `round3-dev` at base `02793592e0374b0a6d1e7f6d86d6ed3cbf9f6e77`. Production screenshots confirmed that the wallpaper was visible behind scope requests, commercial fields, supporting text and project navigation. Opaque workspace surfaces now keep artwork at the edges. The update also covers typography, form controls, change comparisons, approval previews, the public routes and keyboard access to overlays. Storage, provider calls, approval eligibility and PDF content were unchanged.
+
+**Automated checks.** 261 tests passed across 22 files, including the existing 260 and a drawer initial-focus regression. Lint, TypeScript, production build and Git whitespace checks passed. The existing Vite config-loader warning remains.
+
+**Local browser checks.** Headless Chromium exercised all four stages at six widths in three themes using synthetic data and mocked analysis. Reviewed representative screenshots and corrected mobile search, landing navigation, reply labels and history selectors. Local evidence is outside the repository under `%TEMP%/BriefReady-F6/`. This does not establish full WCAG compliance or independent release verification.
+
 ## F5.4 — Final UX clarity and accessibility repairs
 
 Local work on `round3-dev` at base `e89cf3e0af276475eff857b9767a39ba318227af`. The handoff reports that F5.1–F5.3 were committed, pushed and independently source-reviewed. F5.4 covers only LQA-04, LQA-05, LQA-10 and LQA-11. No dependency or persisted schema changes.

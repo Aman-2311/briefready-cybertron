@@ -1,5 +1,41 @@
 # Round 3 engineering report
 
+## F6 — Workspace readability and accessibility polish
+
+Local changes on `round3-dev` at base `02793592e0374b0a6d1e7f6d86d6ed3cbf9f6e77`. Production screenshots confirmed that the wallpaper was visible behind scope requests, commercial fields, supporting text and project navigation. Opaque workspace surfaces now keep artwork at the edges. The update also covers typography, form controls, change comparisons, approval previews, the public routes and keyboard access to overlays. Storage, provider calls, approval eligibility and PDF content were unchanged.
+
+**Automated checks.** 261 tests passed across 22 files, including the existing 260 and a drawer initial-focus regression. Lint, TypeScript, production build and Git whitespace checks passed. The existing Vite config-loader warning remains.
+
+**Local browser checks.** Headless Chromium exercised all four stages at six widths in three themes using synthetic data and mocked analysis. Reviewed representative screenshots and corrected mobile search, landing navigation, reply labels and history selectors. Local evidence is outside the repository under `%TEMP%/BriefReady-F6/`. This does not establish full WCAG compliance or independent release verification.
+
+### Audit and implementation
+
+The document's transparent page token exposed the fixed theme canvas through inner controls. Glass card defaults, translucent status fills and Editorial overrides competed with semantic colors. Some headings and fee inputs had no backing. The workspace now scopes the page token to an opaque inset inside the content area, with solid themed surfaces, stronger muted text and borders, larger fields and consistent focus treatment. Artwork remains visible in surrounding gutters. Loading blocks background interaction while the splash is shown.
+
+Requirements distinguishes categories and original evidence. Clarify uses clearer selected options and stacks reply comparisons on narrow screens. Changes separates prior and proposed values, records the freelancer's selection in text and places the exact client request in a document preview with its copy action. Only eligible requests reach the preview. Version selectors use short labels while timeline entries retain full labels. The Brief emphasizes existing budget and timeline values. Project filters, import controls, settings, landing navigation and public answer controls received scoped adjustments. Shared native modal focus handling covers the answer link, details drawer and footer dialogs.
+
+### Chromium evidence
+
+The local production build used isolated synthetic saved records, mocked initial analysis and mocked scope responses. No live provider calls were required. The four-stage matrix passed the navigation and horizontal overflow checks in Minimal, Editorial and Midnight Focus at 320, 360, 390, 768, 1024 and 1440 CSS pixels. This represents 72 stage/size/theme combinations. Representative contact sheets were inspected across all three themes and all widths. Individual pixels and every interaction in every combination were not reviewed. No console errors were observed in the instrumented workspace runs.
+
+The first iteration exposed a squeezed project search, an overflowing history selector and clipped landing navigation. After correction the 320 px captures showed both selectors inside the history card, a full-width search field and both header actions. Long evidence, mixed scripts, long project names, pending and unresolved proposals, acceptance, rejection, pause, resume and recorded history were exercised. The mocked request was approved through the local form. History was rechecked at 320 and 1440. Empty workspace, splash, loading, initial results, projects, settings, import/export, privacy dialog, evidence drawer, answer link, landing and public answer routes received representative 320 and 1440 checks. The shared /welcome route, expanded guide, conflicting reply and TXT import were also checked at 320. Chromium returned successful download events for the two PDFs, Markdown and JSON backup. Rendered PDF layout and backup restoration were outside this visual check.
+
+| Computed foreground against opaque surface | Minimal | Editorial | Midnight Focus |
+| --- | ---: | ---: | ---: |
+| Request preview | 13.50 | 12.56 | 12.97 |
+| Pending status | 6.85 | 6.85 | 11.08 |
+| Proposed value | 14.17 | 13.51 | 12.97 |
+| Selected action | 5.20 | 9.69 | 5.93 |
+| Primary action | 6.26 | 11.50 | 8.69 |
+| Input placeholder | 6.64 | 6.43 | 9.25 |
+| Input border against field | 4.04 | 3.89 | 5.73 |
+
+Ratios are relative luminance comparisons to 1 using settled Chromium computed colors for representative elements. The original glass screenshots establish visual interference without a single stable background ratio. The checks do not certify all states or focus indicators.
+
+Keyboard checks included stage arrows, Tab, drawer return, modal focus containment in both directions, skipped disabled controls, long-link fallback, repeated closing by Escape, backdrop and close button, and missing-trigger recovery. Chromium visual viewport scaling reached 2×. A separate 200% CSS zoom probe at 1024 px found no document overflow across the four stages. Desktop browser menu zoom, physical devices, Safari, Firefox, assistive technology, complete layout-shift measurement and exhaustive accessibility testing remain unverified.
+
+Local screenshot folders are `before`, `iteration` and `after` under `%TEMP%/BriefReady-F6/`. Open `index.html` there to compare matching captures. These files are temporary, local and untracked.
+
 ## F5.4 — Final UX clarity and accessibility repairs
 
 Local work on `round3-dev` at base `e89cf3e0af276475eff857b9767a39ba318227af`. The handoff reports that F5.1–F5.3 were committed, pushed and independently source-reviewed. F5.4 covers only LQA-04, LQA-05, LQA-10 and LQA-11. No dependency or persisted schema changes.

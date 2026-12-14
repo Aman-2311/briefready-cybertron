@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect } from "react";
+import { useLayoutEffect, useRef } from "react";
+import { openModal } from "@/lib/modalFocus";
 import { BookOpen, FileText, ShieldCheck, X } from "lucide-react";
 
 export type FooterModalType = "privacy" | "terms" | "docs" | "security" | null;
@@ -56,14 +57,11 @@ const MODAL_CONTENT: Record<
 };
 
 export function FooterModals({ activeModal, onClose }: FooterModalsProps) {
-  useEffect(() => {
-    if (!activeModal) return;
-    function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
-    }
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [activeModal, onClose]);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const open = Boolean(activeModal);
+  useLayoutEffect(() => {
+    if (open && dialogRef.current) return openModal(dialogRef.current);
+  }, [open]);
 
   if (!activeModal) return null;
 
@@ -76,15 +74,15 @@ export function FooterModals({ activeModal, onClose }: FooterModalsProps) {
         : ShieldCheck;
 
   return (
-    <div
-      role="dialog"
+    <dialog ref={dialogRef}
       aria-modal="true"
       aria-labelledby="footer-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
+      className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none bg-transparent p-4 text-body backdrop:bg-black/45 open:flex open:items-center open:justify-center"
+      onCancel={onClose}
       onClick={onClose}
     >
       <div
-        className="animate-panel w-full max-w-[520px] rounded-card border border-border bg-surface p-6 shadow-[var(--shadow-popover)]"
+        className="animate-panel max-h-full overflow-y-auto w-full max-w-[520px] rounded-card border border-border bg-surface p-6 shadow-[var(--shadow-popover)]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3">
@@ -131,6 +129,6 @@ export function FooterModals({ activeModal, onClose }: FooterModalsProps) {
           </button>
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }

@@ -186,12 +186,12 @@ export function RecordReplyPanel({ questions: currentQuestions, snapshots, onApp
       {!automatic && (
         <label className="block text-xs">
           Verify the exact sent question set before applying this reply
-          <select id={questionSetId} value={verifiedRef} onChange={(e) => {
+          <select className="mt-2 block w-full rounded-control border px-3" id={questionSetId} value={verifiedRef} onChange={(e) => {
             setVerifiedRef(e.target.value);
             setDecisions({});
             setOverrides({});
           }}>
-            <option value="">Select the question set you sent</option>
+            <option value="">Choose sent questions</option>
             {snapshots.map((snapshot, index) => (
               <option key={index} value={String(index + 1)}>
                 {snapshot.ref} — {snapshot.questions.map((q) => q.question).join(" / ")}
@@ -203,14 +203,14 @@ export function RecordReplyPanel({ questions: currentQuestions, snapshots, onApp
       {feedback && <p role="status" className="text-xs">{feedback}</p>}
 
       {parsed?.refMismatch && (
-        <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
+        <div className="rounded-lg border border-unclear-border bg-unclear-bg p-3 text-sm text-unclear-text">
           {parsed.refWarning}
         </div>
       )}
 
       {parsed && parsed.matches.length > 0 && (
         <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-left text-xs">
+          <table className="reply-table w-full border-collapse text-left text-sm">
             <thead>
               <tr className="border-b">
                 <th className="py-2 pr-3">Question</th>
@@ -237,12 +237,12 @@ export function RecordReplyPanel({ questions: currentQuestions, snapshots, onApp
                     </td>
                     <td className="py-2 pr-3">
                       {row.status === "unsure" && (
-                        <span className="font-medium text-amber-700">
+                        <span className="font-medium text-unclear-text">
                           Client unsure (stays open)
                         </span>
                       )}
                       {row.status === "conflict" && (
-                        <span className="font-medium text-red-700">
+                        <span className="font-medium text-missing-text">
                           Conflict — pick one:
                         </span>
                       )}
@@ -279,7 +279,7 @@ export function RecordReplyPanel({ questions: currentQuestions, snapshots, onApp
                     </td>
                     <td className="py-2">
                       {row.status === "unsure" ? (
-                        <span className="opacity-60">Stays open</span>
+                        <span className="text-secondary">Stays open</span>
                       ) : (
                         <div className="flex gap-1.5">
                           <button
@@ -290,9 +290,10 @@ export function RecordReplyPanel({ questions: currentQuestions, snapshots, onApp
                                 [row.n]: "accept",
                               }))
                             }
+                            aria-pressed={decision === "accept"}
                             className={`rounded px-2 py-1 ${
                               decision === "accept"
-                                ? "bg-emerald-600 text-white"
+                                ? "bg-confirmed-bg text-confirmed-text font-semibold"
                                 : "border border-border-strong bg-surface text-ink hover:bg-surface-subtle"
                             }`}
                           >
@@ -306,9 +307,10 @@ export function RecordReplyPanel({ questions: currentQuestions, snapshots, onApp
                                 [row.n]: "skip",
                               }))
                             }
+                            aria-pressed={decision === "skip"}
                             className={`rounded px-2 py-1 ${
                               decision === "skip"
-                                ? "bg-neutral-700 text-white"
+                                ? "bg-context-bg text-context-text font-semibold"
                                 : "border border-border-strong bg-surface text-ink hover:bg-surface-subtle"
                             }`}
                           >
@@ -362,7 +364,7 @@ export function RecordReplyPanel({ questions: currentQuestions, snapshots, onApp
           type="button"
           disabled={!canApply}
           onClick={handleApply}
-          className="btn-primary rounded-pill px-4 py-2 text-sm font-medium disabled:opacity-50"
+          className="btn-primary rounded-pill px-4 py-2 text-sm font-medium"
         >
           Apply
         </button>

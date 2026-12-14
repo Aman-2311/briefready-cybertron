@@ -105,7 +105,7 @@ export function SavedBriefsView({
 
       {/* Filter & Search Bar */}
       <div className="flex flex-wrap items-center gap-3 rounded-card border border-border bg-surface p-3.5">
-        <div className="relative min-w-[200px] flex-1">
+        <div className="relative basis-full sm:min-w-[200px] sm:flex-1">
           <Search
             className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted"
             aria-hidden="true"
@@ -115,7 +115,7 @@ export function SavedBriefsView({
             aria-label="Search projects"
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Filter by client, title, or request text..."
+            placeholder="Search projects"
             className="h-9 w-full rounded-control border border-border bg-page pl-9 pr-3 text-[13px] text-body"
           />
         </div>
@@ -124,7 +124,7 @@ export function SavedBriefsView({
           aria-label="Filter by project type"
           value={typeFilter}
           onChange={(e) => setTypeFilter(e.target.value)}
-          className="h-9 rounded-control border border-border-strong bg-surface px-3 text-[13px] font-medium text-ink"
+          className="h-9 w-full sm:w-auto rounded-control border border-border-strong bg-surface px-3 text-[13px] font-medium text-ink"
         >
           <option value="all">All project types</option>
           <option value="website">Website</option>
@@ -152,7 +152,7 @@ export function SavedBriefsView({
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0 flex-1 basis-64 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="rounded-pill border border-border bg-brand-tint px-2.5 py-0.5 text-[11px] font-semibold text-brand">
+                    <span className="rounded-pill border border-border bg-brand-tint px-2.5 py-0.5 text-xs font-semibold text-brand">
                       {PROJECT_BADGE[entry.projectType]}
                     </span>
                     <span className="text-[12px] font-semibold text-ink">
@@ -367,7 +367,7 @@ export function ClientContactsView({
               <div className="space-y-1">
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="type-h3">{c.name}</h3>
-                  <span className="inline-flex items-center gap-1 rounded-pill border border-border bg-surface-subtle px-2.5 py-0.5 text-[11px] font-semibold text-secondary">
+                  <span className="inline-flex items-center gap-1 rounded-pill border border-border bg-surface-subtle px-2.5 py-0.5 text-xs font-semibold text-secondary">
                     {c.channel === "WhatsApp" ? (
                       <MessageSquare className="h-3 w-3" aria-hidden="true" />
                     ) : (

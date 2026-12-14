@@ -657,6 +657,7 @@ function WorkspaceApp() {
       )}
 
       <AppShell
+        inactive={showSplash}
         activePage={activePage}
         onNavigate={page => {
           if (page !== "workbench") { requestGeneration.current++; setIsLoading(false); }
@@ -683,7 +684,7 @@ function WorkspaceApp() {
         {activePage === "workbench" && (
           <div className="space-y-6">
             {saveFailed && (
-              <p role="alert" className="text-sm text-red-600">
+              <p role="alert" className="text-sm text-missing-text">
                 Changes could not be saved to this browser.{" "}
                 <button type="button" onClick={() => project && saveProject(project)}>Retry save</button>
               </p>
@@ -799,7 +800,7 @@ function WorkspaceApp() {
                   </div>
 
                   <section role="tabpanel" id="panel-Requirements" aria-labelledby="stage-Requirements" hidden={activeTab !== "Requirements"}>
-                    <div className="mb-4 flex flex-wrap items-center gap-3 text-sm">
+                    <div className="mb-4 flex flex-wrap items-center gap-3 text-sm font-medium">
                       <span className="text-confirmed-text">{confirmedCount} confirmed</span>
                       <span className="text-unclear-text">{unclearCount} unclear</span>
                       <span className="text-missing-text">{missingCount} missing</span>

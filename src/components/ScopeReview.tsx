@@ -105,10 +105,10 @@ export function ScopeReview({ project, disabled, save }: Props) {
     }), "Client approval saved and new version created.");
   }
 
-  return <div className="min-w-0 space-y-4 break-words text-sm text-ink">
+  return <div className="scope-review min-w-0 space-y-4 break-words text-sm text-ink">
     <h2 className="type-h3">Review scope changes</h2>
     {disabled && <p role="alert">Save this project before continuing.</p>}
-    <fieldset disabled={busy || disabled} className="min-w-0 space-y-4">
+    <fieldset disabled={busy || disabled} className="min-w-0 space-y-5">
       {!project.confirmedBaseline ? <>
         <p>Review the current brief first. Confirming it sets your comparison baseline. Client approval requires separate evidence.</p>
         <button type="button" className="btn-secondary" onClick={() => persist(confirmBaseline(project), "Baseline saved.")}>Confirm current baseline</button>
@@ -123,20 +123,27 @@ export function ScopeReview({ project, disabled, save }: Props) {
         <button type="button" className={open ? "btn-secondary" : "btn-primary"} onClick={analyze}>{busy ? "Working…" : "Analyze scope changes"}</button>
       </>}
       {open && <div className="space-y-4" key={proposal.proposalId}>
-        <p className="whitespace-pre-wrap">Review against v{proposal.version} · {proposal.message}</p>
+        <p className="whitespace-pre-wrap text-secondary"><strong className="block text-ink">Review against v{proposal.version}</strong>{proposal.message}</p>
         {stale && <p role="alert" className="text-missing-text">This proposal no longer matches the project. Analyze the message again before approval.</p>}
         {valid && <>
-        {unresolvedInstructions(proposal).map((text, i) => <p key={i} role="alert">
+        {unresolvedInstructions(proposal).map((text, i) => <p key={i} role="alert" className="text-missing-text">
           Unresolved instruction · “{text}”. Clarify with the client and analyze the complete revised message.
         </p>)}
         {proposal.reviewRequired && <p role="alert" className="text-unclear-text">Review required. Some instructions may be unclear or missing. Verify against the full message.</p>}
-        {proposal.unchanged.map(c => <p key={c.id}>Unchanged · {c.area} · {c.previousValue}</p>)}
+        {proposal.unchanged.map(c => <p key={c.id} className="text-secondary">Unchanged · {c.area} · <strong className="text-ink">{c.previousValue}</strong></p>)}
         {proposal.changes.map(c => <section key={c.id} className={card}>
-          <h4 className="font-semibold">{c.baselineId?.startsWith("page:") ? "Website page" : c.area} · {c.kind}</h4>
+          <h4 className="text-base font-semibold capitalize">{c.baselineId?.startsWith("page:") ? "Website page" : c.area} · {c.kind}</h4>
+          {proposal.decisions[c.id] && <p className="type-small text-secondary">
+            {{accept: "Accepted for proposal", reject: "Rejected", clarify: "Needs clarification"}[proposal.decisions[c.id]]}
+          </p>}
           {c.baselineId?.startsWith("page:") && c.kind === "removed" && <p>Only this page will be removed. The website stays in scope.</p>}
-          <p>Before · {c.previousValue ?? "No previous value"}</p>
-          <p>Proposed · {c.proposedValue ?? (c.kind === "removed" ? "Remove" : "Clarify with client")}</p>
-          {c.evidence.map(e => <blockquote key={e} className="border-l-2 border-border pl-3 text-secondary">“{e}”</blockquote>)}
+          <dl className="grid gap-3 rounded-control bg-surface-subtle p-3 sm:grid-cols-2">
+            <div><dt className="type-small text-secondary">Before</dt>
+              <dd className="mt-1 text-base">{c.previousValue ?? "No previous value"}</dd></div>
+            <div><dt className="type-small text-secondary">Proposed</dt>
+              <dd className="mt-1 text-base font-semibold">{c.proposedValue ?? (c.kind === "removed" ? "Remove" : "Clarify with client")}</dd></div>
+          </dl>
+          {c.evidence.map(e => <blockquote key={e} className="border-l-2 border-brand pl-3 text-secondary">“{e}”</blockquote>)}
           {c.isPotentialScopeCreep && <p className="text-unclear-text">Potential scope expansion</p>}
           {c.reversedExclusion && <p>Approval also lifts this exclusion · {c.reversedExclusion.value}</p>}
           <div className="flex flex-wrap gap-2">
@@ -152,33 +159,42 @@ export function ScopeReview({ project, disabled, save }: Props) {
           </div>
         </section>)}
         <p>Rejected changes are listed separately. Resolve all clarifications before requesting approval. Your review does not record client approval.</p>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="commercial-fields grid gap-4 sm:grid-cols-2">
           <label htmlFor={feeId}>{chosen.some(c => c.area === "budget" && c.proposedValue) ? "Fee included in revised total (optional)" : "Additional fee with currency (optional)"}
             <input id={feeId} className={field} value={proposal.fee} onChange={e => persist(review(project, { fee: e.target.value }))} /></label>
           <label htmlFor={timelineId}>Deadline impact (optional)
             <input id={timelineId} className={field} value={proposal.timelineImpact} onChange={e => persist(review(project, { timelineImpact: e.target.value }))} /></label>
         </div>
         {ready ? <>
-          <pre className="whitespace-pre-wrap rounded-control bg-page p-3 font-sans">{requestText(proposal)}</pre>
-          <button type="button" className="btn-secondary" onClick={async () => {
-            const current = session.snapshot();
-            if (current.activeId !== proposal.proposalId) return;
-            try {
-              await navigator.clipboard.writeText(requestText(proposal));
-              if (session.snapshot() === current) setNotice("Client request copied.");
-            } catch {
-              if (session.snapshot() === current) setNotice("Clipboard unavailable. Select the request above and copy manually.");
-            }
-          }}>Copy client request</button>
+          <section className="request-preview space-y-4 rounded-card border border-border bg-elevated p-5 sm:p-7">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
+              <div><h3 className="type-h3">Client request preview</h3>
+                <p className="type-small text-unclear-text">Pending client approval</p></div>
+            <button type="button" className="btn-secondary" onClick={async () => {
+              const current = session.snapshot();
+              if (current.activeId !== proposal.proposalId) return;
+              try {
+                await navigator.clipboard.writeText(requestText(proposal));
+                if (session.snapshot() === current) setNotice("Client request copied.");
+              } catch {
+                if (session.snapshot() === current) setNotice("Clipboard unavailable. Select the request above and copy manually.");
+              }
+            }}>Copy client request</button>
+            </div>
+            <pre className="whitespace-pre-wrap font-sans text-body">{requestText(proposal)}</pre>
+          </section>
           <form className={card} key={requestText(proposal)} onSubmit={e => {
             e.preventDefault();
             void apply(new FormData(e.currentTarget));
           }}>
-            <h4 className="font-semibold">Record client approval</h4>
-            <label htmlFor={approvalSourceId} className="block">Source<input id={approvalSourceId} className={field} required name="source" placeholder="WhatsApp, email or call" /></label>
-            <label htmlFor={approvalDateId} className="block">Approval date<input id={approvalDateId} type="date" className={field} required name="date" /></label>
+            <h3 className="type-h3">Record client approval</h3>
+            <p className="type-small text-secondary">All fields are required. Record approval only after the client confirms this request.</p>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label htmlFor={approvalSourceId} className="block">Source<input id={approvalSourceId} className={field} required name="source" placeholder="WhatsApp, email or call" /></label>
+              <label htmlFor={approvalDateId} className="block">Approval date<input id={approvalDateId} type="date" className={field} required name="date" /></label>
+            </div>
             <label htmlFor={approvalEvidenceId} className="block">Client approval evidence<textarea id={approvalEvidenceId} className={field} required name="evidence" /></label>
-            <label htmlFor={approvalConfirmedId} className="block"><input id={approvalConfirmedId} type="checkbox" name="confirmed" required /> The client explicitly approved the request above, including any exclusion reversals and commercial terms.</label>
+            <label htmlFor={approvalConfirmedId} className="flex items-start gap-3 text-sm"><input id={approvalConfirmedId} className="mt-0.5 size-5 shrink-0" type="checkbox" name="confirmed" required /> The client explicitly approved the request above, including any exclusion reversals and commercial terms.</label>
             <button type="submit" className="btn-primary">Record approval and create version</button>
           </form>
         </> : !stale && <p>Accept or reject every change and accept at least one to prepare a request.</p>}
@@ -187,11 +203,11 @@ export function ScopeReview({ project, disabled, save }: Props) {
     </fieldset>
     <p role="status" className="font-medium">{notice}</p>
     {project.proposals.map((a, index) => a.approval ? <details key={a.proposalId}>
-      <summary className="cursor-pointer">v{a.approval.version} · Client approval · {a.approval.date}</summary>
+      <summary className="cursor-pointer">v{a.approval.version} · Recorded client approval · {a.approval.date}</summary>
       <p className="whitespace-pre-wrap">{a.approval.request}</p>
       <p>{a.approval.source} · {a.approval.evidence}</p>
-    </details> : (index > 0 || !open) && <div key={a.proposalId}>
-      <p className="whitespace-pre-wrap">Saved proposal · v{a.version} · {a.message}</p>
+    </details> : (index > 0 || !open) && <div className="paused-proposal space-y-3" key={a.proposalId}>
+      <p className="whitespace-pre-wrap">Paused proposal · v{a.version} · {a.message}</p>
       <button type="button" disabled={disabled || busy} className="btn-secondary max-w-full"
         onClick={async () => {
           if (await run(() => resumeProposal(project, a.proposalId), "Previous proposal resumed.")) setMessage(a.message);

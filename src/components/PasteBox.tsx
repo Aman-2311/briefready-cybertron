@@ -347,7 +347,7 @@ export function PasteBox({
             aria-label="Client or project label (optional)"
             value={clientName}
             onChange={(e) => onClientNameChange(e.target.value)}
-            placeholder="Client name or project tag (optional, e.g. Pune Bakery)"
+            placeholder="Client name (optional)"
             className="h-9 w-full max-w-[340px] rounded-control border border-border bg-page px-3 text-[13px] text-body placeholder:text-muted"
           />
         </div>
@@ -397,7 +397,7 @@ export function PasteBox({
 
           {vaguePreviewSegments && (
             <div className="rounded-control border border-border bg-surface p-3">
-              <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-unclear-text">
+              <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-unclear-text">
                 Vague phrases spotted ({liveGuide.vagueHits.length})
               </p>
               <p className="type-mono-quote max-h-[110px] overflow-y-auto whitespace-pre-wrap text-[13px] text-body">
@@ -448,7 +448,7 @@ export function PasteBox({
                 {liveGuide.uncoveredHints.map((hint) => (
                   <span
                     key={hint}
-                    className="rounded-pill border border-border bg-surface px-2.5 py-0.5 text-[11px] font-medium text-secondary"
+                    className="rounded-pill border border-border bg-surface px-2.5 py-0.5 text-xs font-medium text-secondary"
                   >
                     {hint}
                   </span>
@@ -520,7 +520,7 @@ export function PasteBox({
             type="button"
             onClick={() => imageInputRef.current?.click()}
             disabled={isBusy}
-            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-control border border-border-strong bg-surface px-3 text-[13px] font-medium text-ink transition-colors hover:bg-surface-subtle disabled:opacity-50"
+            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-control border border-border-strong bg-surface px-3 text-[13px] font-medium text-ink transition-colors hover:bg-surface-subtle"
           >
             {isExtractingImage ? (
               <>
@@ -551,7 +551,7 @@ export function PasteBox({
             type="button"
             onClick={() => fileInputRef.current?.click()}
             disabled={isBusy}
-            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-control border border-border-strong bg-surface px-3 text-[13px] font-medium text-ink transition-colors hover:bg-surface-subtle disabled:opacity-50"
+            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-control border border-border-strong bg-surface px-3 text-[13px] font-medium text-ink transition-colors hover:bg-surface-subtle"
           >
             <Upload className="h-4 w-4" aria-hidden="true" />
             Import PDF / TXT / EML / MD

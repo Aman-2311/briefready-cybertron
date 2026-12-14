@@ -216,7 +216,7 @@ The workspace keeps the active saved project ID in a separate browser storage ke
 The F5.1 working-tree verification, run on 2026-12-15 on `round3-dev` at base HEAD `4577fbd` (changes uncommitted), passed:
 
 ```text
-npm test           22 test files passed, 260 tests passed
+npm test           22 test files passed, 261 tests passed
 npm run lint       passed
 npx tsc --noEmit   passed
 npm run build      passed

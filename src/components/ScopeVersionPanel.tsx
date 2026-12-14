@@ -116,7 +116,7 @@ export function ScopeVersionPanel({
               <p className="text-[13px] font-semibold text-ink">
                 v{ver.version} — {ver.label}
               </p>
-              <p className="truncate text-[11px] text-muted">
+              <p className="text-xs text-muted">
                 {new Date(ver.createdAt).toLocaleString()} •{" "}
                 {ver.deliverables.length} deliverable(s)
               </p>
@@ -141,33 +141,33 @@ export function ScopeVersionPanel({
       {versions.length >= 2 && report ? (
         <div className="space-y-3 border-t border-border pt-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2 text-[13px]">
-              <label className="text-secondary">
-                Compare{" "}
+            <div className="grid w-full min-w-0 grid-cols-2 items-end gap-3 text-sm sm:max-w-sm">
+              <label className="min-w-0 max-w-full text-secondary">
+                From{" "}
                 <select
                   value={safeFromIdx}
                   aria-label="Earlier version"
                   onChange={(e) => setSelectedFromIdx(Number(e.target.value))}
-                  className="ml-1 rounded-control border border-border-strong bg-page px-2 py-1 text-ink"
+                  className="block max-w-full rounded-control border border-border-strong bg-page px-2 py-1 text-ink"
                 >
                   {versions.map((v, i) => (
                     <option key={v.version} value={i}>
-                      v{v.version} ({v.label})
+                      Version {v.version}
                     </option>
                   ))}
                 </select>
               </label>
-              <span className="text-muted">to</span>
-              <label className="text-secondary">
+              <label className="min-w-0 max-w-full text-secondary">
+                To{" "}
                 <select
                   value={safeToIdx}
                   aria-label="Later version"
                   onChange={(e) => setSelectedToIdx(Number(e.target.value))}
-                  className="rounded-control border border-border-strong bg-page px-2 py-1 text-ink"
+                  className="block max-w-full rounded-control border border-border-strong bg-page px-2 py-1 text-ink"
                 >
                   {versions.map((v, i) => (
                     <option key={v.version} value={i}>
-                      v{v.version} ({v.label})
+                      Version {v.version}
                     </option>
                   ))}
                 </select>
@@ -180,6 +180,7 @@ export function ScopeVersionPanel({
                   <button
                     key={tab}
                     type="button"
+                    aria-pressed={filterKind === tab}
                     onClick={() => setFilterKind(tab)}
                     className={`rounded-pill border px-2.5 py-0.5 text-[12px] font-medium capitalize ${
                       filterKind === tab
@@ -239,7 +240,7 @@ export function ScopeVersionPanel({
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span
-                        className={`inline-flex items-center gap-1.5 rounded-pill border px-2.5 py-0.5 text-[11px] font-semibold ${meta.className}`}
+                        className={`inline-flex items-center gap-1.5 rounded-pill border px-2.5 py-0.5 text-xs font-semibold ${meta.className}`}
                       >
                         <Icon className="h-3.5 w-3.5" aria-hidden="true" />
                         {meta.label} • {change.area}
@@ -256,12 +257,12 @@ export function ScopeVersionPanel({
                     </p>
 
                     {change.previousValue && (
-                      <p className="mt-1 text-[12px] text-missing-text line-through">
+                      <p className="mt-1 text-sm tabular-nums text-secondary">
                         Before: {change.previousValue}
                       </p>
                     )}
                     {change.currentValue && (
-                      <p className="mt-0.5 text-[12px] text-confirmed-text">
+                      <p className="mt-1 text-sm tabular-nums text-confirmed-text">
                         Now: {change.currentValue}
                       </p>
                     )}

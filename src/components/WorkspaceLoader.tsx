@@ -41,7 +41,7 @@ export function WorkspaceBootSplash({ onComplete }: WorkspaceBootSplashProps) {
       role="status"
       aria-live="polite"
       aria-label="Preparing BriefReady workspace"
-      className="fixed inset-0 z-50 flex flex-col bg-page text-body"
+      className="fixed inset-0 z-50 flex flex-col overflow-y-auto bg-surface-subtle text-body"
     >
       {/* Slim Top Bar with Skeleton Placeholders */}
       <div className="flex h-14 items-center justify-between border-b border-border bg-surface px-6">

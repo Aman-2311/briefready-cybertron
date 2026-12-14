@@ -290,7 +290,7 @@ export function QuestionList({
               if (onPrepareSend(visibleQuestions)) setIsLinkModalOpen(true);
               else setCopyError(true);
             }}
-            className="answer-link-cta rounded-pill px-4 py-2 text-sm font-semibold text-white shadow-md transition-colors"
+            className="answer-link-cta rounded-control px-4 py-2 text-sm font-semibold transition-colors"
           >
             Create answer link
           </button>
@@ -513,7 +513,7 @@ export function QuestionList({
                             className={`inline-flex items-center gap-1.5 rounded-pill border px-3 py-1 text-[13px] font-medium transition-colors ${
                               isSelected
                                 ? "border-brand bg-brand-tint font-semibold text-brand"
-                                : "border-border bg-surface-subtle text-secondary hover:border-border-strong hover:text-ink"
+                                : "border-border-strong bg-surface-subtle text-secondary hover:border-brand hover:text-ink"
                             }`}
                           >
                             {isSelected && (

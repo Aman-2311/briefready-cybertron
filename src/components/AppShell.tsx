@@ -14,6 +14,7 @@ export type AppPageId =
   | "settings";
 
 interface AppShellProps {
+  inactive?: boolean;
   activePage: AppPageId;
   onNavigate: (page: AppPageId) => void;
   savedCount: number;
@@ -22,6 +23,7 @@ interface AppShellProps {
 }
 
 export function AppShell({
+  inactive,
   activePage,
   onNavigate,
   savedCount,
@@ -43,7 +45,7 @@ export function AppShell({
   ];
 
   return (
-    <div className="workspace-shell flex min-h-screen flex-col bg-page text-body lg:flex-row">
+    <div inert={inactive} className="workspace-shell flex min-h-screen flex-col bg-page text-body lg:flex-row">
       <ThemeBackdrop theme={theme} />
       <aside className="relative z-10 shrink-0 border-b border-border bg-surface lg:w-[224px] lg:border-r lg:border-b-0">
         <div className="lg:sticky lg:top-0">
@@ -74,7 +76,7 @@ export function AppShell({
                     </span>
                     {typeof item.badge === "number" && item.badge > 0 && (
                       <span
-                        className={`rounded-pill px-2 py-0.5 text-[11px] font-semibold ${
+                        className={`rounded-pill px-2 py-0.5 text-xs font-semibold ${
                           isActive
                             ? "bg-brand text-brand-contrast"
                             : "bg-surface-subtle text-secondary"

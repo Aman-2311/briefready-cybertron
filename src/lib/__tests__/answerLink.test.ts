@@ -160,6 +160,14 @@ describe("answer dialog focus controller", () => {
     expect(dialog.close).toHaveBeenCalledTimes(3);
   });
 
+  it("uses the requested drawer close control even when navigation precedes it", () => {
+    const { controls, copy, doc, open } = setup();
+    Object.assign(copy, { dataset: { initialFocus: "" } });
+    const cleanup = open();
+    expect(doc.activeElement).toBe(controls[1]);
+    cleanup();
+  });
+
   it("returns to the selected tab if the trigger disappears", () => {
     const { doc, trigger, open, fallback } = setup();
     const cleanup = open();

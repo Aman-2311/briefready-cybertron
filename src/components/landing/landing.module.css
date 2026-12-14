@@ -6,10 +6,10 @@
   --lp-subtle: var(--bg-surface-subtle, #f4f4f2);
   --lp-ink: var(--text-ink, #111111);
   --lp-body: var(--text-body, #2e2e2e);
-  --lp-muted: var(--text-secondary, #6b7280);
+  --lp-muted: var(--text-secondary, #535c69);
   --lp-border: var(--border-color, rgba(17, 17, 17, 0.12));
   --lp-border-strong: var(--border-strong, rgba(17, 17, 17, 0.24));
-  --lp-accent: var(--brand, #c2410c);
+  --lp-accent: var(--brand, #a83b0e);
   --lp-accent-soft: var(--brand-soft, rgba(194, 65, 12, 0.12));
 
   position: relative;
@@ -150,7 +150,7 @@
   align-items: center;
   justify-content: space-between;
   padding: 1.1rem clamp(1.25rem, 4vw, 3.5rem);
-  background: color-mix(in srgb, var(--lp-bg) 82%, transparent);
+  background: var(--lp-bg);
   backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--lp-border);
 }
@@ -911,4 +911,14 @@
     position: relative !important;
     height: auto !important;
   }
+}
+
+.lpRoot :is(a, button, textarea, input, [id]) { scroll-margin-top: 6rem; }
+.lpRoot :focus-visible { outline: 3px solid var(--lp-accent); outline-offset: 3px; }
+
+@media (max-width: 480px) {
+  .lpNav { padding: .75rem; flex-wrap: wrap; gap: .25rem; }
+  .lpBrand { gap: .25rem; font-size: .8125rem; }
+  .lpNavActions { gap: .375rem; }
+  .lpNavActions a { min-height: 44px; padding: .4rem .45rem; font-size: .8125rem; }
 }

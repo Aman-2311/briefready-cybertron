@@ -185,7 +185,7 @@ export function BriefEditor({
 
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="commercial-fields grid gap-4 sm:grid-cols-2">
         {(["budget", "timeline"] as const).map(field => (
           <label key={field} className="type-label min-w-0 text-secondary">
             {field === "budget" ? "Project budget" : "Timeline / deadline"}
@@ -365,7 +365,7 @@ export function BriefEditor({
           />
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="commercial-fields grid gap-4 sm:grid-cols-2">
           <div>
             <label
               htmlFor="brief-exclusions"

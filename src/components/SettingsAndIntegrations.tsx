@@ -194,7 +194,7 @@ export function IntegrationsView({
                 <Upload className="h-4 w-4 text-brand" aria-hidden="true" />
                 PDF, WhatsApp, Gmail &amp; notes
               </h2>
-              <span className="rounded-pill border border-confirmed-border bg-confirmed-bg px-2.5 py-0.5 text-[11px] font-semibold text-confirmed-text">
+              <span className="rounded-pill border border-confirmed-border bg-confirmed-bg px-2.5 py-0.5 text-xs font-semibold text-confirmed-text">
                 Active
               </span>
             </div>
@@ -232,7 +232,7 @@ export function IntegrationsView({
                 <ImagePlus className="h-4 w-4 text-brand" aria-hidden="true" />
                 Screenshot Reader (Gemini Vision)
               </h2>
-              <span className="rounded-pill border border-confirmed-border bg-confirmed-bg px-2.5 py-0.5 text-[11px] font-semibold text-confirmed-text">
+              <span className="rounded-pill border border-confirmed-border bg-confirmed-bg px-2.5 py-0.5 text-xs font-semibold text-confirmed-text">
                 PNG • JPG • WEBP
               </span>
             </div>
@@ -283,7 +283,7 @@ export function IntegrationsView({
                 <Mic className="h-4 w-4 text-brand" aria-hidden="true" />
                 Multilingual Voice Dictation
               </h2>
-              <span className="rounded-pill border border-confirmed-border bg-confirmed-bg px-2.5 py-0.5 text-[11px] font-semibold text-confirmed-text">
+              <span className="rounded-pill border border-confirmed-border bg-confirmed-bg px-2.5 py-0.5 text-xs font-semibold text-confirmed-text">
                 Web Speech API
               </span>
             </div>
@@ -308,7 +308,7 @@ export function IntegrationsView({
                 <FileDown className="h-4 w-4 text-brand" aria-hidden="true" />
                 Document &amp; Workspace Exports
               </h2>
-              <span className="rounded-pill border border-border bg-surface-subtle px-2.5 py-0.5 text-[11px] font-semibold text-secondary">
+              <span className="rounded-pill border border-border bg-surface-subtle px-2.5 py-0.5 text-xs font-semibold text-secondary">
                 PDF • MD • JSON
               </span>
             </div>

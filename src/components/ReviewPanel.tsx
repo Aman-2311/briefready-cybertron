@@ -230,10 +230,10 @@ export function ReviewPanel({
       <div className="space-y-2 text-left">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <StatusChip item={item} />
-          <span className="type-label text-muted">{item.category}</span>
+          <span className="type-small capitalize text-muted">{item.category}</span>
         </div>
 
-        <p className="type-body max-w-[72ch] font-medium text-ink">
+        <p className="max-w-[72ch] text-base font-semibold text-ink">
           {item.label}
         </p>
 

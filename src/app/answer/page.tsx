@@ -93,9 +93,9 @@ export default function ClientAnswerPage() {
   }
 
   return (
-    <main className="mx-auto min-h-screen max-w-xl px-4 py-6 pb-20">
+    <main className="mx-auto min-h-screen max-w-xl [overflow-wrap:anywhere] px-4 py-6 pb-20">
       <header className="mb-6">
-        <p className="text-xs font-semibold uppercase tracking-wide text-neutral-500">
+        <p className="text-xs font-semibold uppercase tracking-wide text-neutral-600">
           {payload.from ? `Questions from ${payload.from}` : "Project Questions"}
         </p>
         <h1 className="mt-1 text-xl font-bold text-neutral-900">
@@ -114,7 +114,7 @@ export default function ClientAnswerPage() {
               key={item.n}
               className="rounded-2xl border border-neutral-200 bg-white p-4 shadow-sm"
             >
-              <fieldset>
+              <fieldset className="min-w-0">
                 <legend className="text-base font-semibold text-neutral-900">
                   {item.n}. {item.q}
                 </legend>
@@ -131,8 +131,8 @@ export default function ClientAnswerPage() {
                         htmlFor={inputId}
                         className={`flex min-h-[44px] cursor-pointer items-center gap-3 rounded-xl border px-3 py-2.5 text-sm transition ${
                           isChecked
-                            ? "border-neutral-900 bg-neutral-100 font-medium text-neutral-950"
-                            : "border-neutral-200 bg-white text-neutral-800 hover:bg-neutral-50"
+                            ? "border-neutral-900 ring-1 ring-neutral-900 bg-neutral-100 font-medium text-neutral-950"
+                            : "border-neutral-400 bg-white text-neutral-800 hover:bg-neutral-50"
                         }`}
                       >
                         <input
@@ -176,7 +176,7 @@ export default function ClientAnswerPage() {
                     }))
                   }
                   placeholder="Add any extra detail (optional)"
-                  className="mt-1 min-h-[44px] w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm text-neutral-900 placeholder:text-neutral-400 focus:border-neutral-900 focus:outline-none"
+                  className="mt-1 min-h-[44px] w-full rounded-xl border border-neutral-500 bg-white px-3 py-2 text-base text-neutral-900 placeholder:text-neutral-600 focus:border-neutral-900"
                 />
               </div>
             </section>
@@ -197,7 +197,7 @@ export default function ClientAnswerPage() {
             href={whatsappUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex min-h-[44px] flex-1 items-center justify-center rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700"
+            className="flex min-h-[44px] flex-1 items-center justify-center rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800"
           >
             Send answers on WhatsApp
           </a>
