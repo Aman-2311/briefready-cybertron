@@ -1,8 +1,14 @@
 # Round 3 progress
 
-## D1 documentation preparation
+## F5.1 — Scope integrity and historical comparison repair
 
-Documentation was updated on `round3-dev` at HEAD `66a761792e3c7d42d2cc7d11f20dd40485e75ba7`. The verified F4.3 implementation commit is `66a761792e3c7d42d2cc7d11f20dd40485e75ba7`. F4.3 automated verification remains recorded as 212 tests across 22 files, with lint, TypeScript, production build and whitespace checks passing; this docs-only update did not rerun application checks. F4.1 and F4.2 were independently source-reviewed per the QA handoff; an independent source-review result for F4.3 is not recorded here. Independent live browser QA for the current development deployment is in progress, with no result or pass reported. Main reconciliation, production deployment and post-deployment verification remain release requirements. The existing README screenshots are older UI captures and were retained; see the report.
+Implemented locally on `round3-dev` at base HEAD `4577fbd` (full HEAD `4577fbdb1e63056327b086f735be2ac2c5d72065`); changes are uncommitted. Consolidated a single verified website page list into the website deliverable, updated the current `Specific pages` answer only after an exactly verified page removal while preserving its source quote and ID, and refreshed only a still-generated brief summary from the effective deliverable list. Added a narrow written/numeric website page-count comparator that treats the V2→V3 Kothrud reduction as one modified deliverable with no scope-creep warning; unrelated sites and ambiguous page lists remain separate. Existing V1/V2 snapshots remain unchanged.
+
+Verification: `npm test` passed 217 tests across 22 files; lint, TypeScript, production build and `git diff --check` passed. Vitest emitted the existing Vite config-loader warning. Automated checks cover the V1/V2/V3 scope sequence, manual summary preservation, current page evidence, copy/Markdown and standard PDF data. No browser was used for F5.1; live rendering is not established by these tests. Independent live browser QA remains in progress against the QA baseline without a reported pass; the baseline does not contain the uncommitted F5.1 changes. No staging, commit, push, merge or deployment was performed. See `ROUND3_REPORT.md` for details and limits.
+
+## D1 documentation preparation (historical baseline)
+
+The earlier documentation-only update was prepared on `round3-dev` at HEAD `66a761792e3c7d42d2cc7d11f20dd40485e75ba7`. F4.3 automated verification remains recorded as 212 tests across 22 files, with lint, TypeScript, production build and whitespace checks passing; the D1 docs-only update did not rerun application checks. F4.1 and F4.2 were independently source-reviewed per the QA handoff; an independent source-review result for F4.3 was not recorded. Independent live browser QA was in progress with no result or pass reported. Main reconciliation, production deployment and post-deployment verification remained release requirements. The existing README screenshots were retained; see the report.
 
 ## QA repair batch F4.3 - BUG-13
 

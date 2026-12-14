@@ -85,6 +85,34 @@ function tokenSimilarity(a: string, b: string): number {
   return union === 0 ? 0 : overlap / union;
 }
 
+const pageCountWords: Record<string, number> = {
+  one: 1, two: 2, three: 3, four: 4, five: 5,
+  six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
+};
+
+function websitePageDescriptor(value: string) {
+  const match = value.match(/\b(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten)[ -]+pages?\s+(website|site)\b/i);
+  if (!match) return undefined;
+  const count = Number(match[1]) || pageCountWords[match[1].toLowerCase()];
+  if (!count || count < 2 || count > 10) return undefined;
+  const identity = normalizeToken(value.replace(/\([^)]*\)/g, " ")
+    .replace(new RegExp(`\\b(?:${match[1]})(?:[- ]+)pages?\\s+(?:website|site)\\b`, "i"), match[2].toLowerCase()));
+  return { count, identity };
+}
+
+function pageListFromEvidence(value: string, expectedCount: number) {
+  const lists = new Map<string, string[]>();
+  for (const line of value.split(/[.!?;\n]/)) {
+    const list = line.split(/(?:\bpages?\b|\bwebsite\b|\bincluding\b|\binclude\b|\bwith\b)\s*(?:are|with|include)?\s*[:–—-]?\s*|:/i).pop()!
+      .replace(/^\s*\(|\)\s*$/g, "");
+    const names = list.trim().split(/\s*,\s*(?:and\s+)?|\s+and\s+/i).map(name => name.trim());
+    if (names.length !== expectedCount || new Set(names.map(normalizeToken)).size !== expectedCount ||
+        names.some(name => !/^[\p{L}\p{M}][\p{L}\p{M} &-]{0,38}$/u.test(name))) continue;
+    lists.set(names.map(normalizeToken).join("|"), names);
+  }
+  return lists.size === 1 ? [...lists.values()][0] : [];
+}
+
 function matchListChanges(
   prevList: string[],
   nextList: string[],
@@ -107,6 +135,39 @@ function matchListChanges(
       usedNext.add(nIdx);
     }
   });
+
+  // A page-count edit is a scoped website modification only when both full
+  // snapshots contain exactly one count-qualified website deliverable and
+  // the descriptive site identity stays the same. This avoids pairing
+  // unrelated additions through a lower general similarity threshold.
+  if (area === "Deliverable") {
+    const previousSites = prevList.flatMap((value, index) => {
+      const descriptor = websitePageDescriptor(value);
+      return descriptor ? [{ index, value, ...descriptor }] : [];
+    });
+    const nextSites = nextList.flatMap((value, index) => {
+      const descriptor = websitePageDescriptor(value);
+      return descriptor ? [{ index, value, ...descriptor }] : [];
+    });
+    if (previousSites.length === 1 && nextSites.length === 1) {
+      const previous = previousSites[0];
+      const next = nextSites[0];
+      if (!usedPrev.has(previous.index) && !usedNext.has(next.index) &&
+          previous.count !== next.count && previous.identity === next.identity) {
+        usedPrev.add(previous.index);
+        usedNext.add(next.index);
+        entries.push({
+          id: `${area}-mod-${previous.index}-${next.index}-${next.value.slice(0, 12)}`,
+          kind: "modified",
+          area,
+          summary: `${area} updated`,
+          previousValue: previous.value,
+          currentValue: next.value,
+          isPotentialScopeCreep: creepingWhenAdded && next.count > previous.count,
+        });
+      }
+    }
+  }
 
   // 2. Similar items treated as MODIFIED
   nextList.forEach((nextVal, nIdx) => {
@@ -188,6 +249,21 @@ function matchesField(item: AuditItem | undefined, value?: string) {
     .some(candidate => resolved(candidate) === resolved(value));
 }
 
+function websitePageEvidenceChange(old: AuditItem | undefined, item: AuditItem | undefined,
+  changes: ScopeChangeEntry[]) {
+  if (!old || !item || normalizeToken(old.label) !== "specific pages" ||
+      normalizeToken(item.label) !== "specific pages") return false;
+  const deliverable = changes.find(change => change.area === "Deliverable" && change.kind === "modified" &&
+    change.previousValue && change.currentValue);
+  if (!deliverable) return false;
+  const previousSite = websitePageDescriptor(deliverable.previousValue!);
+  const currentSite = websitePageDescriptor(deliverable.currentValue!);
+  if (!previousSite || !currentSite || previousSite.identity !== currentSite.identity) return false;
+  const before = pageListFromEvidence(confirmedValue(old), previousSite.count);
+  const after = pageListFromEvidence(confirmedValue(item), currentSite.count);
+  return before.length === previousSite.count && after.length === currentSite.count;
+}
+
 function compareRequirements(previous: BriefSnapshot, current: BriefSnapshot, changes: ScopeChangeEntry[]) {
   const remaining = previous.items.filter(item => !isExplicitExclusion(item));
   const next = current.items.filter(item => !isExplicitExclusion(item));
@@ -201,6 +277,11 @@ function compareRequirements(previous: BriefSnapshot, current: BriefSnapshot, ch
         (!exact || resolved(confirmedValue(old)) === resolved(confirmedValue(item))));
       const old = candidates.find(candidate => candidate.id === item.id) ?? candidates[0];
       if (!old) continue;
+      if (websitePageEvidenceChange(old, item, changes)) {
+        remaining.splice(remaining.indexOf(old), 1);
+        next.splice(next.indexOf(item), 1);
+        continue;
+      }
       pairs.push([old, item]);
       remaining.splice(remaining.indexOf(old), 1);
       next.splice(next.indexOf(item), 1);

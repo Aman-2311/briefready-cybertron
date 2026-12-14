@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { createHash } from "node:crypto";
-import { AuditResultSchema } from "../schema";
+import { AuditResultSchema, type AuditItem } from "../schema";
+import { buildBriefDraft } from "../brief";
+import { buildStandardBriefPdfDoc } from "../pdfExport";
+import { formatBriefAsText } from "../../components/BriefEditor";
 import { analyzeFollowUp } from "../scopeAnalysis";
 import { generateWithFailover } from "../llm";
 import { fingerprint } from "../scopeContract";
@@ -34,6 +37,28 @@ function fixture(exclusion = "No online payments in V1", originalText = "Website
   p.deliverableCompletion = [true, false];
   p.decisions.push({ questionId: "custom", source: "Entered by me after a call", answer: "Blue", date: "2026-12-01" });
   return confirmBaseline(p);
+}
+function kothrudFixture() {
+  const pageQuote = "Pages: Home, Bikes, Repairs, About and Contact";
+  const originalText = "We need a five-page website for Kothrud Cycles. " + pageQuote +
+    ". Customers should book repairs through WhatsApp. No online payments in V1. Budget is INR 45,000. " +
+    "Deadline is 15 February 2027. We will provide all photos. Include two revision rounds.";
+  const base = { status: "Confirmed" as const, start: null, end: null, confidence: "high" as const,
+    note: null, why: "Verified client evidence." };
+  const items = [
+    { ...base, id: "site", category: "deliverable", label: "Five-page website", quote: "Five-page website for Kothrud Cycles." },
+    { ...base, id: "pages", category: "deliverable", label: "Specific pages", quote: pageQuote },
+    { ...base, id: "booking", category: "feature", label: "WhatsApp repair booking", quote: "Customers should book repairs through WhatsApp." },
+    { ...base, id: "payments", category: "feature", label: "Online payments", quote: "No online payments in V1." },
+    { ...base, id: "budget", category: "constraint", label: "Project budget", quote: "INR 45,000" },
+    { ...base, id: "deadline", category: "date", label: "Project deadline", quote: "15 February 2027" },
+    { ...base, id: "photos", category: "responsibility", label: "Client will provide photos", quote: "We will provide all photos." },
+    { ...base, id: "revisions", category: "constraint", label: "Revision limit", quote: "Two revision rounds." },
+    { ...base, id: "client-context", category: "context", label: "Business name and context", quote: "Kothrud Cycles is a neighborhood bicycle shop." },
+  ] satisfies AuditItem[];
+  const result = AuditResultSchema.parse({ originalText, projectType: "website", mode: "gemini", warning: null,
+    questions: [], items, brief: buildBriefDraft("website", items) });
+  return confirmBaseline(newProjectRecord(result, "Kothrud Cycles"));
 }
 async function proposed(p = fixture(), text = message, requests: unknown[] = [payment, price]) {
   vi.mocked(generateWithFailover).mockResolvedValueOnce({ mode: "gemini", warning: null, extraction: { requests } });
@@ -218,6 +243,73 @@ describe("scope review and approval", () => {
     expect(versionLabel(v2, true)).toContain("Unsaved");
     await expect(approve(v2, a.proposalId, approval)).rejects.toThrow();
     expect(() => updateSavedBrief(p.id, next, storage, saved)).toThrow();
+  });
+
+  it("keeps the Kothrud website scope and summaries coherent across V1, V2, and V3", async () => {
+    const v1 = kothrudFixture();
+    expect(v1.result.brief.confirmedDeliverables).toEqual([
+      "Five-page website (Home, Bikes, Repairs, About, Contact)",
+      "WhatsApp repair booking",
+    ]);
+    expect(v1.result.brief.summary).toContain("Kothrud Cycles is a neighborhood bicycle shop.");
+    expect(v1.result.brief.summary).toContain("2 confirmed scope item(s)");
+    const originalV1 = structuredClone(v1.scopeVersions[0]);
+    const v2Message = "Add Razorpay payments, increase budget to INR 55,000 and keep the deadline unchanged.";
+    const v2Review = await proposed(v1, v2Message, [
+      payment,
+      { ...price, clause: 1, value: "INR 55,000" },
+    ]);
+    const v2 = await approve(v2Review, v2Review.proposals[0].proposalId, approval);
+    expect(v2.result.brief.confirmedDeliverables).toEqual([
+      "Five-page website (Home, Bikes, Repairs, About, Contact)",
+      "WhatsApp repair booking",
+      "Razorpay payments",
+    ]);
+    expect(v2.result.brief.summary).toContain("3 confirmed scope item(s)");
+    const copiedAndMarkdown = formatBriefAsText(v2.result.brief,
+      v2.result.brief.confirmedDeliverables.map((text, index) => ({ text, completed: v2.deliverableCompletion[index] })),
+      v2.exclusions, v2.notes, v2.result.questions);
+    expect(copiedAndMarkdown).toContain("Overview: " + v2.result.brief.summary);
+    expect(copiedAndMarkdown).toContain("Razorpay payments");
+    const standardPdf = buildStandardBriefPdfDoc({
+      projectTitle: "Kothrud Cycles Website", date: "2026-12-14", overviewSummary: v2.result.brief.summary,
+      confirmedDeliverables: v2.result.brief.confirmedDeliverables,
+    });
+    const standardPdfText = standardPdf.doc.internal.pages.flat().join("\n");
+    expect(standardPdfText).toContain("3 confirmed scope item\\(s\\)");
+    expect(standardPdfText.match(/Razorpay payments/g)).toHaveLength(1);
+    expect(v2.scopeVersions[0]).toEqual(originalV1);
+
+    const v3Message = "Remove the Bikes page from the website.";
+    const v3Review = await proposed(v2, v3Message, [
+      { ...payment, clause: 0, target: 0, kind: "removed", value: null },
+    ]);
+    const pageApproval = { ...approval, source: "Client's email (pasted)" };
+    const v3 = await approve(v3Review, v3Review.proposals[0].proposalId, pageApproval);
+    expect(v3.result.brief.confirmedDeliverables).toEqual([
+      "4-page website (Home, Repairs, About, Contact)",
+      "WhatsApp repair booking",
+      "Razorpay payments",
+    ]);
+    expect(v3.result.brief.summary).toContain("3 confirmed scope item(s)");
+    expect(v3.result.brief.confirmedDeliverables.filter(value => /Razorpay/i.test(value))).toHaveLength(1);
+    const pageEvidence = v3.result.items.find(item => item.id === "pages");
+    expect(pageEvidence).toMatchObject({ status: "Confirmed by client reply", answer: "Home, Repairs, About, Contact",
+      quote: "Pages: Home, Bikes, Repairs, About and Contact", source: pageApproval.source, date: approval.date,
+      replyQuote: approval.evidence });
+    expect(scopeBaseline(v3).requirements.some(row => row.value.includes("Bikes"))).toBe(false);
+    expect(scopeBaseline(v3).requirements.filter(row => row.id.startsWith("page:")).map(row => row.value))
+      .toEqual(["Home page", "Repairs page", "About page", "Contact page"]);
+    expect(v3.scopeVersions[0]).toEqual(originalV1);
+    expect(v3.scopeVersions[1]).toEqual(v2.scopeVersions[1]);
+    expect(compareBriefSnapshots(v3.scopeVersions[1], v3.scopeVersions[2])).toMatchObject({
+      addedCount: 0, removedCount: 0, modifiedCount: 1, scopeCreepWarning: false,
+    });
+    expect(compareBriefSnapshots(v3.scopeVersions[1], v3.scopeVersions[2]).changes).toEqual([
+      expect.objectContaining({ area: "Deliverable", kind: "modified",
+        previousValue: "Five-page website (Home, Bikes, Repairs, About, Contact)",
+        currentValue: "4-page website (Home, Repairs, About, Contact)" }),
+    ]);
   });
 
   it("does not lift rejected exclusions or include them in the client request", async () => {

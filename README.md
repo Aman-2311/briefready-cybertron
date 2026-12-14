@@ -212,10 +212,10 @@ The workspace keeps the active saved project ID in a separate browser storage ke
 
 ## Testing and CI
 
-The latest implementation verification, recorded for F4.3 at commit `66a761792e3c7d42d2cc7d11f20dd40485e75ba7`, passed:
+The F5.1 working-tree verification, run on 2026-12-15 on `round3-dev` at base HEAD `4577fbd` (changes uncommitted), passed:
 
 ```text
-npm test           22 test files passed, 212 tests passed
+npm test           22 test files passed, 217 tests passed
 npm run lint       passed
 npx tsc --noEmit   passed
 npm run build      passed

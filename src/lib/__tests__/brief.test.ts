@@ -113,6 +113,34 @@ describe("Brief generation with client decisions", () => {
     expect(buildBriefDraft("website", items).openQuestions).toContain("Requirement 9");
   });
 
+  it("consolidates verified website pages without merging independent work", () => {
+    const brief = buildBriefDraft("website", [
+      makeItem({ id: "site", category: "deliverable", status: "Confirmed",
+        label: "Five-page website", quote: "A five-page website for Kothrud Cycles." }),
+      makeItem({ id: "pages", category: "deliverable", status: "Confirmed",
+        label: "Specific pages", quote: "A five-page website for Kothrud Cycles. Pages: Home, Bikes, Repairs, About and Contact" }),
+      makeItem({ id: "booking", category: "feature", status: "Confirmed", label: "WhatsApp repair booking" }),
+      makeItem({ id: "payments", category: "feature", status: "Confirmed", label: "Razorpay payments" }),
+    ]);
+    expect(brief.confirmedDeliverables).toEqual([
+      "Five-page website (Home, Bikes, Repairs, About, Contact)",
+      "WhatsApp repair booking",
+      "Razorpay payments",
+    ]);
+  });
+
+  it("keeps a page list separate when it cannot be tied to one website", () => {
+    const brief = buildBriefDraft("website", [
+      makeItem({ id: "site-one", category: "deliverable", status: "Confirmed", label: "Five-page website" }),
+      makeItem({ id: "site-two", category: "deliverable", status: "Confirmed", label: "Three-page website" }),
+      makeItem({ id: "pages", category: "deliverable", status: "Confirmed",
+        label: "Specific pages", quote: "Pages: Home, Bikes, Repairs, About and Contact" }),
+    ]);
+    expect(brief.confirmedDeliverables).toContain("Specific pages");
+    expect(brief.confirmedDeliverables).toContain("Five-page website");
+    expect(brief.confirmedDeliverables).toContain("Three-page website");
+  });
+
   it("includes confirmed client decisions in copied and Markdown brief text as their own section", () => {
     const brief = buildBriefDraft("website", []);
     const text = formatBriefAsText(brief, [], "", "", [], [

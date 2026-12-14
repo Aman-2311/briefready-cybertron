@@ -108,6 +108,29 @@ describe("full scope versions", () => {
     expect(compare(a, b).changes).toMatchObject([{ kind: "modified", isPotentialScopeCreep: true }]);
   });
 
+  it("matches written and numeric page-count edits once and distinguishes reductions from increases", () => {
+    const before = snapshot([], ["Five-page website", "WhatsApp repair booking"]);
+    const reduced = snapshot([], ["4-page website (Home, Repairs, About, Contact)", "WhatsApp repair booking"]);
+    expect(compare(before, reduced)).toMatchObject({
+      addedCount: 0, removedCount: 0, modifiedCount: 1, scopeCreepWarning: false,
+    });
+    expect(compare(before, reduced).changes).toMatchObject([{
+      area: "Deliverable", kind: "modified", previousValue: "Five-page website",
+      currentValue: "4-page website (Home, Repairs, About, Contact)",
+    }]);
+
+    const increased = snapshot([], ["6-page website (Home, Bikes, Repairs, About, Contact, Shop)", "WhatsApp repair booking"]);
+    expect(compare(before, increased)).toMatchObject({
+      addedCount: 0, removedCount: 0, modifiedCount: 1, scopeCreepWarning: true,
+    });
+  });
+
+  it("does not join count changes for differently named websites", () => {
+    const before = snapshot([], ["Kothrud Cycles Five-page website"]);
+    const current = snapshot([], ["Northside Bakery 4-page website"]);
+    expect(compare(before, current)).toMatchObject({ addedCount: 1, removedCount: 1, modifiedCount: 0 });
+  });
+
   it("reports a reversal even if the saved exclusion is still present", () => {
     const a = { ...snapshot(), exclusions: "No payment integration" };
     const b = { ...snapshot([item("Razorpay integration")]), exclusions: a.exclusions };

@@ -5,13 +5,53 @@ import { blocked, clausesOf, pageRequest, pageTarget, websitePages } from "./sco
 import { evidenceField } from "./briefFields";
 import { isExplicitExclusion } from "./exclusions";
 import { projectDeliverables, type SavedBriefEntry as Project } from "./workspaceStore";
-import type { AuditItem } from "./schema";
+import { replySourceSchema, type AuditItem } from "./schema";
+import { buildBriefDraft, buildBriefSummary } from "./brief";
 
 export const versionOf = (p: Project) => Math.max(0, ...p.scopeVersions.map(v => v.version));
 const exclusions = (p: Project) => p.exclusions.split(/[\n;]/).map(s => s.trim()).filter(Boolean);
 const revision = /\b(revisions?|rounds? of edits|edit limit)\b|रिवीजन|दुरुस्ती/i;
 const confirmed = (i: AuditItem) => i.status === "Confirmed" || i.status === "Confirmed by client reply";
 const same = (a: string, b: string) => normalizeToken(a) === normalizeToken(b);
+
+function reconcileApprovedPageList(
+  project: Project,
+  pageChange: Proposal["changes"][number],
+  previousRows: Row[],
+  nextNames: string[],
+  approval: Approval
+) {
+  if (!pageChange.baselineId?.startsWith("page:")) return;
+  const parentId = pageChange.baselineId.split(":")[1];
+  const previousNames = previousRows
+    .filter(row => row.id.startsWith(`page:${parentId}:`))
+    .map(row => row.value.replace(/\s+page$/i, ""));
+  const removedName = pageChange.previousValue?.replace(/\s+page$/i, "");
+  if (!removedName || previousNames.length !== nextNames.length + 1 ||
+      previousNames.filter(name => !same(name, removedName)).length !== nextNames.length ||
+      !previousNames.filter(name => !same(name, removedName)).every(name => nextNames.some(next => same(name, next)))) return;
+
+  const candidates = project.result.items.filter(item =>
+    confirmed(item) && /^specific pages?$/i.test(item.label.trim()));
+  const matching = candidates.filter(item => {
+    const source = item.answer?.trim() || item.quote?.trim() || "";
+    const sourceNames = websitePages(`${previousNames.length}-page website`, [source]);
+    return sourceNames.length === previousNames.length &&
+      sourceNames.every(name => previousNames.some(previous => same(name, previous)));
+  });
+  if (matching.length !== 1) return;
+
+  const [target] = matching;
+  const replySource = replySourceSchema.safeParse(approval.source);
+  project.result.items = project.result.items.map(item => item.id === target.id ? {
+    ...item,
+    status: "Confirmed by client reply",
+    answer: nextNames.join(", "),
+    source: replySource.success ? replySource.data : undefined,
+    date: approval.date,
+    replyQuote: approval.evidence,
+  } : item);
+}
 
 export function scopeBaseline(p: Project) {
   const { brief, items, questions } = p.result;
@@ -208,6 +248,7 @@ export async function approve(p: Project, id: string, input: Approval): Promise<
       changes.some(c => c.kind === "unclear" || c.kind === "unchanged"))
     throw new Error("Review every change and accept only clear requests.");
 
+  const previousGeneratedSummary = buildBriefDraft(p.result.projectType, p.result.items).summary;
   const next = structuredClone(p);
   const { brief } = next.result;
   const work = projectDeliverables(next);
@@ -313,6 +354,16 @@ export async function approve(p: Project, id: string, input: Approval): Promise<
   next.deliverableCompletion = remaining.map(row => row.completed);
   brief.confirmedDeliverables = remaining.map(row => row.text);
   brief.clientResponsibilities = owners.filter((_, i) => !removedOwners.has(i));
+  const pageRemoval = changes.find(change => change.baselineId?.startsWith("page:") && change.kind === "removed");
+  if (pageRemoval) {
+    const website = brief.confirmedDeliverables.find(value => /\bwebsite\b/i.test(value));
+    const nextNames = website ? websitePages(website, []) : [];
+    if (nextNames.length) reconcileApprovedPageList(next, pageRemoval, rows, nextNames, approval);
+  }
+  if (brief.summary === previousGeneratedSummary) {
+    brief.summary = buildBriefSummary(next.result.projectType, next.result.items,
+      brief.confirmedDeliverables, brief.openQuestions);
+  }
   if (changes.some(c => c.reversedExclusion || c.area === "exclusion")) next.exclusions = excluded.filter(Boolean).join("\n");
   next.scopeVersions = createNextSnapshot(p.scopeVersions, snapshot(next, "Client-approved changes"));
   next.proposals = [{ ...a, approval: { ...approval, request: requestText(a), version: versionOf(next) } }, ...rest];
