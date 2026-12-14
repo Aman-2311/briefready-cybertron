@@ -1,3 +1,4 @@
+import { deriveExclusions, isExplicitExclusion } from "./exclusions";
 import type { AuditItem, BriefDraft } from "./schema";
 
 export interface DeliverableSnapshotItem {
@@ -24,6 +25,7 @@ export type ScopeChangeArea =
   | "Timeline"
   | "Budget"
   | "Responsibility"
+  | "Exclusion"
   | "Audit Requirement";
 
 export interface ScopeChangeEntry {
@@ -33,6 +35,9 @@ export interface ScopeChangeEntry {
   summary: string;
   previousValue?: string;
   currentValue?: string;
+  previousEvidence?: AuditItem;
+  currentEvidence?: AuditItem;
+  reversedExclusion?: string;
   isPotentialScopeCreep: boolean;
 }
 
@@ -47,11 +52,24 @@ export interface ScopeDiffReport {
 }
 
 function normalizeToken(value: string): string {
-  return value
-    .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
+  return value.normalize("NFKC").toLowerCase()
+    .replace(/[\u200c\u200d]/g, "")
+    .replace(/[०-९]/g, digit => String(digit.charCodeAt(0) - 0x966))
+    .replace(/(\d),(?=\d{3}\b|\d{2},)/g, "$1")
+    .replace(/₹|\b(?:inr|rs)\.?(?=\s|\d|$)/g, " inr ")
+    .replace(/(\p{Sc})/gu, " $1 ")
+    .replace(/(?<!\d)[./-]|[./-](?!\d)|[^\p{L}\p{M}\p{N}\p{Sc}%+./-]/gu, " ")
+    .replace(/\s+/g, " ").trim();
+}
+
+function resolved(value = "") {
+  const key = normalizeToken(value);
+  return /^(?:to be confirmed|to be decided|tbc|tbd|not sure|unknown|pending confirmation)$/.test(key)
+    ? "" : key;
+}
+
+function unique(values: string[]) {
+  return [...new Map(values.filter(v => resolved(v)).map(v => [resolved(v), v])).values()];
 }
 
 function tokenSimilarity(a: string, b: string): number {
@@ -99,7 +117,11 @@ function matchListChanges(
 
     prevList.forEach((prevVal, pIdx) => {
       if (usedPrev.has(pIdx) || !prevVal.trim()) return;
-      const score = tokenSimilarity(prevVal, nextVal);
+      const sharedLabel = prevVal.includes(":") && nextVal.includes(":") &&
+        normalizeToken(prevVal.split(":")[0]) === normalizeToken(nextVal.split(":")[0]);
+      const sameQuantityField = /\d/.test(normalizeToken(prevVal)) &&
+        normalizeToken(prevVal).replace(/\d+/g, "#") === normalizeToken(nextVal).replace(/\d+/g, "#");
+      const score = sharedLabel || sameQuantityField ? 1 : tokenSimilarity(prevVal, nextVal);
       if (score >= 0.45 && score > bestScore) {
         bestScore = score;
         bestIdx = pIdx;
@@ -117,7 +139,8 @@ function matchListChanges(
         summary: `${area} updated`,
         previousValue: prevVal,
         currentValue: nextVal,
-        isPotentialScopeCreep: creepingWhenAdded,
+        isPotentialScopeCreep: creepingWhenAdded && Number(normalizeToken(nextVal).match(/\d+/)?.[0]) >
+          Number(normalizeToken(prevVal).match(/\d+/)?.[0]),
       });
     }
   });
@@ -151,118 +174,158 @@ function matchListChanges(
   return entries;
 }
 
+function confirmedValue(item?: AuditItem) {
+  if (!item || item.status === "Missing" || item.status === "Unclear") return "";
+  if (item.status === "Confirmed by client reply" && !item.answer?.trim()) return "";
+  const value = item.answer?.trim() || item.quote?.trim() || item.label;
+  return resolved(value) ? value : "";
+}
+
+function matchesField(item: AuditItem | undefined, value?: string) {
+  if (!item || !value) return false;
+  const answer = confirmedValue(item);
+  return [item.label, answer, `${item.label}: ${answer}`]
+    .some(candidate => resolved(candidate) === resolved(value));
+}
+
+function compareRequirements(previous: BriefSnapshot, current: BriefSnapshot, changes: ScopeChangeEntry[]) {
+  const remaining = previous.items.filter(item => !isExplicitExclusion(item));
+  const next = current.items.filter(item => !isExplicitExclusion(item));
+  const pairs: [AuditItem | undefined, AuditItem | undefined][] = [];
+  // Match repeated labels by value before pairing edited values. Analysis IDs
+  // may be regenerated, so never match unrelated labels by position.
+  for (const exact of [true, false]) {
+    for (const item of [...next]) {
+      const candidates = remaining.filter(old =>
+        old.category === item.category && normalizeToken(old.label) === normalizeToken(item.label) &&
+        (!exact || resolved(confirmedValue(old)) === resolved(confirmedValue(item))));
+      const old = candidates.find(candidate => candidate.id === item.id) ?? candidates[0];
+      if (!old) continue;
+      pairs.push([old, item]);
+      remaining.splice(remaining.indexOf(old), 1);
+      next.splice(next.indexOf(item), 1);
+    }
+  }
+  for (const item of next) pairs.push([undefined, item]);
+  for (const old of remaining) pairs.push([old, undefined]);
+
+  for (const [old, item] of pairs) {
+    const before = confirmedValue(old);
+    const after = confirmedValue(item);
+    const requirement = item ?? old!;
+    const feature = ["feature", "deliverable"].includes(requirement.category);
+    const clarification = Boolean(old && !before && after);
+    const related = changes.find(change => {
+      if (change.area === "Exclusion" || change.area === "Audit Requirement") return false;
+      if (change.area === "Deliverable" && !feature) return false;
+      if (change.area === "Responsibility" && requirement.category !== "responsibility") return false;
+      if (change.area === "Budget" && requirement.category !== "constraint") return false;
+      if (change.area === "Timeline" && requirement.category !== "date") return false;
+      // A list edit may span two differently labelled audit rows.
+      if (!old) return matchesField(item, change.currentValue);
+      if (!item) return matchesField(old, change.previousValue);
+      return (after ? matchesField(item, change.currentValue) : !resolved(change.currentValue)) &&
+        (before ? matchesField(old, change.previousValue) : !resolved(change.previousValue));
+    });
+    if (related) {
+      if (old && item && ((!after && before) ||
+          (before && resolved(before) === resolved(after) && old.status !== item.status))) {
+        changes.splice(changes.indexOf(related), 1);
+        continue;
+      }
+      if (old) related.previousEvidence = { ...old };
+      if (item) related.currentEvidence = { ...item };
+      if (clarification || (old && item && resolved(before) === resolved(after))) {
+        related.isPotentialScopeCreep = false;
+      }
+      continue;
+    }
+    if (resolved(before) === resolved(after) || (item && !after)) continue;
+    const kind = !before ? "added" : !after ? "removed" : "modified";
+    changes.push({
+      id: `requirement-${changes.length}`, area: "Audit Requirement", kind,
+      summary: `${requirement.label} ${clarification ? "clarified" : kind}`,
+      previousValue: before || undefined, currentValue: after || undefined,
+      previousEvidence: old && { ...old }, currentEvidence: item && { ...item },
+      isPotentialScopeCreep: feature && !old && Boolean(after),
+    });
+  }
+}
+
+function exclusionSubject(text: string) {
+  return normalizeToken(text)
+    .replace(/^(?:no|without|excluded|out of scope|do not include) /, "")
+    .replace(/ (?:in |for )?v\d+$/, "")
+    .replace(/ (?:is |are )?(?:not included|not required|out of scope|excluded)$/, "")
+    .trim();
+}
+
+function reverses(exclusion: string, requested: string) {
+  const subject = exclusionSubject(exclusion);
+  const value = normalizeToken(requested);
+  if (!subject || /\b(?:no|without|excluded|not)\b/.test(value)) return false;
+  if (value === subject || (` ${value} `).includes(` ${subject} `)) return true;
+  // A named gateway may replace a generic online payment exclusion.
+  return /^(?:online )?payments?(?: gateway| integration)?$/.test(subject) &&
+    /\b(?:payments?|razorpay|stripe|paypal)\b/.test(value) &&
+    !/\b(?:offline|cash|terms|schedule)\b/.test(value);
+}
+
+function compareExclusions(previous: BriefSnapshot, current: BriefSnapshot, changes: ScopeChangeEntry[]) {
+  const list = (snapshot: BriefSnapshot) =>
+    unique((snapshot.exclusions ?? deriveExclusions(snapshot.items)).split(/[\n;]/));
+  const before = list(previous);
+  const edits = matchListChanges(before, list(current), "Exclusion", false);
+  for (const exclusion of before) {
+    const request = changes.find(change =>
+      (change.area === "Deliverable" || (change.area === "Audit Requirement" &&
+        ["feature", "deliverable", "constraint"].includes(change.currentEvidence?.category ?? ""))) &&
+      change.currentValue && reverses(exclusion, change.currentValue) &&
+      !(change.previousValue && reverses(exclusion, change.previousValue)));
+    if (!request) continue;
+    request.reversedExclusion = exclusion;
+    const evidence = previous.items.find(item => item.quote?.trim() === exclusion);
+    if (evidence && !request.previousEvidence) request.previousEvidence = { ...evidence };
+    request.summary += ` — reverses exclusion: ${exclusion}`;
+    request.isPotentialScopeCreep = true;
+    const index = edits.findIndex(edit => edit.kind === "removed" && edit.previousValue === exclusion);
+    if (index >= 0) edits.splice(index, 1);
+  }
+  changes.push(...edits);
+}
+
+// Both inputs must be complete versions. Partial messages need reconciliation
+// before they can establish removals and are never parsed from sourceText here.
 export function compareBriefSnapshots(
   previous: BriefSnapshot,
   current: BriefSnapshot
 ): ScopeDiffReport {
   const changes: ScopeChangeEntry[] = [];
-
-  // Timeline comparison
-  const prevTimeline = (previous.brief.timeline || "").trim();
-  const nextTimeline = (current.brief.timeline || "").trim();
-  if (normalizeToken(prevTimeline) !== normalizeToken(nextTimeline)) {
-    if (!prevTimeline && nextTimeline) {
-      changes.push({
-        id: "timeline-added",
-        kind: "added",
-        area: "Timeline",
-        summary: "Delivery timeline specified",
-        currentValue: nextTimeline,
-        isPotentialScopeCreep: false,
-      });
-    } else if (prevTimeline && !nextTimeline) {
-      changes.push({
-        id: "timeline-removed",
-        kind: "removed",
-        area: "Timeline",
-        summary: "Delivery timeline cleared",
-        previousValue: prevTimeline,
-        isPotentialScopeCreep: false,
-      });
-    } else {
-      changes.push({
-        id: "timeline-modified",
-        kind: "modified",
-        area: "Timeline",
-        summary: "Delivery timeline changed",
-        previousValue: prevTimeline,
-        currentValue: nextTimeline,
-        isPotentialScopeCreep: true,
-      });
-    }
+  for (const field of ["budget", "timeline"] as const) {
+    const before = previous.brief[field]?.trim();
+    const after = current.brief[field]?.trim();
+    if (resolved(before) === resolved(after)) continue;
+    const kind = !resolved(before) ? "added" : !resolved(after) ? "removed" : "modified";
+    const area = field === "budget" ? "Budget" : "Timeline";
+    changes.push({
+      id: `${field}-${kind}`, area, kind, summary: `${area} ${kind}`,
+      previousValue: before, currentValue: after, isPotentialScopeCreep: false,
+    });
   }
 
-  // Budget comparison
-  const prevBudget = (previous.brief.budget || "").trim();
-  const nextBudget = (current.brief.budget || "").trim();
-  if (normalizeToken(prevBudget) !== normalizeToken(nextBudget)) {
-    if (!prevBudget && nextBudget) {
-      changes.push({
-        id: "budget-added",
-        kind: "added",
-        area: "Budget",
-        summary: "Budget specified",
-        currentValue: nextBudget,
-        isPotentialScopeCreep: false,
-      });
-    } else if (prevBudget && !nextBudget) {
-      changes.push({
-        id: "budget-removed",
-        kind: "removed",
-        area: "Budget",
-        summary: "Budget removed",
-        previousValue: prevBudget,
-        isPotentialScopeCreep: false,
-      });
-    } else {
-      changes.push({
-        id: "budget-modified",
-        kind: "modified",
-        area: "Budget",
-        summary: "Budget changed",
-        previousValue: prevBudget,
-        currentValue: nextBudget,
-        isPotentialScopeCreep: false,
-      });
+  const deliverables = (version: BriefSnapshot) => unique(version.deliverables.map(row => row.text));
+  const additions = matchListChanges(deliverables(previous), deliverables(current), "Deliverable", true);
+  const pending = previous.deliverables.some(row => row.text.trim() && !resolved(row.text));
+  if (pending && additions.filter(change => change.kind === "added").length === 1) {
+    for (const change of additions) {
+      if (change.kind === "added") change.isPotentialScopeCreep = false;
     }
   }
-
-  // Deliverables comparison
-  changes.push(
-    ...matchListChanges(
-      previous.deliverables.map((d) => d.text),
-      current.deliverables.map((d) => d.text),
-      "Deliverable",
-      true
-    )
-  );
-
-  // Responsibilities comparison
-  changes.push(
-    ...matchListChanges(
-      previous.brief.clientResponsibilities ?? [],
-      current.brief.clientResponsibilities ?? [],
-      "Responsibility",
-      false
-    )
-  );
-
-  // Confirmed/Unclear audit requirements comparison
-  const prevReqLabels = previous.items
-    .filter((i) => i.status === "Confirmed" || i.status === "Unclear")
-    .map((i) => `${i.label} (${i.status})`);
-  const nextReqLabels = current.items
-    .filter((i) => i.status === "Confirmed" || i.status === "Unclear")
-    .map((i) => `${i.label} (${i.status})`);
-
-  changes.push(
-    ...matchListChanges(
-      prevReqLabels,
-      nextReqLabels,
-      "Audit Requirement",
-      true
-    )
-  );
+  changes.push(...additions);
+  changes.push(...matchListChanges(unique(previous.brief.clientResponsibilities),
+    unique(current.brief.clientResponsibilities), "Responsibility", false));
+  compareRequirements(previous, current, changes);
+  compareExclusions(previous, current, changes);
 
   const addedCount = changes.filter((c) => c.kind === "added").length;
   const removedCount = changes.filter((c) => c.kind === "removed").length;
@@ -293,7 +356,7 @@ export function createNextSnapshot(
       : Math.max(...existingVersions.map((v) => v.version)) + 1;
 
   const snapshot: BriefSnapshot = {
-    ...input,
+    ...structuredClone(input),
     version: nextVersionNumber,
     createdAt: new Date().toISOString(),
   };

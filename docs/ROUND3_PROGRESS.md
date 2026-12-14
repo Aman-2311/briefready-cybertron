@@ -1,5 +1,11 @@
 # Round 3 progress
 
+## S1 — Reliable scope comparison
+
+Implemented on `round3-dev` in `src/lib/scopeVersioning.ts` with regression coverage in `src/lib/__tests__/scopeVersioning.test.ts`. The Razorpay fixture produces one added deliverable carrying the exclusion reversal and one modified budget. The deadline stays unchanged and nothing is removed.
+
+All 81 tests passed across 10 files. Lint, TypeScript, production build and diff checks passed. Comparison requires complete versions. Partial follow-ups and approval remain separate tasks. See `docs/ROUND3_REPORT.md` for matching rules and limitations.
+
 ## Phase 1C.3 — Reliable question resolution and reply mapping
 
 Implemented on `round3-dev`. Persisted decisions determine unresolved questions. Outgoing formats save question snapshots and include their reference. Reply review uses the selected historical snapshot. Automated tests pass, with browser workflow verification pending. See the Phase 1C.3 report below for details.

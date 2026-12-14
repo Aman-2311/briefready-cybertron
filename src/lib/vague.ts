@@ -192,8 +192,8 @@ const VAGUE_LEXICON: VagueRule[] = [
   {
     term: "fast",
     category: "constraint",
-    reason: "'Fast' could mean page-load speed or delivery timeline — clarify measurable expectations.",
-    linkedDecisionKey: "deadline",
+    reason: "'Fast' could describe performance or delivery speed. Clarify the intended meaning.",
+    linkedDecisionKey: "performance_expectations",
   },
   {
     term: "secure",

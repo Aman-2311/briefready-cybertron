@@ -1,5 +1,26 @@
 # Round 3 engineering report
 
+## S1 — Reliable scope comparison
+
+Changed `src/lib/scopeVersioning.ts`, added `src/lib/__tests__/scopeVersioning.test.ts` and updated `docs/ROUND3_PROGRESS.md` and `docs/ROUND3_REPORT.md`.
+
+### Comparison decisions
+
+- Compare complete structured versions only. Ignore source text, completion flags and ordering. Clone new snapshot inputs to isolate history from subsequent editor changes. Existing snapshot fields and panel counts remain compatible.
+- Normalize Unicode letters and marks, Devanagari digits, amount grouping and rupee notation while keeping decimal separators and distinct currencies. Retain original display values.
+- Match audit rows by category and normalized label, preferring unchanged values. Use answers, then evidence quotes, then labels. Attach copies of matched audit rows to field changes so reply details remain available without adding another event. Missing legacy exclusions fall back to explicit audit exclusions.
+- Treat unresolved values as unknown. A clarification, status transition or date edit alone does not trigger a warning. A requested deliverable that reverses an exclusion carries the reversal in its summary and metadata. Removing exclusion text alone does not establish new work. No changes are approved automatically.
+
+### Verification
+
+The five-page website and WhatsApp booking remain in both versions. Adding Razorpay reverses the V1 online payment exclusion and raises a warning. The budget changes from INR 45,000 to INR 55,000. The 15 February 2027 deadline stays unchanged. Totals are one addition, one modification and zero removals.
+
+`npm test` passed 81 tests in 10 files, including 16 S1 cases. Vite warned about future native config loading. `npm run lint`, `npx tsc --noEmit`, `npm run build` and `git diff --check` passed. Browser interaction was not tested.
+
+### Remaining limitations
+
+Callers must supply complete snapshots. The stored format cannot distinguish an incomplete version from intentional omissions. Message reconciliation and approval remain separate work. List similarity, quantity increases and exclusion matching use heuristics. Different paraphrases, translations, mixed statements and unnamed gateways can be missed or mispaired. Unicode support does not translate text. Question-only decisions outside snapshot audit items are unavailable to the comparator.
+
 ## Phase 1C.3 — Reliable question resolution and reply mapping
 
 Changed `workspaceStore.ts`, `replyParser.ts`, `workspace/page.tsx`, `QuestionList.tsx`, `RecordReplyPanel.tsx`, `AnswerLinkModal.tsx`, and `engine.test.ts`, plus these progress documents.
