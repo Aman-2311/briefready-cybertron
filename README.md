@@ -55,7 +55,7 @@
 4. Run local vague-word, fact, project-type, tension, and checklist analysis.
 5. Try Gemini, then Groq, then deterministic rule-only analysis.
 6. Verify extracted quotes against the original request.
-7. Review ranked questions, client answers, and the editable brief.
+7. Switch freely between Requirements, Clarify, Changes and Brief. Inspect source evidence, share unanswered questions, record client replies and review proposed changes. Recording client approval with evidence creates a new scope version.
 8. Export the standard or agreed PDF, Markdown, or JSON backup.
 
 ```mermaid
@@ -95,10 +95,10 @@ flowchart LR
 | Text input | Accepts 3–5,000 characters. |
 | Voice input | Choose English (India) (`en-IN`), Hindi (`hi-IN`) or Marathi (`mr-IN`). Hinglish is best-effort. Stop recording before changing language and restarting. |
 | Screenshot reader | Accepts PNG, JPEG/JPG, and WEBP images up to 5 MB. |
-| Text/chat import | Accepts `.txt`, `.md`, and `.eml`; WhatsApp-style messages are consolidated chronologically. |
+| Text/chat import | Preview text PDFs, TXT, MD and EML in Workbench or Import & Export. Edit before submitting. |
 | WhatsApp copy | Formats up to 8 questions and adds “Not sure.” |
 | Client reply recording | Parses compact codes, full option text, conflicts, stale references, and unsure answers. |
-| Saved briefs and contacts | Stores validated records in browser localStorage; saved briefs are capped at 25. |
+| Saved briefs and contacts | Stores validated records in browser localStorage. Project backups preserve decisions, proposals, approvals and version history. |
 
 <details><summary>Input and client-reply details</summary>
 
@@ -112,8 +112,8 @@ The browser input adapters are in `src/components/PasteBox.tsx` and `src/compone
 |---|---|
 | Three themes | Provides Editorial, Minimal, and Dark; fresh workspace visits default to Minimal. |
 | Live Guide | Runs local hints after 20 characters with a 300 ms debounce. |
-| Focus mode | Hides workspace presentation chrome. |
-| Spotlight tour | Shows four guided steps for the workspace. |
+| Navigation | Workbench, Projects, Import & Export and Settings share the same layout across project stages. Search saved work and open client contacts in Projects. |
+| Workspace guide | Open Settings for themes, preferences and a short guide to the four project tabs. |
 | Loading and empty states | Covers analysis progress, invalid links, unavailable voice, upload errors, and empty lists. |
 
 ## How it avoids guessing
@@ -177,7 +177,7 @@ The microphone locale guides recognition. A local word-based suggestion uses up 
 > Text analysis sends the masked text copy to the configured AI providers. Uploaded screenshot bytes are sent to Gemini Vision and are not passed through the text PII masker. Provider retention is not controlled by this repository.
 
 > [!NOTE]
-> Saved briefs, contacts, settings, themes, scope versions, and project backups use browser localStorage. The repository contains no database integration for those records. The rate limiter is server memory only and is per server instance.
+> Projects, contacts, settings and themes use browser localStorage. JSON downloads are unencrypted and may contain sensitive client messages and approval evidence. Keep them private. Restore accepts files up to 10 MiB and preserves existing projects on ID conflicts. Contacts, settings and themes are outside the project backup. The rate limiter is server memory only and is per server instance.
 
 - Email and 10–13 digit phone patterns are masked before text AI calls (`src/lib/guard.ts`).
 - Client text and image text are marked as untrusted in the model prompts (`src/lib/llm.ts`, `src/app/api/extract-image/route.ts`).
