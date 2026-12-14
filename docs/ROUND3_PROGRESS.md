@@ -1,5 +1,11 @@
 # Round 3 progress
 
+## Project-centric workspace
+
+- Simplified navigation to Workbench, Projects, Import & Export and Settings. Projects retains the contact list. Settings contains appearance and a short guide.
+- Active projects now have freely accessible Requirements, Clarify, Changes and Brief tabs. The header shows project identity, version and local save status. Document actions live in Brief.
+- All 146 tests across 15 files passed, along with lint, TypeScript, production build and `git diff --check`. Interactive browser checks remain outstanding because the browser host was unavailable. See the engineering report for details.
+
 ## Canonical project backup and restoration
 
 Implemented on `round3-dev`. Integrations exports complete saved workspace projects in version 2 JSON. Restore validates the full file, adds missing projects in one write, skips identical records and preserves local conflicts. Compatible version 1 exports can recover stored analysis. Unsupported rows block the batch. Backup files are unencrypted.

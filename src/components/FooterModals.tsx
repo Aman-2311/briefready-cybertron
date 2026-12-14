@@ -22,7 +22,7 @@ const MODAL_CONTENT: Record<
       "Stateless backend: /api/analyze processes your request in memory and discards it immediately after returning the response.",
       "Voice dictation may send audio to your browser provider for recognition. BriefReady does not directly store audio recordings. Submitted transcripts can appear in locally saved briefs.",
       "Text analysis masks recognized email and phone patterns before AI processing. This masking does not cover audio or screenshots.",
-      "Browser-only history: Saved Briefs, Client Contacts, and Workspace Settings live strictly inside your browser's localStorage and can be wiped anytime in Settings.",
+      "Projects, contacts and preferences use browser storage. Clearing projects in Settings keeps contacts and preferences. JSON backups are unencrypted.",
     ],
   },
   terms: {
@@ -30,7 +30,7 @@ const MODAL_CONTENT: Record<
     subtitle: "Built for freelancers and studios to clarify scope before quoting.",
     points: [
       "BriefReady is an auditing assistant. Always confirm final pricing, legal contracts, and delivery dates directly with your client.",
-      "AI-extracted requirements are strictly verified against the exact client text; any unverified claim is automatically demoted to 'Not mentioned'.",
+      "Check suggested requirements against the original request. AI analysis can miss details or misinterpret the client.",
       "You retain 100% ownership of all pasted messages, generated briefs, and exported PDF files.",
     ],
   },

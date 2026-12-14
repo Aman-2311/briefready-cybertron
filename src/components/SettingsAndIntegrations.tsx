@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
   Check,
-  Cpu,
   Download,
   FileDown,
   FileText,
@@ -108,7 +107,7 @@ export function IntegrationsView({
         setImportStatus("No readable text found in that screenshot.");
         return;
       }
-      setImportStatus("Screenshot text extracted. Opening Audit Workbench...");
+      setImportStatus("Screenshot text extracted. Opening Workbench...");
       onImportTextToWorkbench(extracted);
     } catch {
       setImportStatus("Network error while reading screenshot.");
@@ -166,7 +165,7 @@ export function IntegrationsView({
       <div>
         <h1 className="type-h1 flex items-center gap-2">
           <Plug className="h-5 w-5 text-brand" aria-hidden="true" />
-          Integrations &amp; Export Hub
+          Import &amp; Export
         </h1>
         <p className="type-small mt-0.5 text-secondary">
           Import PDF chats, WhatsApp exports, email, notes or screenshots and review the text before analysis.
@@ -186,7 +185,7 @@ export function IntegrationsView({
         {/* WhatsApp, Gmail & Notepad Importer */}
         <div className="flex flex-col justify-between gap-4 rounded-card border border-border bg-surface p-5">
           <div className="space-y-1.5">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="type-h3 flex items-center gap-2">
                 <Upload className="h-4 w-4 text-brand" aria-hidden="true" />
                 PDF, WhatsApp, Gmail &amp; notes
@@ -213,7 +212,7 @@ export function IntegrationsView({
               type="button"
               onClick={() => fileRef.current?.click()}
               disabled={documents.reading || isReadingImage}
-              className="btn-primary"
+              className="btn-secondary"
             >
               <Upload className="h-4 w-4" aria-hidden="true" />
               Import PDF / TXT / EML / MD
@@ -224,7 +223,7 @@ export function IntegrationsView({
         {/* Screenshot AI Reader */}
         <div className="flex flex-col justify-between gap-4 rounded-card border border-border bg-surface p-5">
           <div className="space-y-1.5">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="type-h3 flex items-center gap-2">
                 <ImagePlus className="h-4 w-4 text-brand" aria-hidden="true" />
                 Screenshot Reader (Gemini Vision)
@@ -275,7 +274,7 @@ export function IntegrationsView({
         {/* Browser Voice Dictation */}
         <div className="flex flex-col justify-between gap-4 rounded-card border border-border bg-surface p-5">
           <div className="space-y-1.5">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="type-h3 flex items-center gap-2">
                 <Mic className="h-4 w-4 text-brand" aria-hidden="true" />
                 Multilingual Voice Dictation
@@ -300,7 +299,7 @@ export function IntegrationsView({
         {/* Document Exporters */}
         <div className="flex flex-col justify-between gap-4 rounded-card border border-border bg-surface p-5">
           <div className="space-y-1.5">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="type-h3 flex items-center gap-2">
                 <FileDown className="h-4 w-4 text-brand" aria-hidden="true" />
                 Document &amp; Workspace Exports
@@ -358,39 +357,10 @@ export function IntegrationsView({
           {backupStatus && <p role="status" className="type-small text-secondary">{backupStatus}</p>}
         </div>
 
-        {/* 3-Tier AI Engine Status */}
-        <div className="flex flex-col justify-between gap-4 rounded-card border border-border bg-surface p-5">
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="type-h3 flex items-center gap-2">
-                <Cpu className="h-4 w-4 text-brand" aria-hidden="true" />
-                3-Tier Resilient Audit Engine
-              </h2>
-              <span className="rounded-pill border border-confirmed-border bg-confirmed-bg px-2.5 py-0.5 text-[11px] font-semibold text-confirmed-text">
-                Auto-Failover
-              </span>
-            </div>
-            <p className="type-small text-secondary">
-              Requests pass through PII redaction and exact quote verification
-              across three automatic tiers:
-            </p>
-          </div>
-
-          <ol className="space-y-1.5 text-[13px] text-secondary">
-            <li>
-              <strong className="text-ink">1. Primary:</strong> Google Gemini
-              (structured Zod schema extraction)
-            </li>
-            <li>
-              <strong className="text-ink">2. Failover:</strong> Groq fast
-              inference if Gemini is rate-limited
-            </li>
-            <li>
-              <strong className="text-ink">3. Offline Fallback:</strong>{" "}
-              Deterministic Rule-Only engine (0 API calls)
-            </li>
-          </ol>
-        </div>
+        <p className="type-small text-secondary sm:col-span-2">
+          Saved projects stay in this browser. Submitted text may be processed by Gemini or Groq.
+          Screenshots are sent to Gemini for text extraction.
+        </p>
       </div>
     </section>
   );
@@ -460,24 +430,23 @@ export function SettingsView({
   }
 
   function handleResetDefaults() {
-    const persisted = saveWorkspaceSettings(DEFAULT_SETTINGS);
+    const persisted = saveWorkspaceSettings({ ...form, defaultOutputLanguage: DEFAULT_SETTINGS.defaultOutputLanguage, showSplashOnBoot: DEFAULT_SETTINGS.showSplashOnBoot });
     setForm(persisted);
     onSettingsChange(persisted);
   }
 
   return (
     <section
-      aria-label="Workspace settings and profile"
+      aria-label="Workspace settings"
       className="animate-panel space-y-6"
     >
       <div>
         <h1 className="type-h1 flex items-center gap-2">
           <Settings className="h-5 w-5 text-brand" aria-hidden="true" />
-          Settings &amp; Account
+          Settings
         </h1>
         <p className="type-small mt-0.5 text-secondary">
-          Customize your local studio profile, color theme, and default brief
-          language. All preferences stay on your device.
+          Choose a theme and default brief language for this browser.
         </p>
       </div>
 
@@ -547,7 +516,7 @@ export function SettingsView({
         className="space-y-4 rounded-card border border-border bg-surface p-5"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="type-h3">Local Studio Profile</h2>
+          <h2 className="type-h3">Workspace preferences</h2>
           <span className="inline-flex items-center gap-1 text-[12px] font-medium text-confirmed-text">
             <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
             Stored in browser only
@@ -555,56 +524,6 @@ export function SettingsView({
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <label
-              htmlFor="settings-display-name"
-              className="type-label mb-1 block text-secondary"
-            >
-              Your name
-            </label>
-            <input
-              id="settings-display-name"
-              type="text"
-              value={form.displayName}
-              onChange={(e) =>
-                setForm({ ...form, displayName: e.target.value })
-              }
-              className="min-h-[42px] w-full rounded-control border border-border-strong bg-page px-3 text-[14px] text-body"
-            />
-          </div>
-
-          <div>
-            <label
-              htmlFor="settings-studio-name"
-              className="type-label mb-1 block text-secondary"
-            >
-              Studio / Team name
-            </label>
-            <input
-              id="settings-studio-name"
-              type="text"
-              value={form.studioName}
-              onChange={(e) => setForm({ ...form, studioName: e.target.value })}
-              className="min-h-[42px] w-full rounded-control border border-border-strong bg-page px-3 text-[14px] text-body"
-            />
-          </div>
-
-          <div>
-            <label
-              htmlFor="settings-tier-label"
-              className="type-label mb-1 block text-secondary"
-            >
-              Workspace role label
-            </label>
-            <input
-              id="settings-tier-label"
-              type="text"
-              value={form.tierLabel}
-              onChange={(e) => setForm({ ...form, tierLabel: e.target.value })}
-              className="min-h-[42px] w-full rounded-control border border-border-strong bg-page px-3 text-[14px] text-body"
-            />
-          </div>
-
           <div>
             <label
               htmlFor="settings-default-lang"

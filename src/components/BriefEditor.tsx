@@ -139,10 +139,9 @@ export function BriefEditor({
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="type-h3">Draft brief ({draft.projectType})</h2>
+          <h2 className="type-h3">Project brief</h2>
           <p className="type-small max-w-[72ch] text-secondary">
-            Filled from confirmed facts only. Unconfirmed fields stay marked{" "}
-            <span className="font-semibold text-ink">To be confirmed</span>.
+            Review the details before sharing. Editing this draft does not record client approval.
           </p>
         </div>
 

@@ -91,11 +91,10 @@ export function ScopeVersionPanel({
         <div>
           <h2 className="type-h3 flex items-center gap-2">
             <GitBranch className="h-4 w-4 text-brand" aria-hidden="true" />
-            Version History &amp; Scope Change Detection
+            Version history
           </h2>
           <p className="type-small text-secondary">
-            Track brief revisions over time and spot added, removed, or modified
-            requirements before scope creep happens.
+            View saved versions or compare two snapshots. Viewing a version leaves the current brief unchanged.
           </p>
         </div>
 
@@ -109,7 +108,7 @@ export function ScopeVersionPanel({
         {versions.map((ver) => (
           <div
             key={`${ver.version}-${ver.createdAt}`}
-            className="flex items-center justify-between gap-2 rounded-control border border-border bg-page px-3 py-2.5"
+            className="min-w-0 space-y-2 rounded-control bg-page px-3 py-2.5"
           >
             <div className="min-w-0">
               <p className="text-[13px] font-semibold text-ink">
@@ -145,6 +144,7 @@ export function ScopeVersionPanel({
                 Compare{" "}
                 <select
                   value={safeFromIdx}
+                  aria-label="Earlier version"
                   onChange={(e) => setSelectedFromIdx(Number(e.target.value))}
                   className="ml-1 rounded-control border border-border-strong bg-page px-2 py-1 text-ink"
                 >
@@ -159,6 +159,7 @@ export function ScopeVersionPanel({
               <label className="text-secondary">
                 <select
                   value={safeToIdx}
+                  aria-label="Later version"
                   onChange={(e) => setSelectedToIdx(Number(e.target.value))}
                   className="rounded-control border border-border-strong bg-page px-2 py-1 text-ink"
                 >
@@ -266,8 +267,7 @@ export function ScopeVersionPanel({
         </div>
       ) : (
         <p className="text-[12px] text-muted">
-          Save or re-audit at least <strong>v2</strong> to compare changes
-          against the original brief.
+          Record client approval for a proposed change to create the next version for comparison.
         </p>
       )}
     </section>

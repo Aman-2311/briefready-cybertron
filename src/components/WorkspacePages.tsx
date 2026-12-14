@@ -67,18 +67,17 @@ export function SavedBriefsView({
 
   return (
     <section
-      aria-label="Saved briefs history"
+      aria-label="Projects"
       className="animate-panel space-y-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="type-h1 flex items-center gap-2">
             <Bookmark className="h-5 w-5 text-brand" aria-hidden="true" />
-            Saved Briefs ({filtered.length})
+            Projects ({filtered.length})
           </h1>
           <p className="type-small mt-0.5 text-secondary">
-            Stored locally in your browser&apos;s localStorage. Reopen any past
-            audit without spending API calls.
+            Reopen a project saved in this browser.
           </p>
         </div>
 
@@ -99,7 +98,7 @@ export function SavedBriefsView({
             className="btn-primary !min-h-[36px] !px-3.5 !text-[13px]"
           >
             <FilePlus2 className="h-3.5 w-3.5" aria-hidden="true" />
-            New audit
+            New project
           </button>
         </div>
       </div>
@@ -113,7 +112,7 @@ export function SavedBriefsView({
           />
           <input
             type="search"
-            aria-label="Filter saved briefs"
+            aria-label="Search projects"
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder="Filter by client, title, or request text..."
@@ -138,18 +137,10 @@ export function SavedBriefsView({
 
       {filtered.length === 0 ? (
         <div className="rounded-card border border-border bg-surface p-8 text-center">
-          <p className="type-h3">No saved briefs match yet</p>
+          <p className="type-h3">No matching projects</p>
           <p className="type-small mx-auto mt-1 max-w-[44ch] text-secondary">
-            Every request you review in the Audit Workbench is automatically
-            saved here in your browser for quick recall.
+            Try a different search or start a project in Workbench.
           </p>
-          <button
-            type="button"
-            onClick={onGoToWorkbench}
-            className="btn-primary mt-4"
-          >
-            Go to Audit Workbench
-          </button>
         </div>
       ) : (
         <ul className="space-y-3">
@@ -159,7 +150,7 @@ export function SavedBriefsView({
               className="rounded-card border border-border bg-surface p-4 transition-colors hover:border-border-strong"
             >
               <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="min-w-0 flex-1 space-y-1">
+                <div className="min-w-0 flex-1 basis-64 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="rounded-pill border border-border bg-brand-tint px-2.5 py-0.5 text-[11px] font-semibold text-brand">
                       {PROJECT_BADGE[entry.projectType]}
@@ -197,7 +188,7 @@ export function SavedBriefsView({
                     onClick={() => onOpenBrief(entry)}
                     className="btn-secondary !min-h-[36px] !px-3 !text-[13px]"
                   >
-                    Open in workbench
+                    Open project
                     <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
                   <button
@@ -256,10 +247,10 @@ export function ClientContactsView({
       className="animate-panel space-y-6"
     >
       <div>
-        <h1 className="type-h1 flex items-center gap-2">
+        <h2 className="type-h3 flex items-center gap-2">
           <Users className="h-5 w-5 text-brand" aria-hidden="true" />
           Client Contacts ({contacts.length})
-        </h1>
+        </h2>
         <p className="type-small mt-0.5 text-secondary">
           Keep track of clients and preferred intake channels locally in your
           browser.
@@ -463,18 +454,17 @@ export function TeamWorkspaceView({
 
   return (
     <section
-      aria-label="Team scope-change comparison"
+      aria-label="Message comparison"
       className="animate-panel space-y-6"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="type-h1 flex items-center gap-2">
+          <h2 className="type-h3 flex items-center gap-2">
             <GitCompare className="h-5 w-5 text-brand" aria-hidden="true" />
-            Team Workspace — Scope-Change Diff
-          </h1>
+            Message comparison
+          </h2>
           <p className="type-small mt-0.5 text-secondary">
-            Compare an earlier client message against a follow-up update to spot
-            scope creep, new dates, or added vague terms before your team builds.
+            This compares text only. A missing line does not remove a requirement from your project.
           </p>
         </div>
 
@@ -484,7 +474,7 @@ export function TeamWorkspaceView({
             onClick={() => onSendRevisedToWorkbench(afterText.trim())}
             className="btn-primary"
           >
-            Audit updated message
+            Edit as a new request
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </button>
         )}

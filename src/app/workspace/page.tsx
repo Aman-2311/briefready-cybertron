@@ -38,6 +38,7 @@ import {
   projectDeliverables,
   updateSavedBrief,
   saveStoredTheme,
+  loadStoredTheme,
   type ClientContact,
   type SavedBriefEntry,
   type ThemeMode,
@@ -60,10 +61,9 @@ import { buildBriefDraft } from "@/lib/brief";
 import { deriveExclusions } from "@/lib/exclusions";
 import { BriefEditor, formatBriefAsText } from "@/components/BriefEditor";
 import { ItemDetailsDrawer } from "@/components/ItemDetailsDrawer";
-import { ScopeVersionPanel } from "@/components/ScopeVersionPanel";
 import { ScopeReview } from "@/components/ScopeReview";
-import { history, versionLabel } from "@/lib/scopeWorkflow";
-import { SpotlightTour, TOUR_STEPS } from "@/components/SpotlightTour";
+import { versionLabel } from "@/lib/scopeWorkflow";
+import { SpotlightTour } from "@/components/SpotlightTour";
 import {
   ClientContactsView,
   SavedBriefsView,
@@ -86,17 +86,15 @@ const PROJECT_LABELS: Record<AuditResult["projectType"], string> = {
   general: "General project",
 };
 
-type WorkbenchTab = "review" | "brief" | "questions";
-type MobileTab = "original" | WorkbenchTab;
+const stages = ["Requirements", "Clarify", "Changes", "Brief"] as const;
+type WorkbenchTab = typeof stages[number];
 
 function WorkspaceApp() {
   // Multi-page navigation & shell state
   const [activePage, setActivePage] = useState<AppPageId>("workbench");
   const [showSplash, setShowSplash] = useState(true);
   const [theme, setTheme] = useState<ThemeMode>("minimal");
-  const [focusMode, setFocusMode] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
-  const [tourStep, setTourStep] = useState<number | null>(null);
 
   // Persisted browser-only workspace data
   const [savedBriefs, setSavedBriefs] = useState<SavedBriefEntry[]>([]);
@@ -106,7 +104,6 @@ function WorkspaceApp() {
   const [saveFailed, setSaveFailed] = useState(false);
   const [contacts, setContacts] = useState<ClientContact[]>([]);
   const [settings, setSettings] = useState<WorkspaceSettings>(DEFAULT_SETTINGS);
-  const scopeVersions = project ? history(project) : [];
   const documentVersion = project ? versionLabel(project, saveFailed) : "Draft";
 
   // Workbench input & active audit state
@@ -126,8 +123,7 @@ function WorkspaceApp() {
   const exclusions = project?.exclusions ?? "";
   const notes = project?.notes ?? "";
 
-  const [activeTab, setActiveTab] = useState<WorkbenchTab>("review");
-  const [mobileTab, setMobileTab] = useState<MobileTab>("review");
+  const [activeTab, setActiveTab] = useState<WorkbenchTab>("Requirements");
   const [activeQuoteId, setActiveQuoteId] = useState<string | null>(null);
   const [drawerItemId, setDrawerItemId] = useState<string | null>(null);
   const [pulseTick, setPulseTick] = useState(0);
@@ -149,6 +145,7 @@ function WorkspaceApp() {
       setSavedBriefs(storedBriefs);
       setContacts(storedContacts);
       setSettings(storedSettings);
+      setTheme(loadStoredTheme() ?? "minimal");
       setOutputLanguage(storedSettings.defaultOutputLanguage);
 
       if (!storedSettings.showSplashOnBoot) {
@@ -237,8 +234,7 @@ function WorkspaceApp() {
     setIsEditingInput(false);
     setActiveQuoteId(null);
     setDrawerItemId(null);
-    setActiveTab("review");
-    setMobileTab("review");
+    setActiveTab("Requirements");
 
   }
 
@@ -268,8 +264,7 @@ function WorkspaceApp() {
     setActiveQuoteId(null);
     setDrawerItemId(null);
     setErrorMessage(null);
-    setActiveTab("review");
-    setMobileTab("review");
+    setActiveTab("Requirements");
   }
 
   function handleNewRequest() {
@@ -306,14 +301,6 @@ function WorkspaceApp() {
     if (!project) setNewClientName(newClientName);
     setInputText(text);
     setImportNotice(notice);
-  }
-
-  function handleHeaderAction() {
-    setActivePage("workbench");
-    if (result) {
-      // Never wipe text: open the editor with their existing text intact
-      setIsEditingInput(true);
-    }
   }
 
   function handleResetBrief() {
@@ -647,8 +634,7 @@ function WorkspaceApp() {
   setInputText(entry.result.originalText);
   setOutputLanguage(entry.result.outputLanguage);
 
-  setActiveTab("review");
-  setMobileTab("review");
+  setActiveTab("Requirements");
   setActivePage("workbench");
 }
 
@@ -667,10 +653,11 @@ function WorkspaceApp() {
     ? result.items.filter((i) => i.status === "Missing").length
     : 0;
 
-  const activeTourTarget =
-    tourStep !== null && TOUR_STEPS[tourStep]
-      ? TOUR_STEPS[tourStep].target
-      : null;
+  function selectStage(stage: WorkbenchTab) {
+    setDrawerItemId(null);
+    setActiveTab(stage);
+    document.getElementById("stage-" + stage)?.focus();
+  }
 
   return (
     <>
@@ -682,27 +669,7 @@ function WorkspaceApp() {
         activePage={activePage}
         onNavigate={setActivePage}
         savedCount={savedBriefs.length}
-        searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
         theme={theme}
-        onThemeChange={handleThemeChange}
-        focusMode={focusMode}
-        onToggleFocusMode={() => setFocusMode((f) => !f)}
-        settings={settings}
-        onNewRequest={handleHeaderAction}
-        primaryActionLabel={
-          activePage !== "workbench"
-            ? "Back to Workbench"
-            : result && !isEditingInput
-              ? "Edit Request"
-              : "Analyse Request"
-        }
-        onStartTour={() => {
-          setActivePage("workbench");
-          setFocusMode(false);
-          setTourStep(0);
-        }}
-        tourTarget={activeTourTarget}
       >
         {/* PAGE 1: AUDIT WORKBENCH */}
         {activePage === "workbench" && (
@@ -725,8 +692,8 @@ function WorkspaceApp() {
                     </h1>
                     <p className="type-body text-secondary">
                       {result
-                        ? "Update or add details below, then click Review request to re-audit without losing your work."
-                        : "Paste, speak, or import a client message to separate confirmed facts, unclear wording, and decisions not mentioned—with verbatim quotes and zero invented details."}
+                        ? "Reviewing revised text starts a separate project. Use Changes for a follow-up to this project."
+                        : "Paste, dictate or import a request. Review the evidence and flag questions for your client."}
                     </p>
                   </div>
 
@@ -758,7 +725,6 @@ function WorkspaceApp() {
                   onClear={handleNewRequest}
                   clientName={clientName}
                   onClientNameChange={(name) => project ? saveProject({ ...project, clientName: name }) : setNewClientName(name)}
-                  isTourTarget={activeTourTarget === "pastebox"}
                 />
               </div>
             )}
@@ -772,58 +738,25 @@ function WorkspaceApp() {
 
             {/* Results Workbench */}
             <div aria-live="polite">
-              {result && draft && !isEditingInput && !isLoading && (
-                <div
-                  className={`animate-panel space-y-6 ${
-                    activeTourTarget === "workbench" ? "tour-spotlight p-2" : ""
-                  }`}
-                >
-                  {/* Summary Bar */}
-                  <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-border pb-4">
-                    <div className="space-y-1">
-                      <h1 className="type-h1">
-                        {PROJECT_LABELS[result.projectType]} brief
-                        {clientName.trim() ? ` — ${clientName.trim()}` : ""}
-                      </h1>
-                      <p className="type-body text-secondary">
-                        <span className="font-semibold text-confirmed-text">
-                          {confirmedCount} confirmed
-                        </span>
-                        <span className="mx-2 text-muted">•</span>
-                        <span className="font-semibold text-unclear-text">
-                          {unclearCount} unclear
-                        </span>
-                        <span className="mx-2 text-muted">•</span>
-                        <span className="font-semibold text-missing-text">
-                          {missingCount} not mentioned
+              {result && draft && project && !isEditingInput && !isLoading && (
+                <div key={project.id} className="space-y-5">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <div className="min-w-0 flex-1 basis-64">
+                      <h1 className="type-h2 break-words">{clientName.trim() || project.title} · {PROJECT_LABELS[result.projectType]}</h1>
+                      {clientName.trim() && <p className="type-small truncate text-secondary" title={project.title}>{project.title}</p>}
+                      <p className="type-small mt-1 text-secondary">
+                        {documentVersion} · <span role="status" className={saveFailed ? "text-missing-text" : "text-confirmed-text"}>
+                          {saveFailed ? "Unsaved changes" : "Saved in this browser"}
                         </span>
                       </p>
                     </div>
-
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="type-small mr-2 text-muted">
-                        {result.mode === "rule-only" ? "Language unverified" : result.detectedLanguage} → {result.outputLanguage} •{" "}
-                        <span className="uppercase">{result.mode}</span>
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => setIsEditingInput(true)}
-                        className="btn-secondary !min-h-[36px] !px-3 !text-[13px]"
-                      >
-                        <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                        Edit text &amp; re-run
-                      </button>
-                      <button
-                        type="button"
-                        onClick={handleNewRequest}
-                        className="btn-ghost"
-                      >
-                        <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                        Start fresh
-                      </button>
-                    </div>
+                    <button type="button" onClick={() => setIsEditingInput(true)} className="btn-secondary">
+                      <Pencil className="h-4 w-4" aria-hidden="true" /> Edit request
+                    </button>
+                    <button type="button" onClick={handleNewRequest} className="btn-ghost">
+                      <RotateCcw className="h-4 w-4" aria-hidden="true" /> New project
+                    </button>
                   </div>
-
                   {/* Provider failover warning */}
                   {result.warning && (
                     <div
@@ -837,65 +770,36 @@ function WorkspaceApp() {
                       <span>{result.warning}</span>
                     </div>
                   )}
-
-                  {project && <ScopeReview key={project.id} project={project} disabled={saveFailed}
-                    save={next => {
-                      if (saveFailed || next.id !== project.id) throw new Error("Project unavailable.");
-                      const entries = updateSavedBrief(project.id, next, undefined, project);
-                      setSavedBriefs(entries);
-                      setProject(entries[0]);
-                    }} />}
-
-                  {/* Mobile Tab Switcher (<768px) */}
-                  <div
-                    role="tablist"
-                    aria-label="Mobile workbench views"
-                    className="flex gap-1 overflow-x-auto border-b border-border md:hidden"
-                  >
-                    {(
-                      [
-                        { id: "original", label: "Original" },
-                        { id: "review", label: "Review" },
-                        { id: "brief", label: "Brief" },
-                        {
-                          id: "questions",
-                          label: `Questions (${liveQuestions.length})`,
-                        },
-                      ] as const
-                    ).map((tab) => {
-                      const isSelected = mobileTab === tab.id;
-                      return (
-                        <button
-                          key={tab.id}
-                          role="tab"
-                          type="button"
-                          aria-selected={isSelected}
-                          onClick={() => {
-                            setMobileTab(tab.id);
-                            if (tab.id !== "original") {
-                              setActiveTab(tab.id);
-                            }
-                          }}
-                          className={`workbench-tab min-h-[44px] shrink-0 rounded-control border border-border px-3 text-[14px] font-semibold shadow-sm transition-colors ${
-                            isSelected
-                              ? "border-brand text-brand"
-                              : "border-transparent text-body hover:text-ink"
-                          }`}
-                        >
-                          {tab.label}
-                        </button>
-                      );
-                    })}
+                  <div role="tablist" aria-label="Project stages" className="grid grid-cols-2 gap-1 rounded-control bg-surface p-1 sm:grid-cols-4">
+                    {stages.map((stage, index) => (
+                      <button type="button" key={stage} id={"stage-" + stage} role="tab"
+                        aria-selected={stage === activeTab} tabIndex={stage === activeTab ? 0 : -1}
+                        aria-controls={"panel-" + stage} onClick={() => selectStage(stage)}
+                        onKeyDown={event => {
+                          const target = event.key === "ArrowRight" ? index + 1 : event.key === "ArrowLeft" ? index - 1 :
+                            event.key === "Home" ? 0 : event.key === "End" ? stages.length - 1 : null;
+                          if (target === null) return;
+                          event.preventDefault();
+                          selectStage(stages[(target + stages.length) % stages.length]);
+                        }}
+                        className={"min-h-11 rounded-control px-1 text-sm font-semibold " + (activeTab === stage
+                          ? "bg-brand text-brand-contrast" : "text-secondary hover:bg-surface-subtle")}>
+                        {stage}
+                      </button>
+                    ))}
                   </div>
 
-                  {/* Two-Pane Workbench */}
-                  <div className="grid gap-6 md:grid-cols-12 md:items-start">
-                    {/* Left Pane: Original Request */}
-                    <div
-                      className={`md:sticky md:top-20 md:col-span-5 ${
-                        mobileTab === "original" ? "block" : "hidden md:block"
-                      }`}
-                    >
+                  <section role="tabpanel" id="panel-Requirements" aria-labelledby="stage-Requirements" hidden={activeTab !== "Requirements"}>
+                    <div className="mb-4 flex flex-wrap items-center gap-3 text-sm">
+                      <span className="text-confirmed-text">{confirmedCount} confirmed</span>
+                      <span className="text-unclear-text">{unclearCount} unclear</span>
+                      <span className="text-missing-text">{missingCount} missing</span>
+                      <span className="text-secondary">{result.mode === "rule-only" ? "Language unverified" : result.detectedLanguage} → {result.outputLanguage} · {result.mode}</span>
+                      <button type="button" className="btn-primary sm:ml-auto" onClick={() => selectStage("Clarify")}>
+                        {liveQuestions.length ? "Clarify questions (" + liveQuestions.length + ")" : "Review replies"}
+                      </button>
+                    </div>
+                    <div className="grid items-start gap-5 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
                       <OriginalRequestPane
                         originalText={result.originalText}
                         items={result.items}
@@ -903,119 +807,86 @@ function WorkspaceApp() {
                         pulseTick={pulseTick}
                         onSelectItem={handleSelectQuote}
                       />
+                      <ReviewPanel
+                        items={result.items}
+                        activeId={activeQuoteId}
+                        onSelectItem={(id) => handleSelectQuote(id)}
+                      />
                     </div>
+                  </section>
 
-                    {/* Right Pane: Tabs + Sticky Action Bar */}
-                    <div
-                      className={`flex flex-col md:col-span-7 ${
-                        mobileTab === "original" ? "hidden md:flex" : "flex"
-                      }`}
-                    >
-                      <div
-                        role="tablist"
-                        aria-label="Audit workbench sections"
-                        className="mb-6 hidden gap-2 border-b border-border md:flex"
-                      >
-                        {(
-                          [
-                            { id: "review", label: "Review" },
-                            { id: "brief", label: "Brief" },
-                            {
-                              id: "questions",
-                              label: `Questions (${liveQuestions.length})`,
-                            },
-                          ] as const
-                        ).map((tab) => {
-                          const isSelected = activeTab === tab.id;
-                          return (
-                            <button
-                              key={tab.id}
-                              role="tab"
-                              type="button"
-                              aria-selected={isSelected}
-                              onClick={() => {
-                                setActiveTab(tab.id);
-                                setMobileTab(tab.id);
-                              }}
-                              className={`workbench-tab min-h-[44px] rounded-control border border-border px-4 text-[15px] font-semibold shadow-sm transition-colors ${
-                                isSelected
-                                  ? "border-brand text-brand"
-                                  : "border-transparent text-body hover:text-ink"
-                              }`}
-                            >
-                              {tab.label}
-                            </button>
-                          );
-                        })}
-                      </div>
+                  <section role="tabpanel" id="panel-Clarify" aria-labelledby="stage-Clarify" hidden={activeTab !== "Clarify"} className="space-y-5">
+                    <QuestionList
+                      onPrepareSend={(questions) => {
+                        if (!project) return false;
+                        const snapshot = questionSnapshot(questions);
+                        const exists = project.sentQuestions.some((sent) =>
+                          JSON.stringify(sent) === JSON.stringify(snapshot));
+                        return saveProject({ ...project, sentQuestions: exists
+                          ? project.sentQuestions : [...project.sentQuestions, snapshot] });
+                      }}
+                      questions={liveQuestions}
+                      onChange={(questions) => project && saveProject({ ...project, result: {
+                        ...project.result, questions: [
+                          ...project.result.questions.filter((q) => !liveQuestions.some((open) => open.id === q.id)),
+                          ...questions,
+                        ],
+                      } })}
+                      selectedAnswers={selectedAnswers}
+                      onSelectedAnswersChange={(selectedAnswers) => project && saveProject({ ...project, selectedAnswers })}
+                    />
+                    <RecordReplyPanel
+                      snapshots={project?.sentQuestions ?? []}
+                      questions={liveQuestions.map((q, index) => ({
+                        n: index + 1,
+                        question: q.question,
+                        options: q.options,
+                        linkedItemId:
+                          q.linkedItemId ??
+                          result.items.find(
+                            (item) => item.id === `missing-${q.decisionKey}`
+                          )?.id,
+                      }))}
+                      onApply={handleApplyClientReply}
+                    />
+                  </section>
 
-                      <div className="pb-24">
-                        {activeTab === "review" && (
-                          <div className="space-y-6">
-                            <RecordReplyPanel
-                              key={project?.id}
-                              snapshots={project?.sentQuestions ?? []}
-                              questions={liveQuestions.map((q, index) => ({
-                                n: index + 1,
-                                question: q.question,
-                                options: q.options,
-                                linkedItemId:
-                                  q.linkedItemId ??
-                                  result.items.find(
-                                    (item) => item.id === `missing-${q.decisionKey}`
-                                  )?.id,
-                              }))}
-                              onApply={handleApplyClientReply}
-                            />
-                            <ReviewPanel
-                              items={result.items}
-                              activeId={activeQuoteId}
-                              onSelectItem={(id) => handleSelectQuote(id)}
-                            />
-                          </div>
-                        )}
+                  <section role="tabpanel" id="panel-Changes" aria-labelledby="stage-Changes" hidden={activeTab !== "Changes"} className="space-y-5">
+                  {project && <ScopeReview key={project.id} project={project} disabled={saveFailed}
+                    save={next => {
+                      if (saveFailed || next.id !== project.id) throw new Error("Project unavailable.");
+                      const entries = updateSavedBrief(project.id, next, undefined, project);
+                      setSavedBriefs(entries);
+                      setProject(entries[0]);
+                    }} />}
+                    <details className="rounded-control bg-surface p-4">
+                      <summary className="cursor-pointer font-medium">Compare two messages line by line</summary>
+                      <TeamWorkspaceView
+                        baselineText={result?.originalText ?? inputText}
+                        onSendRevisedToWorkbench={(revised) => {
+                          setImportNotice("");
+                          setInputText(revised);
+                          setIsEditingInput(true);
+                          setActivePage("workbench");
+                        }}
+                      />
+                    </details>
+                  </section>
 
-                        {activeTab === "brief" && (
-                          <BriefEditor
-                            draft={draft}
-                            onDraftChange={(brief) => project && saveProject({ ...project, result: { ...project.result, brief } })}
-                            deliverables={deliverables}
-                            onDeliverablesChange={(rows) => project && saveProject(replaceDeliverables(project, rows))}
-                            exclusions={exclusions}
-                            onExclusionsChange={(exclusions) => project && saveProject({ ...project, exclusions })}
-                            notes={notes}
-                            onNotesChange={(notes) => project && saveProject({ ...project, notes })}
-                            items={result.items}
-                            onReset={handleResetBrief}
-                          />
-                        )}
-
-                        {activeTab === "questions" && (
-                          <QuestionList
-                            key={project?.id}
-                            onPrepareSend={(questions) => {
-                              if (!project) return false;
-                              const snapshot = questionSnapshot(questions);
-                              const exists = project.sentQuestions.some((sent) =>
-                                JSON.stringify(sent) === JSON.stringify(snapshot));
-                              return saveProject({ ...project, sentQuestions: exists
-                                ? project.sentQuestions : [...project.sentQuestions, snapshot] });
-                            }}
-                            questions={liveQuestions}
-                            onChange={(questions) => project && saveProject({ ...project, result: {
-                              ...project.result, questions: [
-                                ...project.result.questions.filter((q) => !liveQuestions.some((open) => open.id === q.id)),
-                                ...questions,
-                              ],
-                            } })}
-                            selectedAnswers={selectedAnswers}
-                            onSelectedAnswersChange={(selectedAnswers) => project && saveProject({ ...project, selectedAnswers })}
-                          />
-                        )}
-                      </div>
-
-                      {/* Sticky Bottom Action Bar */}
-                      <div className="sticky bottom-3 z-10 mt-auto flex flex-col gap-2 rounded-card border border-border bg-surface p-3 shadow-[var(--shadow-popover)] sm:flex-row sm:items-center sm:justify-end">
+                  <section role="tabpanel" id="panel-Brief" aria-labelledby="stage-Brief" hidden={activeTab !== "Brief"}>
+                    <BriefEditor
+                      draft={draft}
+                      onDraftChange={(brief) => project && saveProject({ ...project, result: { ...project.result, brief } })}
+                      deliverables={deliverables}
+                      onDeliverablesChange={(rows) => project && saveProject(replaceDeliverables(project, rows))}
+                      exclusions={exclusions}
+                      onExclusionsChange={(exclusions) => project && saveProject({ ...project, exclusions })}
+                      notes={notes}
+                      onNotesChange={(notes) => project && saveProject({ ...project, notes })}
+                      items={result.items}
+                      onReset={handleResetBrief}
+                    />
+                    <div className="mt-4 flex flex-wrap justify-end gap-2">
                         <button
                           type="button"
                           onClick={handleCopyCurrentBrief}
@@ -1065,54 +936,36 @@ function WorkspaceApp() {
                         >
                           Agreed Brief (PDF)
                         </button>
-                      </div>
+
+                      <button type="button" className="btn-secondary w-full sm:w-auto" onClick={handleExportMarkdown}>Export Markdown</button>
                     </div>
-                  </div>
+                  </section>
                 </div>
               )}
             </div>
           </div>
         )}
 
-        {/* PAGE 2: SAVED BRIEFS */}
         {activePage === "saved" && (
-          <SavedBriefsView
-            entries={savedBriefs}
-            onDelete={removeProjects}
-            searchQuery={searchQuery}
-            onSearchChange={setSearchQuery}
-            onOpenBrief={handleOpenSavedBrief}
-            onGoToWorkbench={handleNewRequest}
-          />
-        )}
-
-        {/* PAGE 3: CLIENT CONTACTS */}
-        {activePage === "contacts" && (
-          <ClientContactsView
-            contacts={contacts}
-            onContactsChange={setContacts}
-            onStartAuditForClient={(label) => {
-              if (handleNewRequest()) setNewClientName(label);
-            }}
-          />
-        )}
-
-        {/* PAGE 4: TEAM WORKSPACE (SCOPE-CHANGE DIFF) */}
-        {activePage === "team" && (
           <div className="space-y-6">
-            <ScopeVersionPanel
-              key={scopeVersions.length}
-              versions={scopeVersions}
+            <SavedBriefsView
+              entries={savedBriefs}
+              onDelete={removeProjects}
+              searchQuery={searchQuery}
+              onSearchChange={setSearchQuery}
+              onOpenBrief={handleOpenSavedBrief}
+              onGoToWorkbench={handleNewRequest}
             />
-            <TeamWorkspaceView
-              baselineText={result?.originalText ?? inputText}
-              onSendRevisedToWorkbench={(revised) => {
-                setImportNotice("");
-                setInputText(revised);
-                setIsEditingInput(true);
-                setActivePage("workbench");
-              }}
-            />
+            <details className="rounded-control bg-surface p-4">
+              <summary className="cursor-pointer font-medium">Client contacts</summary>
+              <ClientContactsView
+                contacts={contacts}
+                onContactsChange={setContacts}
+                onStartAuditForClient={(label) => {
+                  if (handleNewRequest()) setNewClientName(label);
+                }}
+              />
+            </details>
           </div>
         )}
 
@@ -1132,6 +985,7 @@ function WorkspaceApp() {
 
         {/* PAGE 6: SETTINGS & ACCOUNT */}
         {activePage === "settings" && (
+          <div className="space-y-5">
           <SettingsView
             settings={settings}
             onSettingsChange={(next) => {
@@ -1144,11 +998,13 @@ function WorkspaceApp() {
             onClearHistory={() => removeProjects()}
             onPreviewSplash={() => setShowSplash(true)}
           />
+          <SpotlightTour />
+          </div>
         )}
       </AppShell>
 
       {/* Keyboard-Accessible Item Details Side Panel */}
-      {result && (
+      {result && activePage === "workbench" && activeTab === "Requirements" && !isEditingInput && (
         <ItemDetailsDrawer
           items={result.items}
           activeId={drawerItemId}
@@ -1165,8 +1021,6 @@ function WorkspaceApp() {
         />
       )}
 
-      {/* Opt-in Interactive Spotlight Tour */}
-      <SpotlightTour stepIndex={tourStep} onStepChange={setTourStep} />
     </>
   );
 }

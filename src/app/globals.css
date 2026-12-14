@@ -361,8 +361,21 @@
   outline-offset: 2px;
 }
 
-.workbench-tab {
-  background-color: rgba(255, 255, 255, 0.92);
+.workspace-shell main {
+  overflow-wrap: anywhere;
+}
+
+.workspace-shell main :is(input, textarea, select, button, fieldset, pre) {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.workspace-shell :is(.animate-panel, .btn-primary, .btn-secondary, .btn-ghost, .btn-icon, .rounded-pill) {
+  animation: none !important;
+}
+
+.workspace-shell [role="tabpanel"][hidden] {
+  display: none;
 }
 
 [data-theme="editorial"] .answer-link-cta {
@@ -374,14 +387,6 @@
   background-color: #152b47;
 }
 
-[data-theme="editorial"] .workbench-tab,
-[data-theme="minimal"] .workbench-tab {
-  background-color: rgba(255, 255, 255, 0.92);
-}
-
-[data-theme="dark"] .workbench-tab {
-  background-color: rgba(18, 14, 12, 0.96);
-}
 
 .btn-icon {
   display: inline-flex;

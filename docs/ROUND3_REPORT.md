@@ -1,5 +1,23 @@
 # Round 3 engineering report
 
+## Project-centric workspace
+
+The same four navigation items serve desktop and mobile. Projects includes search and a collapsed contact list. Settings retains saved preferences and replaces the floating tour with an inline guide. The workspace no longer presents a subscription, sample profile or zero-storage guarantee.
+
+The active project owns four keyboard-navigable tabs. Switching tabs keeps their panels mounted to retain in-progress edits. Switching project IDs remounts the panels. Requirements pairs the source request with audit evidence. Clarify keeps question sharing, snapshots and reply recording together. Changes contains scope review, explicit client approval, history and the optional two-message comparison. Brief groups editing with copy, standard PDF, agreed PDF and Markdown actions. The header uses the existing version label and persistence result. No storage migration, provider change or dependency was needed.
+
+### Changed files
+
+- `src/app/workspace/page.tsx`, `src/app/globals.css` and `README.md`
+- In `src/components/`, updated `AppShell.tsx`, `WorkspacePages.tsx`, `WorkspaceLoader.tsx`, `SettingsAndIntegrations.tsx`, `SpotlightTour.tsx`, `FooterModals.tsx`, `PasteBox.tsx`, `ScopeReview.tsx`, `ScopeVersionPanel.tsx` and `BriefEditor.tsx`
+- `docs/ROUND3_PROGRESS.md` and `docs/ROUND3_REPORT.md`
+
+### Verification and limits
+
+- `npm test` passed all 146 tests in 15 files. Vite warned about future native config loading. The existing suite does not exercise the new tab layout in a browser.
+- `npm run lint`, `npx tsc --noEmit`, `npm run build` and `git diff --check` passed. Git reported a line-ending warning for ScopeReview.
+- The browser access host was unavailable. Desktop and mobile layout, keyboard focus, theme rendering, evidence selection, recording, imports, sharing and replies, approval, project reopening, backup restoration and document downloads were not interactively verified in this pass.
+
 ## Canonical project backup and restoration
 
 ### Decisions and changed files

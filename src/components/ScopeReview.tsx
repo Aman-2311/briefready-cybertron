@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { SavedBriefEntry as Project } from "@/lib/workspaceStore";
 import { accepted, approve, confirmBaseline, history, receiveProposal, requestText,
-  review, scopeBaseline, versionLabel } from "@/lib/scopeWorkflow";
+  review, scopeBaseline } from "@/lib/scopeWorkflow";
 import { guardInput } from "@/lib/guard";
 import { fingerprint } from "@/lib/scopeContract";
 import { ScopeVersionPanel } from "./ScopeVersionPanel";
@@ -38,7 +38,6 @@ export function ScopeReview({ project, disabled, save }: Props) {
   const stale = checked?.project === project && !checked.valid;
   const chosen = proposal ? accepted(proposal) : [];
   const ready = open && !stale && chosen.length > 0 && proposal.changes.every(c => proposal.decisions[c.id]);
-  const title = versionLabel(project, disabled);
 
   function persist(next: Project, success = "") {
     if (!active.current) return;
@@ -84,8 +83,8 @@ export function ScopeReview({ project, disabled, save }: Props) {
     } finally { setBusy(false); }
   }
 
-  return <details className={card + " min-w-0 break-words text-sm text-ink"}>
-    <summary className="cursor-pointer font-semibold">Scope changes · {title}</summary>
+  return <div className="min-w-0 space-y-4 break-words text-sm text-ink">
+    <h2 className="type-h3">Review scope changes</h2>
     {disabled && <p role="alert">Save this project before continuing.</p>}
     <fieldset disabled={busy || disabled} className="min-w-0 space-y-4">
       {!project.confirmedBaseline ? <>
@@ -95,7 +94,7 @@ export function ScopeReview({ project, disabled, save }: Props) {
         <label className="block">New client message
           <textarea className={field} rows={3} value={message} onChange={e => setMessage(e.target.value)} />
         </label>
-        <button type="button" className="btn-primary" onClick={analyze}>{busy ? "Working…" : "Analyze scope changes"}</button>
+        <button type="button" className={open ? "btn-secondary" : "btn-primary"} onClick={analyze}>{busy ? "Working…" : "Analyze scope changes"}</button>
       </>}
       {open && <div className="space-y-4" key={proposal.proposalId}>
         <p className="whitespace-pre-wrap">Review against v{proposal.version} · {proposal.message}</p>
@@ -114,7 +113,7 @@ export function ScopeReview({ project, disabled, save }: Props) {
               const selected = proposal.decisions[c.id] === action;
               return <button type="button" key={action} aria-pressed={selected}
                 disabled={action === "accept" && c.kind === "unclear"}
-                className={selected ? "btn-primary" : "btn-secondary"}
+                className={selected ? "btn-secondary !border-brand !bg-brand-tint !text-brand" : "btn-secondary"}
                 onClick={() => persist(review(project, { decisions: { ...proposal.decisions, [c.id]: action } }))}>
                 {{ accept: "Accept for proposal", reject: "Reject", clarify: "Needs clarification" }[action]}
               </button>;
@@ -162,5 +161,5 @@ export function ScopeReview({ project, disabled, save }: Props) {
       <details><summary className="cursor-pointer">Original audit input · read only</summary>
         <p className="whitespace-pre-wrap">{project.originalAnalysis.originalText}</p>
       </details>}
-  </details>;
+  </div>;
 }

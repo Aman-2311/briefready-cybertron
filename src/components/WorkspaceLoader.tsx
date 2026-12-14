@@ -51,9 +51,10 @@ export function WorkspaceBootSplash({ onComplete }: WorkspaceBootSplashProps) {
             aria-hidden="true"
             className="hidden items-center gap-5 text-[13px] font-medium text-secondary sm:flex"
           >
-            <span className="text-ink">Audit Workbench</span>
-            <span>Saved Briefs</span>
-            <span>Contacts</span>
+            <span className="text-ink">Workbench</span>
+            <span>Projects</span>
+            <span>Import &amp; Export</span>
+            <span>Settings</span>
           </nav>
         </div>
 

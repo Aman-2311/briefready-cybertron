@@ -91,7 +91,6 @@ interface PasteBoxProps {
   onClear?: () => void;
   clientName?: string;
   onClientNameChange?: (name: string) => void;
-  isTourTarget?: boolean;
 }
 
 const PIPELINE_STAGES = [
@@ -115,7 +114,6 @@ export function PasteBox({
   onClear,
   clientName = "",
   onClientNameChange,
-  isTourTarget = false,
 }: PasteBoxProps) {
   const voice = useVoiceInput(value, onChange);
   const isListening = voice.active;
@@ -308,7 +306,7 @@ export function PasteBox({
       onDrop={handleDrop}
       className={`rounded-card border bg-surface p-6 transition-colors ${
         isDragging ? "border-2 border-dashed border-brand bg-brand-tint" : "border-border"
-      } ${isTourTarget ? "tour-spotlight" : ""}`}
+      }`}
     >
       {/* Top row: Label + Sample links */}
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
@@ -460,7 +458,7 @@ export function PasteBox({
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
         <div className="flex flex-wrap items-center gap-2">
           {/* Mic to Speak */}
-          <div className="inline-flex items-center overflow-hidden rounded-control border border-border-strong bg-surface">
+          <div className="inline-flex max-w-full flex-wrap items-center rounded-control border border-border-strong bg-surface">
             <button
               type="button"
               onClick={() => {
