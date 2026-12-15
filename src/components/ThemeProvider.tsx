@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
-import { loadStoredTheme, saveStoredTheme, THEME_KEY, type ThemeMode } from "@/lib/browserPreferences";
+import { isThemedRoute, loadStoredTheme, mirrorTheme, saveStoredTheme, THEME_KEY, type ThemeMode } from "@/lib/browserPreferences";
 
 const ThemeContext = createContext<{ theme: ThemeMode; setTheme: (value: ThemeMode) => void } | null>(null);
 
@@ -12,20 +12,25 @@ export function useTheme() {
   return context;
 }
 
-export function ThemeProvider({ children }: { children: ReactNode }) {
+export function ThemeProvider({ children, initialTheme = "minimal" }: { children: ReactNode; initialTheme?: ThemeMode }) {
   const pathname = usePathname();
-  const themed = ["/", "/welcome", "/workspace"].includes(pathname);
-  const [theme, update] = useState<ThemeMode>("minimal");
+  const themed = isThemedRoute(pathname);
+  const [theme, update] = useState<ThemeMode>(initialTheme);
 
   useLayoutEffect(() => {
-    const sync = () => update(loadStoredTheme());
+    if (!themed) return;
+    const sync = (storageChanged = false) => {
+      const stored = loadStoredTheme(undefined, initialTheme);
+      update(stored);
+      if (storageChanged || stored !== initialTheme) mirrorTheme(stored);
+    };
     const onStorage = (event: StorageEvent) => {
-      if (event.key === THEME_KEY || event.key === null) sync();
+      if (event.key === THEME_KEY || event.key === null) sync(true);
     };
     sync();
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
-  }, []);
+  }, [initialTheme, themed]);
 
   useLayoutEffect(() => {
     if (!themed) return;
@@ -37,6 +42,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const setTheme = useCallback((value: ThemeMode) => {
     update(value);
     saveStoredTheme(value);
+    mirrorTheme(value);
   }, []);
   const value = useMemo(() => ({ theme, setTheme }), [theme, setTheme]);
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;

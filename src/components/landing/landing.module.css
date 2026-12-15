@@ -39,21 +39,6 @@
   letter-spacing: -0.02em;
 }
 
-.lpLogoBox {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 1.9rem;
-  height: 1.9rem;
-  border-radius: 0.45rem;
-  background: var(--lp-ink);
-  color: var(--lp-bg);
-  font-size: 0.77rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-}
-
-
 /* Section typography */
 .lpEyebrow {
   display: inline-flex;
@@ -537,6 +522,8 @@
   .actions { margin-top: 1.25rem; gap: .55rem; }
   .actions a { width: min(100%, 21rem); min-height: 46px; padding: .6rem; }
   .signals { gap: .35rem .7rem; font-size: .75rem; }
+  /* Wrapped labels sit over the strongest part of the hero gradient. */
+  :global([data-theme="minimal"]) .signals { color: var(--lp-body); }
   .preview figcaption { font-size: .65rem; grid-template-columns: 1fr 44px; padding-left: 44px; }
   .preview figcaption span { display: none; }
   .lpNavActions .lpBtnPrimary { font-size: .82rem; padding-inline: .65rem; }

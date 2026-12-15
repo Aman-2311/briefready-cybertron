@@ -1,7 +1,8 @@
 import { loadStoredTheme, saveStoredTheme, THEME_KEY } from "../workspaceStore";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { isThemedRoute, mirrorTheme, validTheme } from "../browserPreferences";
 
 const styles = readFileSync(resolve(process.cwd(), "src/app/globals.css"), "utf8");
 const workspace = readFileSync(resolve(process.cwd(), "src/app/workspace/page.tsx"), "utf8");
@@ -19,13 +20,15 @@ describe("workspace document theme contract", () => {
   it("shares document ownership across the landing and workspace routes", () => {
     const read = (file: string) => readFileSync(resolve("src", file), "utf8");
     const provider = read("components/ThemeProvider.tsx");
-    expect(read("app/layout.tsx")).toContain("<ThemeProvider>");
+    expect(read("app/layout.tsx")).toContain("<ThemeProvider initialTheme={initialTheme}>");
     for (const page of [workspace, read("components/landing/LandingPage.tsx")]) {
       expect(page).toContain("useTheme()");
       expect(page).not.toMatch(/data-theme|dataset\.theme/);
     }
     expect(provider).not.toContain("@/lib/workspaceStore");
-    expect(provider).toContain('["/", "/welcome", "/workspace"]');
+    expect(provider).toContain("isThemedRoute(pathname)");
+    expect(["/", "/welcome", "/workspace"].every(isThemedRoute)).toBe(true);
+    expect(isThemedRoute("/answer")).toBe(false);
     expect(provider).toContain("delete root.dataset.theme");
     expect(provider).toContain('removeEventListener("storage"');
     expect(styles).toContain("--color-canvas: #191411");
@@ -34,6 +37,30 @@ describe("workspace document theme contract", () => {
 });
 
 describe("shared theme persistence", () => {
+  it("limits server hints to supported themes and prioritizes readable storage", () => {
+    for (const value of ["editorial", "dark; path=/", "DARK", null, undefined])
+      expect(validTheme(value)).toBeUndefined();
+    expect(validTheme("dark")).toBe("dark");
+    expect(loadStoredTheme(null, "dark")).toBe("dark");
+    expect(loadStoredTheme({ ...store(), getItem: () => { throw Error(); } }, "dark")).toBe("dark");
+    for (const value of [undefined, "editorial", "invalid", "minimal"])
+      expect(loadStoredTheme(store(value), "dark")).toBe("minimal");
+    expect(loadStoredTheme(store("dark"), "minimal")).toBe("dark");
+  });
+
+  it("mirrors only the preference and tolerates cookie restrictions", () => {
+    try {
+      const doc = { cookie: "" };
+      vi.stubGlobal("document", doc);
+      vi.stubGlobal("location", { protocol: "https:" });
+      mirrorTheme("dark");
+      expect(doc.cookie).toBe(THEME_KEY + "=dark; Path=/; SameSite=Lax; Max-Age=31536000; Secure");
+      vi.stubGlobal("document", { get cookie() { throw Error("blocked"); } });
+      expect(() => mirrorTheme("minimal")).not.toThrow();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
   function store(initial?: string) {
     const data = new Map([["project", "unchanged"]]);
     if (initial) data.set(THEME_KEY, initial);

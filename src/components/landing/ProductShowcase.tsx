@@ -41,7 +41,7 @@ export function ProductFrame({ screen, hero = false, detail = false }: {
       <div className={s.viewport} ref={viewport} tabIndex={detail ? undefined : 0}
         role="group" aria-label={`${label} screenshot`}>
         <Image src={src} width={950} height={imageHeight} alt={alt}
-          onLoad={event => {
+          onLoad={hero ? undefined : event => {
             const image = event.currentTarget;
             if (image.animate && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
               image.animate([{ opacity: .76 }, { opacity: 1 }], { duration: 300, easing: "ease-out" });

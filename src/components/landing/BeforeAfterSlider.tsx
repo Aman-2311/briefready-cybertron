@@ -70,6 +70,7 @@ export function BeforeAfterSlider() {
 
       {/* Accessible range control overlay */}
       <input
+        name="brief-comparison"
         type="range"
         min={8}
         max={92}

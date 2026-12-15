@@ -108,6 +108,8 @@ export function LiveVagueDemo() {
       </div>
 
       <textarea
+        name="demo-request"
+        autoComplete="off"
         aria-label="Type a vague client request"
         className={styles.lpTextarea}
         value={input}

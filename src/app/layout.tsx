@@ -1,5 +1,7 @@
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { connection } from "next/server";
+import { headers } from "next/headers";
+import { THEME_HEADER, validTheme } from "@/lib/browserPreferences";
 import type { Metadata } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
@@ -29,10 +31,11 @@ export default async function RootLayout({
 }>) {
   // Production script nonces must be fresh for every document.
   await connection();
+  const initialTheme = validTheme((await headers()).get(THEME_HEADER));
   return (
-    <html lang="en" className={`${inter.variable} ${jetbrainsMono.variable}`}>
+    <html lang="en" data-theme={initialTheme} className={`${inter.variable} ${jetbrainsMono.variable}`}>
       <body className="bg-page font-sans text-body antialiased">
-        <ThemeProvider>{children}</ThemeProvider>
+        <ThemeProvider initialTheme={initialTheme}>{children}</ThemeProvider>
       </body>
     </html>
   );
