@@ -18,6 +18,7 @@ import {
 import type { AuditResult } from "@/lib/schema";
 import { detectVagueWords } from "@/lib/vague";
 import { runPrescan } from "@/lib/prescan";
+import { versionLabel } from "@/lib/scopeWorkflow";
 import {
   deleteContact,
   saveContact,
@@ -137,9 +138,12 @@ export function SavedBriefsView({
 
       {filtered.length === 0 ? (
         <div className="rounded-card border border-border bg-surface p-8 text-center">
-          <p className="type-h3">No matching projects</p>
+          <Bookmark className="mx-auto mb-3 h-8 w-8 text-brand" aria-hidden="true" />
+          <p className="type-h3">{entries.length ? "No matching projects" : "Your projects will appear here"}</p>
           <p className="type-small mx-auto mt-1 max-w-[44ch] text-secondary">
-            Try a different search or start a project in Workbench.
+            {entries.length
+              ? "Try another search or select all project types."
+              : "Review a request in Workbench to save your first project in this browser."}
           </p>
         </div>
       ) : (
@@ -147,7 +151,7 @@ export function SavedBriefsView({
           {filtered.map((entry) => (
             <li
               key={entry.id}
-              className="rounded-card border border-border bg-surface p-4 transition-colors hover:border-border-strong"
+              className="project-card rounded-card border border-border bg-surface p-4 transition-colors hover:border-border-strong"
             >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0 flex-1 basis-64 space-y-1">
@@ -159,11 +163,14 @@ export function SavedBriefsView({
                       {entry.clientName}
                     </span>
                     <span className="text-[12px] text-muted">
-                      • {new Date(entry.savedAt).toLocaleDateString()}
+                      Saved {new Date(entry.savedAt).toLocaleDateString()}
+                    </span>
+                    <span className="rounded-pill bg-surface-subtle px-3 py-1 text-xs font-semibold text-ink">
+                      {versionLabel(entry)}
                     </span>
                   </div>
 
-                  <p className="type-body font-medium text-ink">
+                  <p className="type-h3 break-words text-ink">
                     {entry.title}
                   </p>
 

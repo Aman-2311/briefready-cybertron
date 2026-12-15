@@ -798,3 +798,29 @@
   .preview a:hover svg { transform: scale(1.16); }
   .links a:hover, .footer a:hover { color: var(--lp-accent); transform: translateY(-1px); }
 }
+
+.lpRoot .lpBtnPrimary {
+  background: var(--action-fill);
+  color: var(--color-brand-contrast);
+  box-shadow: 0 5px 14px #b43e2026;
+}
+.lpRoot :is(.lpBtnPrimary,.lpBtnGhost,.lpPresetBtn,.stageNav button,.lpMoveBtn) {
+  border-radius: 11px;
+  transition: transform .16s, box-shadow .16s, background-color .16s;
+}
+.lpRoot :is(.lpBtnPrimary,.lpBtnGhost,.lpPresetBtn,.lpMoveBtn):not(:disabled):hover {
+  transform: translateY(-2px);
+  box-shadow: 0 0 0 3px var(--lp-accent-soft);
+}
+.lpRoot .lpBtnGhost { background: var(--lp-surface); }
+.links a:hover { text-decoration: underline; text-underline-offset: 6px; }
+.hero .preview { box-shadow: 0 20px 80px color-mix(in srgb,var(--lp-accent) 12%, transparent); }
+.stories li, .tiles article, .lpWidgetBox { box-shadow: 0 6px 22px #26140809; }
+.stories li { border-top: 3px solid var(--lp-accent); }
+.tiles article svg { color: var(--info); }
+.comparison article:last-child { border-top: 4px solid var(--color-confirmed-text); }
+.stageNav button[aria-pressed="true"]:not(.follow) { box-shadow: 0 0 0 3px var(--lp-accent-soft); }
+.lpCtaSection { background: radial-gradient(ellipse at bottom,var(--lp-accent-soft),transparent 72%); }
+@media (prefers-reduced-motion:reduce) {
+  .lpRoot :is(.lpBtnPrimary,.lpBtnGhost,.lpPresetBtn,.lpMoveBtn):not(:disabled):hover { transform: none; }
+}

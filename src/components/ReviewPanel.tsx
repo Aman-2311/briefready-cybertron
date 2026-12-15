@@ -259,6 +259,7 @@ export function ReviewPanel({
           <button
             type="button"
             onClick={() => onSelectItem(item.id)}
+            data-evidence={item.status}
             aria-pressed={isActive}
             className={`w-full rounded-card border p-4 text-left transition-colors ${
               isActive

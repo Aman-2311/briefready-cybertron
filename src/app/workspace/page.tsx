@@ -678,15 +678,16 @@ function WorkspaceApp() {
               <div className="space-y-6">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="max-w-[72ch] space-y-2">
+                    {!result && <p className="workflow-line">Audit → Clarify → Agree → Compare → Deliver</p>}
                     <h1 className="type-display">
                       {result
                         ? "Edit your client request."
-                        : "Turn vague requests into verified project briefs."}
+                        : "Let’s clarify your next project."}
                     </h1>
                     <p className="type-body text-secondary">
                       {result
                         ? "Reviewing revised text starts a separate project. Use Changes for a follow-up to this project."
-                        : "Paste, dictate or import a request. Review the evidence and flag questions for your client."}
+                        : "Start with a client conversation. Leave with a clearer scope."}
                     </p>
                   </div>
 
@@ -737,7 +738,7 @@ function WorkspaceApp() {
                   <div className="project-heading flex flex-wrap items-center gap-2 rounded-2xl border border-border p-3 sm:gap-3 sm:p-4">
                     <div className="min-w-0 basis-full sm:flex-1 sm:basis-64">
                       <h1 className="type-h2 break-words">{clientName.trim() || project.title} · {PROJECT_LABELS[result.projectType]}</h1>
-                      {clientName.trim() && <p className="type-small truncate text-secondary" title={project.title}>{project.title}</p>}
+                      {clientName.trim() && <p className="type-small wrap-anywhere text-secondary">{project.title}</p>}
                       <p className="type-small mt-1 text-secondary">
                         {documentVersion} · <span role="status" className={saveFailed ? "text-missing-text" : "text-confirmed-text"}>
                           {saveFailed ? "Unsaved changes" : "Saved in this browser"}

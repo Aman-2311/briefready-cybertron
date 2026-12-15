@@ -28,7 +28,6 @@ interface ThemeArtPalette {
   blossomDeep: string;
   blossomMid: string;
   blossomLight: string;
-  petalFill: string;
 }
 
 const ART_PALETTES: Record<ThemeMode, ThemeArtPalette> = {
@@ -52,7 +51,6 @@ const ART_PALETTES: Record<ThemeMode, ThemeArtPalette> = {
     blossomDeep: "rgba(198, 78, 56, 0.48)",
     blossomMid: "rgba(238, 122, 88, 0.54)",
     blossomLight: "rgba(255, 186, 154, 0.52)",
-    petalFill: "rgba(242, 132, 98, 0.74)",
   },
   minimal: {
     skyTop: "#F6EFE9",
@@ -69,7 +67,6 @@ const ART_PALETTES: Record<ThemeMode, ThemeArtPalette> = {
     blossomDeep: "rgba(224, 132, 128, 0.36)",
     blossomMid: "rgba(244, 178, 172, 0.44)",
     blossomLight: "rgba(255, 226, 222, 0.60)",
-    petalFill: "rgba(238, 164, 158, 0.68)",
   },
 };
 
@@ -220,7 +217,6 @@ function drawBranchSystem(
 
 export function ThemeBackdrop({ theme }: ThemeBackdropProps) {
   const staticCanvasRef = useRef<HTMLCanvasElement | null>(null);
-  const petalCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
     const canvas = staticCanvasRef.current;
@@ -387,81 +383,12 @@ export function ThemeBackdrop({ theme }: ThemeBackdropProps) {
     return () => window.removeEventListener("resize", paintScene);
   }, [theme]);
 
-  useEffect(() => {
-    const canvas = petalCanvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-
-    const reducedMotion = window.matchMedia(
-      "(prefers-reduced-motion: reduce)"
-    ).matches;
-    if (reducedMotion) {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      return;
-    }
-
-    const palette = ART_PALETTES[theme];
-    const petals = Array.from({ length: 18 }, (_, i) => ({
-      x: ((i * 97) % 100) / 100,
-      y: ((i * 53) % 100) / 100,
-      size: 3 + (i % 4) * 1.2,
-      speedY: 0.00045 + (i % 5) * 0.00012,
-      driftAmp: 0.012 + (i % 3) * 0.006,
-      phase: i * 0.8,
-      rot: i * 0.5,
-      rotSpeed: 0.012 + (i % 3) * 0.005,
-    }));
-
-    let rafId = 0;
-
-    function renderPetals(now: number) {
-      if (!canvas || !ctx) return;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const w = window.innerWidth;
-      const h = window.innerHeight;
-      if (canvas.width !== Math.floor(w * dpr)) {
-        canvas.width = Math.floor(w * dpr);
-        canvas.height = Math.floor(h * dpr);
-      }
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, w, h);
-
-      ctx.fillStyle = palette.petalFill;
-      for (const p of petals) {
-        p.y += p.speedY;
-        if (p.y > 1.04) {
-          p.y = -0.04;
-          p.x = 0.45 + ((p.x * 1.7) % 0.55);
-        }
-        p.rot += p.rotSpeed;
-
-        const px = (p.x + Math.sin(now * 0.001 + p.phase) * p.driftAmp) * w;
-        const py = p.y * h;
-
-        ctx.save();
-        ctx.translate(px, py);
-        ctx.rotate(p.rot);
-        ctx.beginPath();
-        ctx.ellipse(0, 0, p.size, p.size * 0.55, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-      }
-
-      rafId = window.requestAnimationFrame(renderPetals);
-    }
-
-    rafId = window.requestAnimationFrame(renderPetals);
-    return () => window.cancelAnimationFrame(rafId);
-  }, [theme]);
-
   return (
     <div
       aria-hidden="true"
       className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
     >
       <canvas ref={staticCanvasRef} className="h-full w-full" />
-      <canvas ref={petalCanvasRef} className="absolute inset-0 h-full w-full" />
     </div>
   );
 }

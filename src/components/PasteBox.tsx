@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
+  ArrowRight,
   ImagePlus,
   Loader2,
   Mic,
@@ -16,7 +17,7 @@ import { MAX_INPUT_CHARS } from "@/lib/constants";
 import { MIC_LOCALES, type Locale } from "@/lib/voiceInput";
 import { useVoiceInput } from "./useVoiceInput";
 import type { OutputLanguage } from "@/lib/schema";
-import { DOCUMENT_ACCEPT, DOCUMENT_PRIVACY, LIMITS } from "@/lib/fileImport";
+import { DOCUMENT_ACCEPT, LIMITS } from "@/lib/fileImport";
 import { useDocumentImport, type DocumentReceiver } from "./useDocumentImport";
 import {
   LIVE_GUIDE_MIN_CHARS,
@@ -34,20 +35,23 @@ const OUTPUT_LANGUAGES: OutputLanguage[] = [
   "Marathi",
 ];
 
-
 const MAX_SCREENSHOT_BYTES = 5 * 1024 * 1024;
 
-
 function formatExampleLabel(key: string): string {
-  if (key.toLowerCase().includes("bakery") || key.toLowerCase().includes("web")) {
+  if (
+    key.toLowerCase().includes("bakery") ||
+    key.toLowerCase().includes("web")
+  ) {
     return "Bakery website";
   }
-  if (key.toLowerCase().includes("cafe") || key.toLowerCase().includes("logo")) {
+  if (
+    key.toLowerCase().includes("cafe") ||
+    key.toLowerCase().includes("logo")
+  ) {
     return "Cafe logo";
   }
   return key.replace(/[_-]+/g, " ");
 }
-
 
 function renderVaguePreview(text: string, snapshot: LiveGuideSnapshot) {
   if (snapshot.vagueHits.length === 0) return null;
@@ -127,7 +131,12 @@ export function PasteBox({
     useState<LiveGuideSnapshot | null>(null);
 
   const imageBusy = useRef(false);
-  useEffect(() => () => { imageBusy.current = false; }, []);
+  useEffect(
+    () => () => {
+      imageBusy.current = false;
+    },
+    [],
+  );
   const latestValueRef = useRef(value);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const imageInputRef = useRef<HTMLInputElement | null>(null);
@@ -136,17 +145,21 @@ export function PasteBox({
     latestValueRef.current = value;
   }, [value]);
 
-
   // Offline 0-API Live Guide (debounced 300ms, only after 20+ chars)
   useEffect(() => {
     const timer = setTimeout(() => {
-      setDebouncedGuide(value.length > MAX_INPUT_CHARS ? null : runLiveGuide(value));
+      setDebouncedGuide(
+        value.length > MAX_INPUT_CHARS ? null : runLiveGuide(value),
+      );
     }, 300);
     return () => clearTimeout(timer);
   }, [value]);
 
   const liveGuide =
-    value.length <= MAX_INPUT_CHARS && value.trim().length >= LIVE_GUIDE_MIN_CHARS ? debouncedGuide : null;
+    value.length <= MAX_INPUT_CHARS &&
+    value.trim().length >= LIVE_GUIDE_MIN_CHARS
+      ? debouncedGuide
+      : null;
   const vaguePreviewSegments = liveGuide
     ? renderVaguePreview(value, liveGuide)
     : null;
@@ -170,14 +183,15 @@ export function PasteBox({
   }
 
   async function extractFromImageFile(file: File) {
-    if (voice.busy() || documents.busy() || imageBusy.current || isLoading) return;
+    if (voice.busy() || documents.busy() || imageBusy.current || isLoading)
+      return;
     if (!file.type.startsWith("image/")) {
       setHelperNotice("Please choose a PNG, JPG, or WEBP screenshot.");
       return;
     }
     if (file.size > MAX_SCREENSHOT_BYTES) {
       setHelperNotice(
-        "Screenshot is larger than 5 MB. Please crop or compress it."
+        "Screenshot is larger than 5 MB. Please crop or compress it.",
       );
       return;
     }
@@ -192,7 +206,8 @@ export function PasteBox({
 
       const response = await fetch("/api/extract-image", {
         method: "POST",
-        body: formData, signal: AbortSignal.timeout(35000),
+        body: formData,
+        signal: AbortSignal.timeout(35000),
       });
 
       const data: unknown = await response.json();
@@ -224,10 +239,13 @@ export function PasteBox({
 
       const existing = latestValueRef.current.trim();
       const combined = existing ? `${existing}\n\n${extracted}` : extracted;
-      if (combined.length > LIMITS.chars) return setHelperNotice("Preview exceeds 100,000 characters. Split the screenshot.");
+      if (combined.length > LIMITS.chars)
+        return setHelperNotice(
+          "Preview exceeds 100,000 characters. Split the screenshot.",
+        );
       onChange(combined);
       setHelperNotice(
-        "Extracted text from screenshot — check or edit below, then click Review request."
+        "Extracted text from screenshot — check or edit the conversation, then click Review request.",
       );
     } catch {
       setHelperNotice("Network error while reading screenshot. Please retry.");
@@ -236,7 +254,6 @@ export function PasteBox({
       setIsExtractingImage(false);
     }
   }
-
 
   async function handleImageUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -248,7 +265,13 @@ export function PasteBox({
 
   async function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const files = e.target.files;
-    if (files && files.length > 0 && !isBusy && !voice.busy() && !imageBusy.current) {
+    if (
+      files &&
+      files.length > 0 &&
+      !isBusy &&
+      !voice.busy() &&
+      !imageBusy.current
+    ) {
       await documents.read(Array.from(files));
     }
     if (fileInputRef.current) fileInputRef.current.value = "";
@@ -309,236 +332,177 @@ export function PasteBox({
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
-      className={`rounded-card border bg-surface p-6 transition-colors ${
-        isDragging ? "border-2 border-dashed border-brand bg-brand-tint" : "border-border"
+      className={`composer rounded-card border bg-surface transition-colors ${
+        isDragging
+          ? "border-2 border-dashed border-brand bg-brand-tint"
+          : "border-border"
       }`}
     >
-      {/* Top row: Label + Sample links */}
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <label htmlFor="client-request-input" className="type-h3">
-          Client request
-        </label>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="type-small text-muted">Try a sample:</span>
-          {exampleKeys.map((key) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => {
-                setHelperNotice(null);
-                onLoadExample(key);
-              }}
-              disabled={isBusy}
-              className="btn-ghost"
-            >
-              {formatExampleLabel(key)}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Optional Client Label (tags local Saved Briefs) */}
-      {onClientNameChange && (
-        <div className="mb-3 flex items-center gap-2">
-          <User className="h-4 w-4 text-muted" aria-hidden="true" />
-          <input
-            type="text"
-            aria-label="Client or project label (optional)"
-            value={clientName}
-            onChange={(e) => onClientNameChange(e.target.value)}
-            placeholder="Client name (optional)"
-            className="h-9 w-full max-w-[340px] rounded-control border border-border bg-page px-3 text-[13px] text-body placeholder:text-muted"
-          />
-        </div>
-      )}
-
-      {/* Textarea (accepts text, Ctrl+V screenshots, and drag-and-drop) */}
-      <div className="relative">
-        <textarea
-          id="client-request-input"
-          readOnly={documents.reading}
-          rows={6}
-          value={value}
-          onChange={(e) => voice.edit(e.target.value)}
-          onKeyDown={handleKeyDown}
-          onPaste={handlePaste}
-          placeholder="Paste a chat, drop PDF, TXT, EML or MD files, or paste a screenshot."
-          aria-invalid={Boolean(requestValidationError) || isOverLimit}
-          aria-describedby={`input-meta${requestValidationError ? " request-validation-error" : ""}${isOverLimit ? " request-over-limit-error" : ""}`}
-          className={`type-mono-quote w-full resize-y rounded-control border bg-page p-4 text-body placeholder:font-sans placeholder:text-muted ${
-            isOverLimit || requestValidationError || errorMessage
-              ? "border-missing-text"
-              : "border-border-strong"
-          }`}
-        />
-        {isDragging && (
-          <div className="pointer-events-none absolute inset-0 flex items-center justify-center rounded-control bg-brand-tint/90 text-[14px] font-semibold text-brand">
-            Drop PDF, TXT, EML or MD files, or one screenshot
-          </div>
-        )}
-      </div>
-
-      {/* Offline Live Guide (0 API calls) */}
-      {liveGuide && !isBusy && (
-        <div
-          aria-live="polite"
-          className="animate-panel mt-3 space-y-3 rounded-control border border-border bg-surface-subtle p-4"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wide text-ink">
-              <Sparkles className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
-              Live Guide — Quick hints, full review runs the AI
-            </span>
-            <span className="rounded-pill border border-border bg-surface px-2.5 py-0.5 text-[12px] font-semibold text-secondary">
-              Likely: {liveGuide.projectLabel}
-            </span>
+      <div className="compose-grid">
+        <div className="writing">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+            <label htmlFor="client-request-input" className="type-h3">
+              Client conversation
+            </label>
           </div>
 
-          {vaguePreviewSegments && (
-            <div className="rounded-control border border-border bg-surface p-3">
-              <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-unclear-text">
-                Vague phrases spotted ({liveGuide.vagueHits.length})
-              </p>
-              <p className="type-mono-quote max-h-[110px] overflow-y-auto whitespace-pre-wrap text-[13px] text-body">
-                {vaguePreviewSegments.map((seg, idx) =>
-                  seg.isVague ? (
-                    <span
-                      key={idx}
-                      title={seg.reason}
-                      className="vague-underline font-medium"
-                    >
-                      {seg.text}
-                    </span>
-                  ) : (
-                    <span key={idx}>{seg.text}</span>
-                  )
-                )}
-              </p>
-            </div>
+          {/* Optional Client Label (tags local Saved Briefs) */}
+          {onClientNameChange && (
+            <label className="client-field">
+              <User className="h-4 w-4 text-muted" aria-hidden="true" />
+              Client name
+              <input
+                type="text"
+                aria-label="Client name or project label (optional)"
+                value={clientName}
+                onChange={(e) => onClientNameChange(e.target.value)}
+                placeholder="Optional"
+                className="h-9 w-full max-w-[340px] rounded-control border border-border bg-page px-3 text-[13px] text-body placeholder:text-muted"
+              />
+            </label>
           )}
 
-          <div className="flex flex-wrap items-center gap-2">
-            {liveGuide.factChips.map((chip, idx) => (
-              <span
-                key={`${chip.label}-${idx}`}
-                className="rounded-pill border border-confirmed-border bg-confirmed-bg px-2.5 py-0.5 text-[12px] font-semibold text-confirmed-text"
-              >
-                {chip.label}
-              </span>
-            ))}
-
-            {liveGuide.tensions.map((t) => (
-              <span
-                key={t.id}
-                className="rounded-pill border border-missing-border bg-missing-bg px-2.5 py-0.5 text-[12px] font-semibold text-missing-text"
-              >
-                Conflict: {t.summary}
-              </span>
-            ))}
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2.5 text-[12px]">
-            <span className="font-semibold text-ink">
-              Mentions {liveGuide.mentionedCount} of{" "}
-              {liveGuide.totalKeyDecisions} key decisions
-            </span>
-            {liveGuide.uncoveredHints.length > 0 && (
-              <div className="flex flex-wrap gap-1.5">
-                {liveGuide.uncoveredHints.map((hint) => (
-                  <span
-                    key={hint}
-                    className="rounded-pill border border-border bg-surface px-2.5 py-0.5 text-xs font-medium text-secondary"
-                  >
-                    {hint}
-                  </span>
-                ))}
+          {/* Textarea (accepts text, Ctrl+V screenshots, and drag-and-drop) */}
+          <p id="image-privacy" className="type-small text-secondary">
+            Screenshots are sent to Gemini through the server without masking.
+          </p>
+          <div className="relative">
+            <textarea
+              id="client-request-input"
+              readOnly={documents.reading}
+              rows={6}
+              value={value}
+              onChange={(e) => voice.edit(e.target.value)}
+              onKeyDown={handleKeyDown}
+              onPaste={handlePaste}
+              placeholder="Paste a chat or email, or describe the project in your own words…"
+              aria-invalid={Boolean(requestValidationError) || isOverLimit}
+              aria-describedby={`image-privacy input-meta${requestValidationError ? " request-validation-error" : ""}${isOverLimit ? " request-over-limit-error" : ""}`}
+              className={`type-mono-quote w-full resize-y rounded-control border bg-page p-4 text-body placeholder:font-sans placeholder:text-muted ${
+                isOverLimit || requestValidationError || errorMessage
+                  ? "border-missing-text"
+                  : "border-border-strong"
+              }`}
+            />
+            {isDragging && (
+              <div className="pointer-events-none absolute inset-0 flex items-center justify-center rounded-control bg-brand-tint/90 text-[14px] font-semibold text-brand">
+                Drop PDF, TXT, EML or MD files, or one screenshot
               </div>
             )}
           </div>
-        </div>
-      )}
 
-      {/* Capture utilities strip */}
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Mic to Speak */}
-          <div className="inline-flex max-w-full flex-wrap items-center rounded-control border border-border-strong bg-surface">
-            <button
-              type="button"
-              onClick={() => {
-                if (documents.busy() || imageBusy.current) return;
-                setHelperNotice(null);
-                voice.toggle();
-              }}
-              disabled={importing || voice.status.phase === "stopping"}
-              aria-label={isListening ? "Stop recording" : "Start voice dictation"}
-              aria-describedby="voice-guidance voice-status"
-              aria-pressed={isListening}
-              className={`inline-flex min-h-[36px] items-center gap-1.5 px-3 text-[13px] font-medium transition-colors ${
-                isListening
-                  ? "bg-missing-bg text-missing-text"
-                  : "text-ink hover:bg-surface-subtle"
-              }`}
+          {/* Offline Live Guide (0 API calls) */}
+          {liveGuide && !isBusy && (
+            <div
+              aria-live="polite"
+              className="animate-panel mt-3 space-y-3 rounded-control border border-border bg-surface-subtle p-4"
             >
-              {isListening ? (
-                <>
-                  <MicOff className="h-4 w-4" aria-hidden="true" />
-                  {voice.status.phase === "stopping" ? "Stopping…" : "Stop recording"}
-                </>
-              ) : (
-                <>
-                  <Mic className="h-4 w-4" aria-hidden="true" />
-                  Start voice dictation
-                </>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wide text-ink">
+                  <Sparkles
+                    className="h-3.5 w-3.5 text-brand"
+                    aria-hidden="true"
+                  />
+                  Live Guide — Quick hints, full review runs the AI
+                </span>
+                <span className="rounded-pill border border-border bg-surface px-2.5 py-0.5 text-[12px] font-semibold text-secondary">
+                  Likely: {liveGuide.projectLabel}
+                </span>
+              </div>
+
+              {vaguePreviewSegments && (
+                <div className="rounded-control border border-border bg-surface p-3">
+                  <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-unclear-text">
+                    Vague phrases spotted ({liveGuide.vagueHits.length})
+                  </p>
+                  <p className="type-mono-quote max-h-[110px] overflow-y-auto whitespace-pre-wrap text-[13px] text-body">
+                    {vaguePreviewSegments.map((seg, idx) =>
+                      seg.isVague ? (
+                        <span
+                          key={idx}
+                          title={seg.reason}
+                          className="vague-underline font-medium"
+                        >
+                          {seg.text}
+                        </span>
+                      ) : (
+                        <span key={idx}>{seg.text}</span>
+                      ),
+                    )}
+                  </p>
+                </div>
               )}
-            </button>
-            <select
-              aria-label="Microphone language"
-              value={voice.locale}
-              onChange={(e) => voice.setLocale(e.target.value as Locale)}
-              disabled={isBusy}
-              className="min-h-[36px] border-l border-border bg-surface px-2.5 text-[13px] text-secondary"
+
+              <div className="flex flex-wrap items-center gap-2">
+                {liveGuide.factChips.map((chip, idx) => (
+                  <span
+                    key={`${chip.label}-${idx}`}
+                    className="rounded-pill border border-confirmed-border bg-confirmed-bg px-2.5 py-0.5 text-[12px] font-semibold text-confirmed-text"
+                  >
+                    {chip.label}
+                  </span>
+                ))}
+
+                {liveGuide.tensions.map((t) => (
+                  <span
+                    key={t.id}
+                    className="rounded-pill border border-missing-border bg-missing-bg px-2.5 py-0.5 text-[12px] font-semibold text-missing-text"
+                  >
+                    Conflict: {t.summary}
+                  </span>
+                ))}
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2.5 text-[12px]">
+                <span className="font-semibold text-ink">
+                  Mentions {liveGuide.mentionedCount} of{" "}
+                  {liveGuide.totalKeyDecisions} key decisions
+                </span>
+                {liveGuide.uncoveredHints.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {liveGuide.uncoveredHints.map((hint) => (
+                      <span
+                        key={hint}
+                        className="rounded-pill border border-border bg-surface px-2.5 py-0.5 text-xs font-medium text-secondary"
+                      >
+                        {hint}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          <div id="input-meta">
+            <span>Ctrl+V screenshot · Ctrl+Enter to review</span>
+            <span
+              className={isOverLimit ? "font-semibold text-missing-text" : ""}
             >
-              {MIC_LOCALES.map((loc) => (
-                <option key={loc.code} value={loc.code}>
-                  {loc.label}
-                </option>
-              ))}
-            </select>
+              {charCount.toLocaleString()} / {MAX_INPUT_CHARS.toLocaleString()}{" "}
+              chars
+            </span>
           </div>
-
-          {/* Screenshot Upload (AI Vision Reader) */}
-          <input
-            ref={imageInputRef}
-            type="file"
-            accept="image/png,image/jpeg,image/webp"
-            onChange={handleImageUpload}
-            className="hidden"
-          />
-          <button
-            type="button"
-            onClick={() => imageInputRef.current?.click()}
-            disabled={isBusy}
-            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-control border border-border-strong bg-surface px-3 text-[13px] font-medium text-ink transition-colors hover:bg-surface-subtle"
-          >
-            {isExtractingImage ? (
-              <>
-                <Loader2
-                  className="h-4 w-4 animate-spin text-brand"
-                  aria-hidden="true"
-                />
-                Reading screenshot...
-              </>
-            ) : (
-              <>
-                <ImagePlus className="h-4 w-4" aria-hidden="true" />
-                Upload screenshot
-              </>
-            )}
-          </button>
-
-          {/* WhatsApp / Gmail / Notepad import */}
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="type-small text-muted">Try a sample</span>
+            {exampleKeys.map((key) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => {
+                  setHelperNotice(null);
+                  onLoadExample(key);
+                }}
+                disabled={isBusy}
+                className="btn-ghost"
+              >
+                {formatExampleLabel(key)}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="capture">
+          {/* Local document import */}
           <input
             ref={fileInputRef}
             type="file"
@@ -551,58 +515,153 @@ export function PasteBox({
             type="button"
             onClick={() => fileInputRef.current?.click()}
             disabled={isBusy}
-            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-control border border-border-strong bg-surface px-3 text-[13px] font-medium text-ink transition-colors hover:bg-surface-subtle"
+            className="drop-zone inline-flex min-h-[36px] items-center gap-1.5 rounded-control border border-border-strong bg-surface px-3 text-[13px] font-medium text-ink transition-colors hover:bg-surface-subtle"
           >
             <Upload className="h-4 w-4" aria-hidden="true" />
-            Import PDF / TXT / EML / MD
+            <strong>
+              {documents.reading
+                ? "Importing…"
+                : isDragging
+                  ? "Drop files here"
+                  : "Drop documents or browse files"}
+            </strong>
+            <span>PDF · TXT · EML · MD</span>
+            <span>
+              Up to {LIMITS.files} files · {LIMITS.bytes / 1048576} MB each
+            </span>
+            {value.trim() && <strong>Import replaces the current draft</strong>}
+            <span>Local PDF extraction · {LIMITS.pages} pages max</span>
           </button>
-        </div>
 
-        {/* Output Language */}
-        {onOutputLanguageChange && (
-          <div className="inline-flex items-center gap-2">
-            <label
-              htmlFor="output-language-select"
-              className="type-small text-secondary"
-            >
-              Brief language
-            </label>
-            <select
-              id="output-language-select"
-              value={outputLanguage}
-              onChange={(e) =>
-                onOutputLanguageChange(e.target.value as OutputLanguage)
-              }
+          <div className="capture-card">
+            {/* Screenshot Upload (AI Vision Reader) */}
+            <input
+              ref={imageInputRef}
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              onChange={handleImageUpload}
+              className="hidden"
+            />
+            <button
+              type="button"
+              aria-describedby="image-privacy"
+              onClick={() => imageInputRef.current?.click()}
               disabled={isBusy}
-              className="min-h-[36px] rounded-control border border-border-strong bg-surface px-3 text-[13px] font-medium text-ink"
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-control border border-border-strong bg-surface px-3 text-[13px] font-medium text-ink transition-colors hover:bg-surface-subtle"
             >
-              {OUTPUT_LANGUAGES.map((lang) => (
-                <option key={lang} value={lang}>
-                  {lang}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
-      </div>
+              {isExtractingImage ? (
+                <>
+                  <Loader2
+                    className="h-4 w-4 animate-spin text-brand"
+                    aria-hidden="true"
+                  />
+                  Reading screenshot...
+                </>
+              ) : (
+                <>
+                  <ImagePlus className="h-4 w-4" aria-hidden="true" />
+                  Upload screenshot
+                </>
+              )}
+            </button>
 
-      {/* Helper notice */}
-      <p id="voice-status" role="status" aria-live="polite" aria-atomic="true"
-        className={voice.status.phase === "error" ? "text-missing-text" : "text-ink"}>
-        {voice.status.message}
-        {voice.suggestion && <span className="block">Recent speech · Suggested language · {voice.suggestion}</span>}
-      </p>
-      <p id="voice-guidance" className="type-small mt-3 text-secondary">
-        Choose a recognition language before speaking. Hinglish is best-effort. Stop to switch languages.
-        Your browser may send audio to its speech provider. BriefReady does not store recordings.
-      </p>
-      <p className="type-small mt-3 text-secondary">{DOCUMENT_PRIVACY}</p>
+            <p>Paste or drop one PNG, JPEG or WebP · 5 MB max</p>
+          </div>
+          <div className="capture-card">
+            {/* Mic to Speak */}
+            <div className="voice-controls">
+              <button
+                type="button"
+                onClick={() => {
+                  if (documents.busy() || imageBusy.current) return;
+                  setHelperNotice(null);
+                  voice.toggle();
+                }}
+                disabled={importing || voice.status.phase === "stopping"}
+                aria-label={
+                  isListening ? "Stop recording" : "Start voice dictation"
+                }
+                aria-describedby="voice-guidance voice-status"
+                aria-pressed={isListening}
+                className={`inline-flex min-h-[36px] items-center gap-1.5 px-3 text-[13px] font-medium transition-colors ${
+                  isListening
+                    ? "bg-missing-bg text-missing-text"
+                    : "text-ink hover:bg-surface-subtle"
+                }`}
+              >
+                {isListening ? (
+                  <>
+                    <MicOff className="h-4 w-4" aria-hidden="true" />
+                    {voice.status.phase === "stopping"
+                      ? "Stopping…"
+                      : "Stop recording"}
+                  </>
+                ) : (
+                  <>
+                    <Mic className="h-4 w-4" aria-hidden="true" />
+                    Start voice dictation
+                  </>
+                )}
+              </button>
+              <select
+                aria-label="Microphone language"
+                value={voice.locale}
+                onChange={(e) => voice.setLocale(e.target.value as Locale)}
+                disabled={isBusy}
+                className="min-h-[36px] border-l border-border bg-surface px-2.5 text-[13px] text-secondary"
+              >
+                {MIC_LOCALES.map((loc) => (
+                  <option key={loc.code} value={loc.code}>
+                    {loc.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <p
+              id="voice-status"
+              role="status"
+              aria-live="polite"
+              aria-atomic="true"
+              className={
+                voice.status.phase === "error"
+                  ? "text-missing-text"
+                  : "text-ink"
+              }
+            >
+              {voice.status.message}
+              {voice.suggestion && (
+                <span className="block">
+                  Recent speech · Suggested language · {voice.suggestion}
+                </span>
+              )}
+            </p>
+            <p id="voice-guidance" className="type-small mt-3 text-secondary">
+              Hinglish is best-effort. Stop to switch languages. Your browser
+              may send audio to its speech provider. BriefReady does not store
+              recordings.
+            </p>
+          </div>
+        </div>
+      </div>
       {requestValidationError && (
-        <p id="request-validation-error" role="alert" className="mt-3 text-missing-text">
+        <p
+          id="request-validation-error" role="alert"
+          className="mt-3 text-missing-text"
+        >
           {requestValidationError}
         </p>
       )}
-      {isOverLimit && <p id="request-over-limit-error" role="alert" className="text-missing-text">Edit the preview down to {MAX_INPUT_CHARS.toLocaleString()} characters before analysis.</p>}
+      {isOverLimit && (
+        <p
+          id="request-over-limit-error"
+          role="alert"
+          className="text-missing-text"
+        >
+          Edit the preview down to {MAX_INPUT_CHARS.toLocaleString()} characters
+          before analysis.
+        </p>
+      )}
       {(helperNotice || importNotice) && (
         <p
           role="status"
@@ -677,20 +736,37 @@ export function PasteBox({
       )}
 
       {/* Bottom Action Bar */}
-      <div
-        id="input-meta"
-        className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
-      >
-        <div className="flex flex-wrap items-center gap-4 text-[13px] text-muted">
-          <span>
-            Drag &amp; drop files • Ctrl+V screenshot • Ctrl+Enter to review
-          </span>
-          <span className={isOverLimit ? "font-semibold text-missing-text" : ""}>
-            {charCount.toLocaleString()} / {MAX_INPUT_CHARS.toLocaleString()}{" "}
-            chars
-          </span>
-        </div>
+      <div className="compose-actions">
+        {/* Output Language */}
+        {onOutputLanguageChange && (
+          <div className="inline-flex items-center gap-2">
+            <label
+              htmlFor="output-language-select"
+              className="type-small text-secondary"
+            >
+              Brief language
+            </label>
+            <select
+              id="output-language-select"
+              value={outputLanguage}
+              onChange={(e) =>
+                onOutputLanguageChange(e.target.value as OutputLanguage)
+              }
+              disabled={isBusy}
+              className="min-h-[36px] rounded-control border border-border-strong bg-surface px-3 text-[13px] font-medium text-ink"
+            >
+              {OUTPUT_LANGUAGES.map((lang) => (
+                <option key={lang} value={lang}>
+                  {lang}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
 
+        <p className="type-small text-secondary">
+          Submitted text may be sent to configured AI providers.
+        </p>
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           {value.length > 0 && (
             <button
@@ -715,7 +791,9 @@ export function PasteBox({
                 Reviewing...
               </>
             ) : (
-              "Review request"
+              <>
+                Review request <ArrowRight size={17} aria-hidden="true" />
+              </>
             )}
           </button>
         </div>

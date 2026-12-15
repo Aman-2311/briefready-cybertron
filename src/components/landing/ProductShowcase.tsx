@@ -6,14 +6,14 @@ import { useTheme } from "../ThemeProvider";
 import s from "./landing.module.css";
 
 const screens = {
-  requirements: [650, "Requirements", "Bike shop request in English and Hindi beside confirmed revisions, unclear style and missing hosting responsibility"],
-  clarify: [951, "Question review", "Priority question about payment with the client reply mapped to Pay at the shop"],
-  reply: [855, "Recorded reply", "Applied client answer confirming payment at the shop"],
-  baseline: [1318, "Agreed brief · v1", "Website and booking for ₹45,000, delivery on 15 February 2027, payment decision and dashboard exclusion"],
-  comparison: [650, "Changes against v1", "Razorpay addition and proposed budget change from ₹45,000 to ₹55,000"],
-  proposal: [475, "Pending client approval", "Client request including the ₹10,000 fee in the revised total with no deadline change"],
-  history: [696, "Approval history", "Recorded approval and retained v1 compared with v2 showing the budget and Razorpay addition"],
-  brief: [1440, "Project brief · v2", "Revised ₹55,000 brief with three deliverables, dashboard exclusion and document export controls"],
+  requirements: [650, "Requirements", "Bike shop request in English and Hindi beside confirmed revisions, website and repair booking"],
+  clarify: [878, "Question review", "Priority question about payment with the client reply mapped to Pay at the shop"],
+  reply: [781, "Recorded reply", "Applied client answer confirming payment at the shop"],
+  baseline: [1468, "Agreed brief · v1", "Website and booking for ₹45,000, delivery on 15 February 2027, payment decision and dashboard exclusion"],
+  comparison: [610, "Changes against v1", "Razorpay addition and proposed budget change from ₹45,000 to ₹55,000"],
+  proposal: [317, "Pending client approval", "Client request including the ₹10,000 fee in the revised total with no deadline change"],
+  history: [632, "Approval history", "Recorded approval and retained v1 compared with v2 showing the budget and Razorpay addition"],
+  brief: [1590, "Project brief · v2", "Revised ₹55,000 brief with three deliverables, dashboard exclusion and document export controls"],
 } as const;
 
 export type Screen = keyof typeof screens;
@@ -26,9 +26,8 @@ export function ProductFrame({ screen, hero = false, detail = false }: {
   useEffect(() => {
     viewport.current?.scrollTo(0, 0);
   }, [screen]);
-  const [height, label, alt] = screens[screen];
+  const [imageHeight, label, alt] = screens[screen];
   const src = `/product/${theme}/${screen}.webp`;
-  const imageHeight = screen === "clarify" && theme === "dark" ? 949 : height;
   return (
     <figure className={s.preview} data-hero={hero} data-detail={detail} data-screen={screen}>
       <figcaption>

@@ -131,7 +131,7 @@ export function ScopeReview({ project, disabled, save }: Props) {
         </p>)}
         {proposal.reviewRequired && <p role="alert" className="text-unclear-text">Review required. Some instructions may be unclear or missing. Verify against the full message.</p>}
         {proposal.unchanged.map(c => <p key={c.id} className="text-secondary">Unchanged · {c.area} · <strong className="text-ink">{c.previousValue}</strong></p>)}
-        {proposal.changes.map(c => <section key={c.id} className={card}>
+        {proposal.changes.map(c => <section data-change={c.kind} key={c.id} className={card}>
           <h4 className="text-base font-semibold capitalize">{c.baselineId?.startsWith("page:") ? "Website page" : c.area} · {c.kind}</h4>
           {proposal.decisions[c.id] && <p className="type-small text-secondary">
             {{accept: "Accepted for proposal", reject: "Rejected", clarify: "Needs clarification"}[proposal.decisions[c.id]]}
