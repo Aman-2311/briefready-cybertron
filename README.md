@@ -18,7 +18,7 @@ BriefReady helps freelancers and small fixed-price teams trace requirements to c
 
 [Workflow](#workflow) · [Screenshots](#screenshots) · [Run locally](#run-locally) · [Verification](docs/R6_VERIFICATION.md) · [Engineering report](docs/ROUND3_REPORT.md)
 
-[R6 release `eb41296`](https://github.com/Aman-2311/briefready-cybertron/commit/eb41296d36aa2722a94b27ead3fc69ac9d229e2d) · [Open BriefReady](https://briefready-cybertron.vercel.app/) · The project owner confirmed the production deployment was **Ready**.
+[Repository](https://github.com/Aman-2311/briefready-cybertron) · [R6 release `eb41296`](https://github.com/Aman-2311/briefready-cybertron/commit/eb41296d36aa2722a94b27ead3fc69ac9d229e2d) · [Open BriefReady](https://briefready-cybertron.vercel.app/) · The project owner confirmed the production deployment was **Ready**.
 
 ## Why BriefReady
 
@@ -59,21 +59,21 @@ Open either capture for the full-size view. These local screenshots use syntheti
 
 ## Three major Round 3 improvements
 
-### 1. Incremental scope review and version tracking
+### 1. Chat Import & PDF Based Analysis
+
+Import manually exported WhatsApp-style conversations, TXT, EML, Markdown or selectable-text PDFs. You can also save an email thread as a searchable PDF. Review the extracted text before submitting it for analysis. BriefReady helps identify requirements, deadlines and open questions across the conversation. A selection supports up to five files, 10 MiB each, 100 pages per PDF and 100,000 extracted characters combined. Analysis accepts 3 to 5,000 characters per request.
+
+Screenshot transcription accepts one PNG, JPEG or WebP up to 5 MiB. There is no direct WhatsApp or email account connection.
+
+### 2. Multilingual Voice Detection
+
+For example, turn a Hinglish conversation into an English brief while keeping the original quotes for review. Input can include English, Hindi, Marathi or mixed-language messages. Choose English, Hinglish, Hindi or Marathi output. For dictation, select English (India), Hindi or Marathi in the speech recognition menu. Hinglish recognition is best effort. Compare translated labels with original-language evidence. Browser speech support and PDF script rendering vary.
+
+### 3. Scope Change Detection & Tracking
 
 Follow-ups are checked against the confirmed baseline or latest approved version. Review additions, removals, modifications, exclusion reversals and budget or timeline changes alongside source evidence. Omission alone does not remove scope. Compare saved versions to see how the agreed work evolved.
 
 Choose **Accept for proposal**, **Reject** or **Needs clarification**. Resolve unclear instructions before copying the client-ready request. Review additional fees or fees included in a revised total and any deadline impact. Copying the request leaves the approved version intact. Recording explicit client approval creates the next saved version.
-
-### 2. Chat and document import
-
-Import manually exported WhatsApp-style conversations, TXT, EML, Markdown or selectable-text PDFs. You can also save an email thread as a searchable PDF. Review the extracted text before submitting it for analysis. BriefReady helps identify requirements, deadlines and open questions across the conversation. A selection supports up to five files, 10 MiB each, 100 pages per PDF and 100,000 extracted characters combined. Shorten the request to 3–5,000 characters for analysis.
-
-Screenshot transcription accepts one PNG, JPEG or WebP up to 5 MiB. There is no direct WhatsApp or email account connection.
-
-### 3. Multilingual input and processing
-
-For example, turn a Hinglish conversation into an English brief while keeping the original quotes for review. Input can include English, Hindi, Marathi or mixed-language messages. Choose English, Hinglish, Hindi or Marathi output. Browser speech input offers English (India), Hindi and Marathi locales. Hinglish recognition is best effort. Compare translated labels with original-language evidence. Browser speech support and PDF script rendering vary.
 
 ## Features
 
@@ -112,7 +112,9 @@ Next.js 16.5.1 App Router, React 19, TypeScript and Tailwind CSS power the works
 
 R6 passed **294 tests across 26 files** on Node.js 24 LTS. GitHub Actions passed on [round3-dev #44](https://github.com/Aman-2311/briefready-cybertron/actions/runs/49537860409) and [main #45](https://github.com/Aman-2311/briefready-cybertron/actions/runs/49538548834).
 
-The local checks covered 88 result-screen configurations and 20 representative axe scans with zero reported violations. Local Lighthouse medians reached 100 in all four categories for both themes on mobile and desktop, with zero layout shift. Production performance was not measured. AI analysis, screenshot extraction and voice recognition were simulated during these checks.
+The local checks covered 88 result-screen configurations and 20 representative axe scans with zero reported violations. Local Lighthouse medians reached 100 in all four categories for both themes on mobile and desktop, with zero layout shift. Production performance was not measured. The automated browser checks simulated AI analysis, screenshot extraction and voice recognition.
+
+**Owner-reported manual verification.** After those checks, the project owner confirmed that a physical microphone worked for dictation and manually verified scope changes and other product interactions.
 
 [R6 evidence and limitations](docs/R6_VERIFICATION.md) · [Historical R5 verification](docs/R5_VERIFICATION.md)
 
@@ -120,22 +122,52 @@ These engineering checks do not establish customer validation, full accessibilit
 
 ## Run locally
 
-Use Node.js 24 LTS and its bundled npm. The [runtime file](.nvmrc) also selects Node 24 in CI. With nvm, run `nvm install 24` and `nvm use 24` before installing dependencies. From a clean checkout run
+Install Git and Node.js 24 LTS, which includes npm. The [runtime file](.nvmrc) also selects Node 24 in CI. If you use nvm, run `nvm install 24` and `nvm use 24`.
 
-```sh
+Open a terminal in the folder where you want to download the project and run these commands in order.
+
+```bash
+git clone https://github.com/Aman-2311/briefready-cybertron.git
+cd briefready-cybertron
 npm ci
 npm run dev
 ```
 
-Open [localhost:3000](http://localhost:3000). Without provider keys, initial analysis falls back to server rules. For AI processing, copy [.env.example](.env.example) to `.env.local`, fill in the needed server variables and restart the server. Keep credentials out of Git.
+Leave the terminal running and open [http://localhost:3000](http://localhost:3000) in your browser.
+
+**Without provider keys**, initial analysis uses deterministic server rules to flag vague wording, dates, amounts and checklist gaps. Follow-ups may require manual review.
+
+### Optional AI setup
+
+Configure Gemini or Groq for AI-assisted text analysis and scope change detection. **Screenshot extraction requires Gemini.**
+
+Stop the server with **Ctrl+C**. From the project folder, copy [.env.example](.env.example) using the command for your platform. Skip this step if `.env.local` already exists.
+
+**Windows PowerShell**
+
+```powershell
+Copy-Item .env.example .env.local
+```
+
+**macOS/Linux**
+
+```bash
+cp .env.example .env.local
+```
+
+Add your keys to `.env.local` and restart with `npm run dev`. Keep credentials out of Git.
 
 | Variable | Purpose |
 | --- | --- |
-| `GOOGLE_GENERATIVE_AI_API_KEY` | Gemini text and required for screenshot extraction |
-| `GROQ_API_KEY` | Optional text fallback |
+| `GOOGLE_GENERATIVE_AI_API_KEY` | Gemini text analysis and required key for screenshot extraction |
+| `GEMINI_API_KEY` | Text only, used when `GOOGLE_GENERATIVE_AI_API_KEY` is unset |
+| `GROQ_API_KEY` | Groq text analysis when Gemini is unavailable |
+| `GEMINI_MODEL`, `GROQ_MODEL` | Optional text model overrides |
 | `GEMINI_VISION_MODEL` | Optional screenshot model override |
 
-The text provider code also accepts `GEMINI_API_KEY` as a fallback key and `GEMINI_MODEL` and `GROQ_MODEL` overrides. Stop the dev server before a local production run.
+### Local checks and production build
+
+Stop the development server with **Ctrl+C** before running these commands.
 
 ```sh
 npm test
@@ -149,11 +181,11 @@ npm start
 
 Review complex-language PDFs visually. Storage depends on the browser profile and available quota. No authenticated approval service or cross-device project sync is provided.
 
-Legacy Dark preferences may need one visit to synchronize the cookie. Review provider output against the source. Live-provider behavior, production performance, physical microphone and device tests, actual WhatsApp delivery, screen-reader evaluation and complete PDF visual review remain outstanding.
+Legacy Dark preferences may need one visit to synchronize the cookie. Review provider output against the source. Live-provider behavior, production performance, broader physical-device testing, actual WhatsApp delivery, screen-reader evaluation and complete PDF visual review remain outstanding.
 
 ## Research and supporting documentation
 
-The business hypothesis is that small fixed-price teams will value a record connecting each change to evidence, cost and approval. Pricing and customer demand remain unvalidated. The separate research report is under revision.
+The business hypothesis is that small fixed-price teams will value a record connecting each change to evidence, cost and approval. The completed research and business validation report is included in the final 24-page Round 3 submission PDF. Pricing and customer demand remain unvalidated.
 
 [Engineering report](docs/ROUND3_REPORT.md) · [Progress log](docs/ROUND3_PROGRESS.md) · [Security review](docs/S1_SECURITY.md)
 
@@ -169,8 +201,6 @@ The business hypothesis is that small fixed-price teams will value a record conn
 
 - OpenAI ChatGPT was used for engineering planning, architecture review, debugging guidance, and QA planning.
 - OpenAI Codex was used for implementation and automated testing assistance.
-
-> **Team confirmation required:** Confirm that these tools and uses accurately describe the team's development assistance and satisfy the applicable submission disclosure requirements. No additional tools or team contributions are claimed here.
 
 ## Team Members & Roles
 
