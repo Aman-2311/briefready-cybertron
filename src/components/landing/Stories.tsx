@@ -1,3 +1,4 @@
+import { ProductFrame, ScopeGallery } from "./ProductShowcase";
 import { useState } from "react";
 import { FileDown, FileInput, History, Languages, MessagesSquare, Quote } from "lucide-react";
 import { FooterModals } from "../FooterModals";
@@ -57,6 +58,7 @@ export function ScopeStory() {
             <p>Same deadline. The dashboard stays outside scope.</p>
           </article>
         </div>
+        <ScopeGallery />
         <div className={s.notes}>
           <p><b>Proposal</b>Accepting an item puts it in the request you send. The agreed scope stays at v1.</p>
           <p><b>Recorded approval</b>Only after the client explicitly agrees do you record the source, date and evidence to create v2.</p>
@@ -68,12 +70,12 @@ export function ScopeStory() {
 }
 
 const capabilities = [
-  [Quote, "Trace the requirement", "Check “two revision rounds” against the client’s exact words. A matching quote still needs your judgment."],
-  [Languages, "Work across languages", "Bring English, Hindi, Marathi or mixed messages. Choose English, Hinglish, Hindi or Marathi for output."],
-  [FileInput, "Bring the conversation", "Import TXT, EML, Markdown or selectable-text PDFs. Review the extracted text or transcribe a screenshot with Gemini."],
-  [MessagesSquare, "Close the open questions", "Share ranked questions by link. Paste the returned answers and review conflicts before applying them."],
-  [History, "Keep the agreement in view", "Compare follow-ups with the latest agreed scope. Review exclusions, fees and delivery changes alongside prior versions."],
-  [FileDown, "Take the brief with you", "Export standard or agreed briefs as PDF, download Markdown or save a portable project backup as JSON."],
+  [Quote, "requirements", "Trace the requirement", "Check “two revision rounds” against the client’s exact words. A matching quote still needs your judgment."],
+  [Languages, null, "Work across languages", "Bring English, Hindi, Marathi or mixed messages. Choose English, Hinglish, Hindi or Marathi for output."],
+  [FileInput, null, "Bring the conversation", "Import TXT, EML, Markdown or selectable-text PDFs. Review the extracted text or transcribe a screenshot with Gemini."],
+  [MessagesSquare, "reply", "Close the open questions", "Share ranked questions by link. Paste the returned answers and review conflicts before applying them."],
+  [History, "history", "Keep the agreement in view", "Compare follow-ups with the latest agreed scope. Review exclusions, fees and delivery changes alongside prior versions."],
+  [FileDown, "brief", "Take the brief with you", "Export standard or agreed briefs as PDF, download Markdown or save a portable project backup as JSON."],
 ] as const;
 
 export function Capabilities() {
@@ -83,10 +85,11 @@ export function Capabilities() {
         <span className={s.lpEyebrow}>Capabilities</span>
         <h2 className={s.lpSectionTitle}>A record of what you promised and why.</h2>
         <div className={s.tiles}>
-          {capabilities.map(([Icon, title, text]) => (
+          {capabilities.map(([Icon, screen, title, text]) => (
             <article key={title}>
               <Icon aria-hidden="true" size={24} />
               <h3>{title}</h3><p>{text}</p>
+              {screen && <ProductFrame screen={screen} detail />}
             </article>
           ))}
         </div>

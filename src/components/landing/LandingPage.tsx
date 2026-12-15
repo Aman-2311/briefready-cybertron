@@ -1,9 +1,9 @@
 "use client";
 
 import { useTheme } from "@/components/ThemeProvider";
-import Image from "next/image";
+import { ProductFrame, Walkthrough } from "./ProductShowcase";
 import { BrandLogo } from "../BrandLogo";
-import { ArrowRight, Menu, X, Check, Expand, Moon, Sun } from "lucide-react";
+import { ArrowRight, Menu, X, Check, Moon, Sun } from "lucide-react";
 import { LiveVagueDemo } from "./LiveVagueDemo";
 import { QuestionRankerDemo } from "./QuestionRankerDemo";
 import { BeforeAfterSlider } from "./BeforeAfterSlider";
@@ -12,14 +12,6 @@ import { useEffect, useRef, useState } from "react";
 import styles from "./landing.module.css";
 
 import { ProblemStories, ScopeStory, Capabilities, UseCases, Trust, FAQ } from "./Stories";
-
-const WORKFLOW_STEPS = [
-  { index: "01", title: "Audit", desc: "Find what was actually requested. Separate supported requirements from context, unclear wording and missing decisions.", sample: "“We need repair booking.” Online payment hasn’t been mentioned." },
-  { index: "02", title: "Clarify", desc: "Ask before you assume. Share prioritized questions, then review the returned answers.", sample: "Will customers pay online or at the shop?" },
-  { index: "03", title: "Agree", desc: "Record deliverables, exclusions, decisions, budget and deadline. Confirm the baseline once you agree.", sample: "Website and repair booking for ₹45,000. Customers pay in store." },
-  { index: "04", title: "Compare", desc: "Check a follow-up against the baseline or latest approved scope. Review cost and timing before requesting approval.", sample: "Online payments would add ₹10,000. The proposal is still pending." },
-  { index: "05", title: "Deliver", desc: "Revisit recorded approvals, compare versions and export the brief you’ll work from.", sample: "After approval, compare the original booking flow with the revised payment scope." },
-];
 
 function ThemeSwitch() {
   const { theme, setTheme } = useTheme();
@@ -111,25 +103,12 @@ function Hero() {
         {["No account required", "Multilingual input", "Traceable requirements"].map(label =>
           <li key={label}><Check size={15} aria-hidden="true" />{label}</li>)}
       </ul>
-      <figure id="product" className={styles.preview}>
-        <figcaption>
-          <span aria-hidden="true">● ● ●</span>
-          Sample project · Requirements
-          <a href="/product/hero-requirements.webp" aria-label="Open full-size sample project">
-            <Expand size={16} aria-hidden="true" />
-          </a>
-        </figcaption>
-        <Image src="/product/hero-requirements.webp" width={1360} height={880}
-          alt="Bike shop brief with original client quotes beside confirmed revisions, unclear design direction and missing hosting responsibility"
-          unoptimized preload />
-      </figure>
+      <div id="product"><ProductFrame screen="requirements" hero /></div>
     </section>
   );
 }
 
 export function LandingPage() {
-  const [activeStep, setActiveStep] = useState(0);
-  const currentStep = WORKFLOW_STEPS[activeStep];
   return (
     <div className={styles.lpRoot}>
       <Navigation />
@@ -147,42 +126,7 @@ export function LandingPage() {
         </section>
 
         <section id="workflow" className={styles.lpSection}>
-          <div className={styles.lpContainer}>
-            <span className={styles.lpEyebrow}>How it works</span>
-            <h2 className={styles.lpSectionTitle}>
-              From the first message to the final brief.
-            </h2>
-
-            <div className={styles.lpStepGrid}>
-              <div className={styles.lpStepList}>
-                {WORKFLOW_STEPS.map((step, idx) => (
-                  <button
-                    key={step.index}
-                    type="button"
-                    aria-pressed={activeStep === idx}
-                    onClick={() => setActiveStep(idx)}
-                    className={`${styles.lpStepBtn} ${
-                      activeStep === idx ? styles.lpStepBtnActive : ""
-                    }`}
-                  >
-                    <span className={styles.lpStepIndex}>{step.index}</span>
-                    <span className={styles.lpStepName}>{step.title}</span>
-                  </button>
-                ))}
-              </div>
-
-              <div className={styles.lpStepCard} aria-live="polite">
-                <div>
-                  <span className={styles.lpEyebrow}>
-                    Step {currentStep.index} of 05
-                  </span>
-                  <h3 className={styles.lpCardTitle}>{currentStep.title}</h3>
-                  <p className={styles.lpSubtext}>{currentStep.desc}</p>
-                </div>
-                <div className={styles.lpStepVisual}>{currentStep.sample}</div>
-              </div>
-            </div>
-          </div>
+          <Walkthrough />
         </section>
 
         <section className={styles.lpSection}>

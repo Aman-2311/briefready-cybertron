@@ -30,10 +30,31 @@ it("renders all demos without decorative loading or cursor gates", () => {
   expect(page + css).not.toMatch(/lpLoader|lpCursor|requestAnimationFrame|IntersectionObserver/);
 });
 
-it("reserves the authentic sample image dimensions", () => {
-  const file = "/product/hero-requirements.webp";
-  expect(page).toContain('src="' + file + '" width={1360} height={880}');
-  expect(readFileSync("public" + file).toString("ascii", 8, 12)).toBe("WEBP");
+const showcase = readFileSync("src/components/landing/ProductShowcase.tsx", "utf8");
+
+it("uses the shared preference for the hero and all eight sample views", () => {
+  expect(page).toContain('<ProductFrame screen="requirements" hero');
+  expect(showcase).toContain("useTheme()");
+  expect(showcase).toContain("/product/${theme}/${screen}.webp");
+  for (const theme of ["minimal", "dark"]) {
+    for (const screen of ["requirements", "clarify", "reply", "baseline", "comparison", "proposal", "history", "brief"]) {
+      const bytes = readFileSync("public/product/" + theme + "/" + screen + ".webp");
+      expect(bytes.toString("ascii", 8, 12)).toBe("WEBP");
+      expect(bytes.length).toBeLessThan(150 * 1024);
+    }
+  }
+  expect(showcase).toContain("width={950} height={imageHeight} alt={alt}");
+});
+
+it("provides manual navigation, expansion and separate proposal and approval views", () => {
+  for (const name of ["Audit", "Clarify", "Agree", "Compare", "Deliver"])
+    expect(showcase).toContain('["' + name + '"');
+  expect(showcase).toContain('aria-label="Previous stage"');
+  expect(showcase).toContain('aria-label="Next stage"');
+  expect(showcase).toContain("aria-pressed={index === i}");
+  expect(showcase).toContain("Open full-size image");
+  expect(showcase).toContain('["Review proposal", "proposal"]');
+  expect(showcase).toContain('["Inspect approved v2", "history"]');
 });
 
 it("offers unique questions in native disclosures", () => {
