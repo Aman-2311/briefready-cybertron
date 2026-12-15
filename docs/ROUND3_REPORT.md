@@ -1,5 +1,22 @@
 # Round 3 engineering report
 
+## R4 release candidate · 15 December 2026
+
+The team reports a Ready protected preview for [round3-dev at fa49311](https://briefready-cybertron-git-round3-dev-amans-projects-e941c7b1.vercel.app/). [Production](https://briefready-cybertron.vercel.app/) remains separate. The [submission guide](../README.md) shows fresh local screenshots with synthetic data.
+
+- Round 3 adds incremental scope proposals and approved versions, manual chat and document import, and multilingual text and speech workflows.
+- F1–F5 repaired persistence, clarification and evidence handling, import and export behavior, proposal completeness, approval safety and brief presentation. F6 improved responsive layouts, contrast, keyboard focus and readability. The local F6 folders contain 49 before, 77 iteration and 136 after captures, totaling 262 with 49 matched pairs. The four-stage matrix covered 72 combinations.
+- [S1](S1_SECURITY.md) hardened request boundaries, privacy masking, import limits and production headers. Both S1 npm audits had zero known findings. Selected local Chromium checks passed. S1 found no confirmed exposed configured keys or Critical or High issues. Local storage and approvals remain editable, and quotas remain per instance.
+- R4 repeated the 270 tests across 23 files, lint, type checking, production build and whitespace checks successfully. CI selects Node 20 while the installed Vitest engine range excludes it. Review CI compatibility separately. No workflow change was made.
+
+**External evidence supplied by the team.** SSL Labs graded the two tested preview endpoints A+ and A for TLS. Mozilla Observatory (B, 75/100) and SecurityHeaders.com (A) followed the protected redirect to Vercel login. Those scores and warnings describe the login destination and establish no BriefReady application-header result.
+
+**Release boundary.** The owner removed the final independent live regression and remaining manual checks from active tasks without marking them passed. Deployed AI regression, physical microphone, complete rendered PDF review, WhatsApp transmission, Safari, Firefox, screen readers and production HTTP headers remain unverified. Reconcile the candidate with main, confirm the public deployment and rescan the actual application headers. Confirm team AI attribution and attach the separate research report only when finalized.
+
+---
+
+The records below describe earlier milestones. In particular, the independent 20-case baseline (3 passed, 6 partial, 1 failed, 10 blocked) and its additional partial snapshot check remain historical evidence. Earlier counts and task lists apply to their original milestones.
+
 ## F6 — Workspace readability and accessibility polish
 
 Local changes on `round3-dev` at base `02793592e0374b0a6d1e7f6d86d6ed3cbf9f6e77`. Production screenshots confirmed that the wallpaper was visible behind scope requests, commercial fields, supporting text and project navigation. Opaque workspace surfaces now keep artwork at the edges. The update also covers typography, form controls, change comparisons, approval previews, the public routes and keyboard access to overlays. Storage, provider calls, approval eligibility and PDF content were unchanged.
