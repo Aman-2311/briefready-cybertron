@@ -72,3 +72,17 @@ export function downloadTextFile(
     anchor?.remove();
   }
 }
+
+// Preserve generated task checkboxes while treating HTML and link syntax
+// supplied by clients as text in downstream Markdown viewers.
+export function escapeBriefMarkdown(text: string): string {
+  return text.replace(/^- \[[ x]\] |[\\&<\[]/gm, token => {
+    switch (token) {
+      case "\\": return "\\\\";
+      case "&": return "&amp;";
+      case "<": return "&lt;";
+      case "[": return "\\[";
+      default: return token;
+    }
+  });
+}

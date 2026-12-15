@@ -19,6 +19,7 @@ import { latestRequest } from "@/lib/latestRequest";
 import {
   clearExportFeedbackTimer,
   downloadTextFile,
+  escapeBriefMarkdown,
   runExportWithFeedback,
   type ExportFeedback,
 } from "@/lib/exportFeedback";
@@ -599,7 +600,7 @@ function WorkspaceApp() {
       confirmedClientDecisions,
       scopeTerms
     );
-    downloadTextFile("briefready-project-brief.md", md, "text/markdown;charset=utf-8");
+    downloadTextFile("briefready-project-brief.md", escapeBriefMarkdown(md), "text/markdown;charset=utf-8");
     return true;
   }
 

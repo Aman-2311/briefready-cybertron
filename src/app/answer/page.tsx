@@ -192,6 +192,10 @@ export default function ClientAnswerPage() {
           {replyText}
         </pre>
 
+        <p className="mt-3 text-sm text-neutral-700">
+          Opening WhatsApp shares this reply in a URL. Verify the recipient
+          {payload.wa ? " (+" + payload.wa + ")" : ""} before sending.
+        </p>
         <div className="mt-4 flex flex-col gap-2.5 sm:flex-row">
           <a
             href={whatsappUrl}

@@ -1,3 +1,4 @@
+import { guardApi } from "@/lib/apiGuard";
 import { readBody } from "@/lib/requestBody";
 import { NextResponse } from "next/server";
 import {
@@ -5,7 +6,7 @@ import {
   OutputLanguageSchema,
   type OutputLanguage,
 } from "@/lib/schema";
-import { guardInput, checkRateLimit } from "@/lib/guard";
+import { guardInput } from "@/lib/guard";
 import { detectVagueWords } from "@/lib/vague";
 import { runPrescan } from "@/lib/prescan";
 import { detectProjectType, type ProjectType } from "@/lib/detectType";
@@ -17,27 +18,9 @@ import { buildBriefDraft } from "@/lib/brief";
 
 export const maxDuration = 30;
 
-function getClientIp(request: Request): string {
-  const forwarded = request.headers.get("x-forwarded-for");
-  if (forwarded) return forwarded.split(",")[0].trim();
-  return request.headers.get("x-real-ip") ?? "unknown";
-}
-
 export async function POST(request: Request) {
-  // 1. Per-IP rate limit
-  const ip = getClientIp(request);
-  const limit = checkRateLimit(ip);
-  if (!limit.allowed) {
-    return NextResponse.json(
-      {
-        error: `Too many requests. Please wait ${limit.retryAfterSec}s and try again.`,
-      },
-      {
-        status: 429,
-        headers: { "Retry-After": String(limit.retryAfterSec) },
-      }
-    );
-  }
+  const rejected = guardApi(request, "text");
+  if (rejected) return rejected;
 
   // 2. Parse JSON safely
   const input = await readBody(request, 32 * 1024);

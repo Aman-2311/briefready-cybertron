@@ -598,6 +598,7 @@ export function exportProjectBackup(storage = getDefaultStorage()) {
   const { records } = checkedCollection(storage);
   const text = JSON.stringify({ version: 2, projects: records });
   checkSize(text);
+  checkBackupStructure(text);
   return text;
 }
 
@@ -619,9 +620,32 @@ function migrateBackupRow(value: unknown): ProjectRecord | null {
   });
 }
 
+// Bound validation work before constructing a large Zod error tree. Skip
+// punctuation in strings so quoted client evidence never counts as structure.
+function checkBackupStructure(text: string) {
+  const widths: number[] = [];
+  let quoted = false;
+  let separators = 0;
+  for (let i = 0; i < text.length; i++) {
+    const char = text[i];
+    if (quoted && char === "\\") { i++; continue; }
+    if (char === '"') quoted = !quoted;
+    if (quoted) continue;
+    if (char === "[" || char === "{") widths.push(1);
+    if (char === "]" || char === "}") widths.pop();
+    if (char === "," && widths.length) {
+      separators++;
+      widths[widths.length - 1]++;
+    }
+    if (widths.length > 32 || separators > 400_000 || widths[widths.length - 1] > 10_000)
+      throw new Error("Backup structure is too complex. Nothing was imported.");
+  }
+}
+
 export function restoreProjectBackup(text: string, storage = getDefaultStorage()) {
   if (!storage) throw new Error("Browser storage is unavailable.");
   checkSize(text);
+  checkBackupStructure(text);
   let input: unknown;
   try { input = JSON.parse(text); } catch { throw new Error("Invalid JSON. Choose a BriefReady backup."); }
   const parsed = backupEnvelope.safeParse(input);

@@ -17,9 +17,9 @@ export type GuardResult =
     };
 
 // Matches standard email addresses
-const EMAIL_REGEX = /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi;
+const EMAIL_REGEX = /(?<![\p{L}\p{M}\p{N}._%+-])[\p{L}\p{M}\p{N}._%+-]+@[\p{L}\p{M}\p{N}.-]+\.[\p{L}\p{M}]{2,}/gu;
 
-// Matches Indian (+91 98765 43210, 9876543210) & international phone numbers (10-13 digits)
+// Matches Indian (+91 98765 43210, 9876543210) & international phone numbers (10-15 digits)
 const PHONE_REGEX =
   /(?<!\d)(?:\+?\d{1,3}[\s.-]?)?(?:\(?\d{2,5}\)?)(?:[\s.-]?\d{2,5}){1,3}\b/g;
 
@@ -74,7 +74,7 @@ export function maskPII(cleanText: string) {
         /^(?:\d{4}-\d{2}-\d{2}|\d{2}-\d{2}-\d{4})$/.test(match)) return match;
     const digitsOnly = match.replace(/\D/g, "");
     // Avoid masking short numbers like dates or budgets (e.g. "2026" or "15000")
-    if (digitsOnly.length < 10 || digitsOnly.length > 13) return match;
+    if (digitsOnly.length < 10 || digitsOnly.length > 15) return match;
     redactedCount += 1;
     return "[PHONE_REDACTED]";
   });

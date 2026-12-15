@@ -94,7 +94,7 @@ export function AnswerLinkModal({
 
           <p className="text-sm leading-relaxed text-secondary">
             Send this link on WhatsApp so your client can tap their answers on
-            their phone and send back a reply.
+            their phone and send back a reply. Anyone with the link can read the questions and choices.
           </p>
         </div>
 

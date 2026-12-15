@@ -40,7 +40,8 @@ export function RecordReplyPanel({ questions: currentQuestions, snapshots, onApp
   const [selectedNoteIndices, setSelectedNoteIndices] = useState<number[]>([]);
   const [appliedCount, setAppliedCount] = useState<number | null>(null);
   const [feedback, setFeedback] = useState("");
-  const ref = rawText.match(/\(ref:\s*([0-9a-f]{4})\)/i)?.[1].toUpperCase();
+  const tooLarge = rawText.length > 20_000 || rawText.split("\n", 501).length > 500;
+  const ref = tooLarge ? undefined : rawText.match(/\(ref:\s*([0-9a-f]{4})\)/i)?.[1].toUpperCase();
   const candidates = snapshots.filter((snapshot) => snapshot.ref === ref);
   const automatic = candidates.length === 1 ? candidates[0] : undefined;
   const chosen = verifiedRef ? snapshots[Number(verifiedRef) - 1] : automatic;
@@ -48,9 +49,9 @@ export function RecordReplyPanel({ questions: currentQuestions, snapshots, onApp
   const verified = Boolean(chosen);
 
   const parsed = useMemo(() => {
-    if (!rawText.trim()) return null;
+    if (tooLarge || !rawText.trim()) return null;
     return parseClientReply(rawText, questions);
-  }, [rawText, questions]);
+  }, [rawText, questions, tooLarge]);
 
   const isAfterCall = source === "Entered by me after a call";
 
@@ -181,6 +182,7 @@ export function RecordReplyPanel({ questions: currentQuestions, snapshots, onApp
           placeholder="Paste WhatsApp/email reply (e.g. Code: 1a 2b or 1) Deadline: b) within 1 month)"
           className="w-full rounded-lg border border-border-strong bg-page px-3 py-2 text-sm text-body placeholder:text-muted"
         />
+        {tooLarge && <p role="alert">Split the reply into parts of up to 20,000 characters and 500 lines before reviewing it.</p>}
       </div>
 
       {!automatic && (

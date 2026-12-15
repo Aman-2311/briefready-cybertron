@@ -7,7 +7,7 @@ import type { OutputLanguage } from "./schema";
 import type { RawCandidateItem } from "./verify";
 
 export const LlmExtractionSchema = z.object({
-  detectedLanguage: z.string(),
+  detectedLanguage: z.string().max(120),
   projectType: z.enum([
     "website",
     "mobile_app",
@@ -27,21 +27,21 @@ export const LlmExtractionSchema = z.object({
         "other",
       ]),
       status: z.enum(["Confirmed", "Unclear"]),
-      label: z.string(),
-      quote: z.string(),
-      note: z.string().nullable(),
+      label: z.string().max(600),
+      quote: z.string().max(5000),
+      note: z.string().max(2000).nullable(),
       confidence: z.enum(["high", "medium", "low"]),
-      why: z.string(),
-      coveredDecisionKey: z.string().nullable(),
+      why: z.string().max(2000),
+      coveredDecisionKey: z.string().max(160).nullable(),
     })
-  ),
+  ).max(100),
   localizedQuestions: z.array(
     z.object({
-      key: z.string(),
-      question: z.string(),
-      options: z.array(z.string()),
+      key: z.string().max(160),
+      question: z.string().max(1000),
+      options: z.array(z.string().max(600)).max(12),
     })
-  ),
+  ).max(100),
 });
 
 export type LlmExtraction = z.infer<typeof LlmExtractionSchema>;
@@ -129,6 +129,7 @@ export async function generateWithFailover<T>(
         prompt,
         temperature: 0.1,
         maxRetries: 0,
+        maxOutputTokens: 8192,
         abortSignal: AbortSignal.timeout(11_000),
       });
 
@@ -154,6 +155,7 @@ export async function generateWithFailover<T>(
         prompt,
         temperature: 0.1,
         maxRetries: 0,
+        maxOutputTokens: 8192,
         abortSignal: AbortSignal.timeout(9_000),
       });
 

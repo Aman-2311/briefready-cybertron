@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import type { Metadata } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
@@ -20,11 +21,13 @@ export const metadata: Metadata = {
     "Turn vague client requests into verified project briefs, flagged risks, and prioritized questions without inventing details.",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // Production script nonces must be fresh for every document.
+  await connection();
   return (
     <html lang="en" className={`${inter.variable} ${jetbrainsMono.variable}`}>
       <body className="bg-page font-sans text-body antialiased">

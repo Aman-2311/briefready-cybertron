@@ -21,6 +21,8 @@ async function readPdf(file: File, remaining: number, signal?: AbortSignal) {
   let destruction: Promise<void> | undefined;
   const destroy = () => destruction ??= task.destroy();
   const cancel = () => { void destroy().catch(() => {}); };
+  let expired = false;
+  const timeout = setTimeout(() => { expired = true; cancel(); }, 30_000);
   signal?.addEventListener("abort", cancel, { once: true });
   try {
     const doc = await task.promise;
@@ -62,11 +64,13 @@ async function readPdf(file: File, remaining: number, signal?: AbortSignal) {
     return { text: pages.join("\n\n"), warning: missing.length
       ? file.name + " has no extractable text on pages " + missing.join(", ") + ". Check for scans or blank pages." : "" };
   } catch (error) {
+    if (expired) throw new ImportError("PDF reading timed out. Split the file and try again.");
     if (error instanceof ImportError) throw error;
     if (error instanceof Error && error.name === "PasswordException")
       throw new ImportError("Password-protected PDF. Import an unlocked copy.");
     throw new ImportError("Could not read this PDF. It may be corrupt or unsupported. Export a fresh text-based PDF.");
   } finally {
+    clearTimeout(timeout);
     signal?.removeEventListener("abort", cancel);
     await destroy();
   }

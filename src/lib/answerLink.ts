@@ -175,7 +175,7 @@ export function decodeAnswerHash(hash: string): DecodeResult {
 
     // Verify ref integrity
     const expectedRef = computeQuestionsRef(parsed.data.questions);
-    if (new Set(parsed.data.questions.map(q => q.n)).size !== parsed.data.questions.length || parsed.data.ref !== expectedRef) {
+    if (parsed.data.questions.some((q, i) => q.n !== i + 1) || parsed.data.ref !== expectedRef) {
       return { ok: false, error: "This link is not valid." };
     }
 
@@ -234,5 +234,5 @@ export function buildWhatsAppReplyUrl(
 ): string {
   const digits = whatsappNumber ? whatsappNumber.replace(/\D/g, "") : "";
   const base = digits.length >= 7 ? `https://wa.me/${digits}` : "https://wa.me/";
-  return `${base}?text=${encodeURIComponent(replyText)}`;
+  return `${base}?text=${encodeURIComponent(replyText.replace(/[\uD800-\uDFFF]/gu, "\uFFFD"))}`;
 }

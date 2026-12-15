@@ -126,7 +126,7 @@ The browser input adapters are in `src/components/PasteBox.tsx` and `src/compone
 
 ## How it avoids guessing
 
-1. `src/lib/guard.ts` normalizes input, enforces the 3–5,000 character limit, masks email and 10–13 digit phone patterns for text AI calls, and applies an in-memory rate limit.
+1. `src/lib/guard.ts` normalizes input, enforces the 3–5,000 character limit, masks email and 10–15 digit phone patterns for text AI calls, and applies an in-memory rate limit.
 2. `src/lib/vague.ts`, `src/lib/prescan.ts`, `src/lib/detectType.ts`, and `data/checklists.json` run deterministic local checks.
 3. `src/lib/llm.ts` asks Gemini for structured output, then tries Groq if Gemini fails, while treating client content as untrusted.
 4. `src/lib/schema.ts` validates the structured extraction shape.
@@ -191,6 +191,10 @@ flowchart TD
 
 ## Privacy and security
 
+See the [S1 defensive review](docs/S1_SECURITY.md) for the findings, local production checks and remaining deployment risks. Production HTML uses per-request script nonces and dynamic rendering. The APIs reject foreign browser origins and disable response storage. Outside Vercel, callers share one rate bucket per workload per instance. Check the external scheme and Host at any reverse proxy. Use deployment-level quotas for paid providers.
+
+Anyone with an answer link can read its questions and choices. The short reference helps match replies and cannot authenticate a sender. WhatsApp opens a URL containing the reply. Local projects, exported evidence and manually recorded approvals can be changed by someone with access to the browser or file.
+
 Browser Speech Recognition may transmit audio to the browser provider's speech service. BriefReady does not directly store audio recordings. Finalized speech appends to the editable request; text is sent for analysis only when the user starts an analysis. Submitted transcripts can be saved in local brief history.
 
 The microphone locale guides recognition. A local word-based suggestion uses up to the most recent 1,500 characters of the current session and may report mixed or uncertain text. It cannot identify spoken language from audio. The analysis view uses the AI language result when available. Voice input stops before adding a segment that would take the draft over 100,000 characters and warns you to shorten the draft and repeat that segment. Edit requests to 5,000 characters or fewer before submitting.
@@ -205,11 +209,11 @@ The microphone locale guides recognition. A local word-based suggestion uses up 
 
 The workspace keeps the active saved project ID in a separate browser storage key and resolves it against validated saved projects on refresh. If there is no valid active ID, the workbench opens empty; it does not choose the latest project automatically.
 
-- Email and 10–13 digit phone patterns are masked before text AI calls (`src/lib/guard.ts`).
+- Email and 10–15 digit phone patterns are masked before text AI calls (`src/lib/guard.ts`).
 - Client text and image text are marked as untrusted in the model prompts (`src/lib/llm.ts`, `src/app/api/extract-image/route.ts`).
 - Zod validates checklist data, AI output, answer links, and final results.
 - Environment variables provide provider keys; they are not hard-coded.
-- `next.config.ts` configures `nosniff`, `DENY`, a strict-origin referrer policy, and a Permissions Policy.
+- `next.config.ts` configures `nosniff`, `DENY`, a no-referrer policy, and a Permissions Policy.
 
 ## Testing and CI
 
