@@ -9,6 +9,7 @@ import { QuestionRankerDemo } from "./QuestionRankerDemo";
 import { BeforeAfterSlider } from "./BeforeAfterSlider";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { observeEntrances } from "./motion";
 import styles from "./landing.module.css";
 
 import { ProblemStories, ScopeStory, Capabilities, UseCases, Trust, FAQ } from "./Stories";
@@ -109,8 +110,18 @@ function Hero() {
 }
 
 export function LandingPage() {
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const elements = root.current?.querySelectorAll(
+      ["main section:not(:first-child) h2", "section article", "section blockquote",
+        "section:not(:first-child) figure", ...[styles.lpSubtext, styles.lpCtaSection,
+          styles.followUp].map(name => "." + name), ...[styles.stories, styles.notes,
+          styles.audiences].map(name => "." + name + " > *")].join(",")
+    );
+    if (elements) return observeEntrances(elements);
+  }, []);
   return (
-    <div className={styles.lpRoot}>
+    <div className={styles.lpRoot} ref={root}>
       <Navigation />
       <main>
         <Hero />
@@ -125,7 +136,7 @@ export function LandingPage() {
           </div>
         </section>
 
-        <section id="workflow" className={styles.lpSection}>
+        <section id="workflow" className={styles.workflow}>
           <Walkthrough />
         </section>
 

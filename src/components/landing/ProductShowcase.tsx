@@ -1,6 +1,7 @@
 import Image from "next/image";
 import { ArrowLeft, ArrowRight, Expand } from "lucide-react";
-import { useState } from "react";
+import { followStages } from "./motion";
+import { useEffect, useRef, useState } from "react";
 import { useTheme } from "../ThemeProvider";
 import s from "./landing.module.css";
 
@@ -21,6 +22,10 @@ export function ProductFrame({ screen, hero = false, detail = false }: {
   screen: Screen; hero?: boolean; detail?: boolean;
 }) {
   const { theme } = useTheme();
+  const viewport = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    viewport.current?.scrollTo(0, 0);
+  }, [screen]);
   const [height, label, alt] = screens[screen];
   const src = `/product/${theme}/${screen}.webp`;
   const imageHeight = screen === "clarify" && theme === "dark" ? 949 : height;
@@ -33,9 +38,15 @@ export function ProductFrame({ screen, hero = false, detail = false }: {
           <Expand size={16} aria-hidden="true" />
         </a>
       </figcaption>
-      <div className={s.viewport} key={screen} tabIndex={detail ? undefined : 0}
+      <div className={s.viewport} ref={viewport} tabIndex={detail ? undefined : 0}
         role="group" aria-label={`${label} screenshot`}>
-        <Image key={src} src={src} width={950} height={imageHeight} alt={alt}
+        <Image src={src} width={950} height={imageHeight} alt={alt}
+          onLoad={event => {
+            const image = event.currentTarget;
+            if (image.animate && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+              image.animate([{ opacity: .76 }, { opacity: 1 }], { duration: 300, easing: "ease-out" });
+            }
+          }}
           unoptimized loading={hero ? "eager" : "lazy"} fetchPriority={hero ? "high" : "auto"} />
       </div>
     </figure>
@@ -51,9 +62,16 @@ const steps = [
 ] as const;
 
 export function Walkthrough() {
+  const panel = useRef<HTMLDivElement>(null);
+  const [manual, setManual] = useState(false);
   const [index, setIndex] = useState(0);
   const [showRelated, setShowRelated] = useState(false);
+  useEffect(() => {
+    if (panel.current) return followStages(panel.current, manual, steps.length, setIndex);
+  }, [manual]);
+
   function select(stage: number) {
+    setManual(true);
     setIndex(stage);
     setShowRelated(false);
   }
@@ -61,7 +79,7 @@ export function Walkthrough() {
   const related = screen === "clarify" ? "reply" : screen === "brief" ? "history" : null;
   const move = (offset: number) => select((index + offset + steps.length) % steps.length);
   return (
-    <div className={s.lpContainer}>
+    <div ref={panel} className={s.lpContainer}>
       <span className={s.lpEyebrow}>How it works · Bike shop example</span>
       <div className={s.stageNav} role="group" aria-label="Project stages">
         {steps.map(([stage], i) => (
@@ -69,10 +87,14 @@ export function Walkthrough() {
             {stage}
           </button>
         ))}
+        <button type="button" className={s.follow} aria-pressed={!manual}
+          onClick={() => { setShowRelated(false); setManual(!manual); }}>
+          Follow scroll
+        </button>
       </div>
       <div className={s.tour}>
         <div>
-          <div aria-live="polite" aria-atomic="true">
+          <div aria-live={manual ? "polite" : "off"} aria-atomic="true">
             <span className={s.lpEyebrow}>0{index + 1} / 05 · {name}</span>
             <h2 className={s.lpSectionTitle}>{title}</h2>
             <p>{description}</p>
@@ -81,7 +103,7 @@ export function Walkthrough() {
             <button type="button" onClick={() => move(-1)} aria-label="Previous stage"><ArrowLeft /></button>
             <button type="button" onClick={() => move(1)} aria-label="Next stage"><ArrowRight /></button>
             {related && (
-              <button type="button" onClick={() => setShowRelated(!showRelated)}>
+              <button type="button" onClick={() => { setManual(true); setShowRelated(!showRelated); }}>
                 {showRelated ? screens[screen][1] : screens[related][1]}
               </button>
             )}
@@ -89,7 +111,7 @@ export function Walkthrough() {
         </div>
         <ProductFrame screen={showRelated && related ? related : screen} />
       </div>
-      <p className={s.caption}>Sample project with simulated analysis, replies and approval. Scroll within a preview or open the full-size image.</p>
+      <p className={s.caption}>Sample project with simulated analysis, replies and approval. Open any preview for the full image.</p>
     </div>
   );
 }

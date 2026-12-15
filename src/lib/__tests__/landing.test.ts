@@ -27,7 +27,7 @@ it("keeps shared theme controls and an accessible menu disclosure", () => {
 it("renders all demos without decorative loading or cursor gates", () => {
   for (const name of ["QuestionRankerDemo", "BeforeAfterSlider", "LiveVagueDemo"])
     expect(page).toContain("<" + name);
-  expect(page + css).not.toMatch(/lpLoader|lpCursor|requestAnimationFrame|IntersectionObserver/);
+  expect(page + css).not.toMatch(/lpLoader|lpCursor|requestAnimationFrame/);
 });
 
 const showcase = readFileSync("src/components/landing/ProductShowcase.tsx", "utf8");
@@ -76,4 +76,10 @@ it("links the footer to workspace, resources and the actual repository", () => {
   const footer = page.split("<footer")[1];
   for (const link of ["/workspace", "#faq", "#privacy", "https://github.com/Aman-2311/briefready-cybertron"])
     expect(footer).toContain('href="' + link + '"');
+});
+
+it("keeps the sticky track and entrances opt-in for motion", () => {
+  expect(css).toMatch(/prefers-reduced-motion: no-preference\)\s*\{\s*\.workflow/);
+  expect(css).toContain("prefers-reduced-motion: reduce");
+  expect(css).not.toMatch(/opacity:\s*0;[^}]*animation:/);
 });
