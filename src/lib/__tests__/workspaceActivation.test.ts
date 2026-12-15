@@ -10,7 +10,7 @@ describe("workspace route and active project wiring", () => {
     const entryPoint = workspacePage.match(/export default function HomePage\(\)\s*\{([\s\S]*?)\n\}/)?.[1] ?? "";
     expect(entryPoint).toContain("return <WorkspaceApp />;");
     expect(workspacePage).not.toContain("hasWorkspaceEntry");
-    expect(landingPage.match(/href="\/workspace"/g)).toHaveLength(3);
+    expect(landingPage.match(/href="\/workspace"/g)).toHaveLength(5);
     expect(landingPage).not.toContain("grantWorkspaceEntry");
   });
 
