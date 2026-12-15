@@ -1,5 +1,6 @@
 "use client";
 
+import { useTheme } from "@/components/ThemeProvider";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
@@ -50,11 +51,8 @@ import {
   appendDistinctReplyNotes,
   projectDeliverables,
   updateSavedBrief,
-  saveStoredTheme,
-  loadStoredTheme,
   type ClientContact,
   type SavedBriefEntry,
-  type ThemeMode,
   type WorkspaceSettings,
 } from "@/lib/workspaceStore";
 import {
@@ -107,7 +105,7 @@ function WorkspaceApp() {
   // Multi-page navigation & shell state
   const [activePage, setActivePage] = useState<AppPageId>("workbench");
   const [showSplash, setShowSplash] = useState(true);
-  const [theme, setTheme] = useState<ThemeMode>("minimal");
+  const { theme, setTheme } = useTheme();
   const [searchQuery, setSearchQuery] = useState("");
 
   // Persisted browser-only workspace data
@@ -169,7 +167,6 @@ function WorkspaceApp() {
       setInputText(activeProject?.result.originalText ?? "");
       setContacts(storedContacts);
       setSettings(storedSettings);
-      setTheme(loadStoredTheme() ?? "minimal");
       setOutputLanguage(activeProject?.result.outputLanguage ?? storedSettings.defaultOutputLanguage);
 
       if (!storedSettings.showSplashOnBoot) {
@@ -180,15 +177,6 @@ function WorkspaceApp() {
 
     const generation = requestGeneration;
     return () => { generation.current++; clearTimeout(timer); };
-  }, []);
-
-  // Apply data-theme attribute to <html> whenever theme changes
-  useEffect(() => {
-    document.documentElement.setAttribute("data-theme", theme);
-  }, [theme]);
-
-  useEffect(() => () => {
-    document.documentElement.removeAttribute("data-theme");
   }, []);
 
   // Advance 3-stage pipeline loader while waiting on /api/analyze
@@ -205,11 +193,6 @@ function WorkspaceApp() {
   const handleSplashComplete = useCallback(() => {
     setShowSplash(false);
   }, []);
-
-  function handleThemeChange(next: ThemeMode) {
-    setTheme(next);
-    saveStoredTheme(next);
-  }
 
   function saveProject(next: SavedBriefEntry): boolean {
     setProject(next);
@@ -996,7 +979,7 @@ function WorkspaceApp() {
               setOutputLanguage(next.defaultOutputLanguage);
             }}
             theme={theme}
-            onThemeChange={handleThemeChange}
+            onThemeChange={setTheme}
             savedCount={savedBriefs.length}
             onClearHistory={() => removeProjects()}
             onPreviewSplash={() => setShowSplash(true)}

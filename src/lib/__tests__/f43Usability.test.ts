@@ -18,9 +18,8 @@ function themeCard(id: string): string {
 
 describe("F4.3 usability contracts", () => {
   it("describes each theme with swatches from its existing palette", () => {
-    expect(themeCard("editorial")).toContain("Ivory canvas, cool blue accents, and navy controls.");
-    expect(themeCard("editorial")).toContain('["#FAF7F2", "#DCE8F2", "#1E3A5F"]');
-    expect(artPalette).toContain('skyTop: "#DCE8F2"');
+    expect(themeCard("editorial")).toBe("");
+    expect(artPalette).not.toContain("editorial:");
     expect(themeCard("minimal")).toContain("Cream canvas, a peach backdrop, and terracotta accents.");
     expect(themeCard("minimal")).toContain('["#FDFCFA", "#F4E8E1", "#C85A32"]');
     expect(backdrop.toLowerCase()).toContain("#f4e8e1");

@@ -1,5 +1,7 @@
 "use client";
 
+import { Moon, Sun } from "lucide-react";
+import { useTheme } from "@/components/ThemeProvider";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -138,6 +140,24 @@ function RevealBlock({ children }: { children: React.ReactNode }) {
       className={`${styles.lpReveal} ${visible ? styles.lpRevealVisible : ""}`}
     >
       {children}
+    </div>
+  );
+}
+
+function ThemeSwitch() {
+  const { theme, setTheme } = useTheme();
+  return (
+    <div className={styles.lpThemes} role="group" aria-label="Appearance">
+      {(["minimal", "dark"] as const).map(mode => {
+        const Icon = mode === "dark" ? Moon : Sun;
+        const label = mode === "dark" ? "Dark theme" : "Minimal theme";
+        return (
+          <button key={mode} type="button" aria-label={label} title={label}
+            aria-pressed={theme === mode} onClick={() => setTheme(mode)}>
+            <Icon size={18} aria-hidden="true" />
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -297,11 +317,12 @@ export function LandingPage() {
 
       {/* Minimal fixed top bar */}
       <header className={styles.lpNav}>
-        <Link href="/" className={styles.lpBrand}>
+        <Link href="/" aria-label="BriefReady" className={styles.lpBrand}>
           <span className={styles.lpLogoBox}>BR</span>
           <span>BriefReady</span>
         </Link>
         <div className={styles.lpNavActions}>
+          <ThemeSwitch />
           <a href="#try-live" className={styles.lpBtnGhost}>
             Live Demo
           </a>

@@ -2,10 +2,10 @@
 
 import { useEffect, useRef } from "react";
 
-export type VisualTheme = "editorial" | "minimal" | "dark";
+import type { ThemeMode } from "@/lib/workspaceStore";
 
 interface ThemeBackdropProps {
-  theme: VisualTheme;
+  theme: ThemeMode;
 }
 
 interface ThemeArtPalette {
@@ -31,24 +31,7 @@ interface ThemeArtPalette {
   petalFill: string;
 }
 
-const ART_PALETTES: Record<VisualTheme, ThemeArtPalette> = {
-  editorial: {
-    skyTop: "#DCE8F2",
-    skyMid: "#EBF2F7",
-    skyBottom: "#F6F9FC",
-    glowColor: "rgba(255, 255, 255, 0.85)",
-    glowX: 0.72,
-    glowY: 0.16,
-    farHill: "rgba(176, 198, 218, 0.34)",
-    midHill: "rgba(143, 172, 198, 0.28)",
-    pagodaColor: "rgba(116, 148, 178, 0.26)",
-    branchDark: "#3E3238",
-    branchMid: "#5D4B52",
-    blossomDeep: "rgba(226, 134, 158, 0.42)",
-    blossomMid: "rgba(244, 176, 194, 0.48)",
-    blossomLight: "rgba(255, 224, 232, 0.62)",
-    petalFill: "rgba(244, 168, 188, 0.72)",
-  },
+const ART_PALETTES: Record<ThemeMode, ThemeArtPalette> = {
   dark: {
     skyTop: "#130F0E",
     skyMid: "#241915",
@@ -256,7 +239,7 @@ export function ThemeBackdrop({ theme }: ThemeBackdropProps) {
 
       const palette = ART_PALETTES[theme];
       const rand = seededRandom(
-        theme === "editorial" ? 104729 : theme === "dark" ? 224737 : 350377
+        theme === "dark" ? 224737 : 350377
       );
 
       // 1. Sky gradient

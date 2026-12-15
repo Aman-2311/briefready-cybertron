@@ -15,7 +15,7 @@ import {
 import type { BriefSnapshot } from "./scopeVersioning";
 import { proposalSchema } from "./scopeContract";
 
-export type ThemeMode = "editorial" | "minimal" | "dark";
+export type ThemeMode = "minimal" | "dark";
 
 const legacyBriefSchema = z.object({
   id: z.string().min(1),
@@ -102,7 +102,7 @@ const HISTORY_KEY = "briefready_saved_briefs_v1";
 const ACTIVE_PROJECT_KEY = "briefready_active_project_id_v1";
 const CONTACTS_KEY = "briefready_contacts_v1";
 const SETTINGS_KEY = "briefready_settings_v1";
-const THEME_KEY = "briefready_theme_v1";
+export const THEME_KEY = "briefready_theme_v1";
 const SCOPE_VERSIONS_KEY = "briefready_scope_versions_v1";
 
 function isBriefSnapshot(value: unknown): value is BriefSnapshot {
@@ -806,16 +806,13 @@ export function saveWorkspaceSettings(
 
 export function loadStoredTheme(
   storage: StorageLike | null = getDefaultStorage()
-): ThemeMode | null {
-  if (!storage) return null;
+): ThemeMode {
   try {
-    const val = storage.getItem(THEME_KEY);
-    if (val === "editorial" || val === "minimal" || val === "dark") {
-      return val;
-    }
-    return null;
+    const value = storage?.getItem(THEME_KEY);
+    if (value === "editorial") saveStoredTheme("minimal", storage);
+    return value === "dark" ? "dark" : "minimal";
   } catch {
-    return null;
+    return "minimal";
   }
 }
 

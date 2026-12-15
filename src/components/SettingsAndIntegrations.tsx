@@ -15,7 +15,6 @@ import {
   Save,
   Settings,
   ShieldCheck,
-  Sparkles,
   Sun,
   Trash2,
   Upload,
@@ -394,20 +393,14 @@ const THEME_CARDS: Array<{
   swatches: [string, string, string];
 }> = [
   {
-    id: "editorial",
-    name: "Warm Editorial",
-    desc: "Ivory canvas, cool blue accents, and navy controls.",
-    swatches: ["#FAF7F2", "#DCE8F2", "#1E3A5F"],
-  },
-  {
     id: "minimal",
-    name: "Minimalist Light",
+    name: "Minimal",
     desc: "Cream canvas, a peach backdrop, and terracotta accents.",
     swatches: ["#FDFCFA", "#F4E8E1", "#C85A32"],
   },
   {
     id: "dark",
-    name: "Midnight Focus (Dark)",
+    name: "Dark",
     desc: "Warm charcoal surfaces with high-contrast orange controls.",
     swatches: ["#14110F", "#241B17", "#FB923C"],
   },
@@ -462,10 +455,10 @@ export function SettingsView({
         </p>
       </div>
 
-      {/* Appearance / 3 Themes */}
+      {/* Appearance / Themes */}
       <div className="space-y-3 rounded-card border border-border bg-surface p-5">
         <h2 className="type-h3">Appearance &amp; Theme</h2>
-        <div className="grid gap-3 md:grid-cols-3">
+        <div className="grid gap-3 md:grid-cols-2">
           {THEME_CARDS.map((card) => {
             const active = theme === card.id;
             return (
@@ -484,13 +477,8 @@ export function SettingsView({
                   <span className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-ink">
                     {card.id === "dark" ? (
                       <Moon className="h-4 w-4 text-brand" aria-hidden="true" />
-                    ) : card.id === "editorial" ? (
-                      <Sun className="h-4 w-4 text-brand" aria-hidden="true" />
                     ) : (
-                      <Sparkles
-                        className="h-4 w-4 text-brand"
-                        aria-hidden="true"
-                      />
+                      <Sun className="h-4 w-4 text-brand" aria-hidden="true" />
                     )}
                     {card.name}
                   </span>

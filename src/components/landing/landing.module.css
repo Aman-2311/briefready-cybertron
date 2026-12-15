@@ -1,16 +1,16 @@
 /* Strictly scoped to the landing page via CSS Modules — zero global leakage */
 
 .lpRoot {
-  --lp-bg: var(--bg-canvas, #fafaf9);
-  --lp-surface: var(--bg-surface, #ffffff);
-  --lp-subtle: var(--bg-surface-subtle, #f4f4f2);
-  --lp-ink: var(--text-ink, #111111);
-  --lp-body: var(--text-body, #2e2e2e);
-  --lp-muted: var(--text-secondary, #535c69);
-  --lp-border: var(--border-color, rgba(17, 17, 17, 0.12));
-  --lp-border-strong: var(--border-strong, rgba(17, 17, 17, 0.24));
-  --lp-accent: var(--brand, #a83b0e);
-  --lp-accent-soft: var(--brand-soft, rgba(194, 65, 12, 0.12));
+  --lp-bg: var(--color-canvas);
+  --lp-surface: var(--color-surface);
+  --lp-subtle: var(--color-surface-subtle);
+  --lp-ink: var(--color-ink);
+  --lp-body: var(--color-body);
+  --lp-muted: var(--color-secondary);
+  --lp-border: var(--color-border);
+  --lp-border-strong: var(--color-border-strong);
+  --lp-accent: var(--color-brand);
+  --lp-accent-soft: var(--color-brand-tint);
 
   position: relative;
   min-height: 100vh;
@@ -29,9 +29,8 @@
 .lpSliderShell,
 .lpUseCard,
 .lpFeatureItem {
-  background: rgba(255, 255, 255, 0.78);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
+  background: var(--lp-surface);
+  box-shadow: var(--shadow-popover);
 }
 
 /* First-load animated loader */
@@ -136,7 +135,7 @@
   height: 40px;
   margin-left: -20px;
   margin-top: -20px;
-  background-color: var(--lp-accent-soft);
+  background-color: color-mix(in srgb, var(--lp-accent) 12%, transparent);
 }
 
 /* Minimal sticky top nav */
@@ -261,6 +260,7 @@
 }
 
 .lpBtnPrimary:hover {
+  color: var(--color-brand-contrast);
   background: var(--lp-accent);
   border-color: var(--lp-accent);
   transform: translateY(-2px);
@@ -387,8 +387,8 @@
   display: inline;
   padding: 0.08em 0.32em;
   border-radius: 0.35rem;
-  background: var(--lp-accent-soft);
-  color: var(--lp-accent);
+  background: var(--color-unclear-bg);
+  color: var(--color-unclear-text);
   border-bottom: 2px solid var(--lp-accent);
   font-weight: 700;
 }
@@ -566,7 +566,7 @@
   padding: 1rem 1.1rem;
   border-radius: 1rem;
   border: 1px solid var(--lp-border-strong);
-  background: var(--lp-bg);
+  background: var(--color-input);
   color: var(--lp-ink);
   font-size: 1rem;
   line-height: 1.5;
@@ -914,11 +914,45 @@
 }
 
 .lpRoot :is(a, button, textarea, input, [id]) { scroll-margin-top: 6rem; }
-.lpRoot :focus-visible { outline: 3px solid var(--lp-accent); outline-offset: 3px; }
+.lpRoot :focus-visible { outline: 3px solid var(--color-focus); outline-offset: 3px; }
 
 @media (max-width: 480px) {
   .lpNav { padding: .75rem; flex-wrap: wrap; gap: .25rem; }
   .lpBrand { gap: .25rem; font-size: .8125rem; }
   .lpNavActions { gap: .375rem; }
   .lpNavActions a { min-height: 44px; padding: .4rem .45rem; font-size: .8125rem; }
+}
+
+.lpSliderAfter h3 { color: var(--color-confirmed-text); }
+.lpTextarea::placeholder { color: var(--color-muted); }
+.lpThemes {
+  display: flex;
+  border: 1px solid var(--lp-border);
+  border-radius: var(--radius-pill);
+  background: var(--lp-subtle);
+}
+.lpThemes button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: var(--lp-muted);
+  cursor: pointer;
+}
+.lpThemes button:hover { color: var(--lp-ink); }
+.lpThemes button[aria-pressed="true"] {
+  background: var(--lp-accent);
+  color: var(--color-brand-contrast);
+}
+@media (max-width: 560px) {
+  .lpNavActions a { padding-inline: .5rem; }
+}
+@media (max-width: 415px) {
+  .lpBrand span:last-child { display: none; }
+  .lpNavActions { gap: .25rem; }
+}
+@media (max-width: 350px) {
+  .lpNav { padding-inline: .5rem; }
+  .lpNavActions a { padding-inline: .25rem; }
 }

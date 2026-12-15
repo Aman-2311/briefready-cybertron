@@ -14,7 +14,7 @@ const SIZE_MAP = {
 
 /**
  * Custom geometric BriefReady brand mark.
- * Uses CSS tokens so it adapts cleanly across Editorial, Minimal, and Dark themes.
+ * Uses CSS tokens so it adapts cleanly across Minimal and Dark themes.
  */
 export function BrandLogo({
   size = "md",

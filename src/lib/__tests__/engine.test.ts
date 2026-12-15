@@ -568,7 +568,7 @@ describe("workspaceStore (Saved Briefs, Contacts, Settings & Themes)", () => {
 
   it("persists theme and workspace settings safely", () => {
     const storage = createMemoryStorage();
-    expect(loadStoredTheme(storage)).toBeNull();
+    expect(loadStoredTheme(storage)).toBe("minimal");
     saveStoredTheme("dark", storage);
     expect(loadStoredTheme(storage)).toBe("dark");
 

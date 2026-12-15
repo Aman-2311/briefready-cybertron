@@ -1,3 +1,4 @@
+import { loadStoredTheme, saveStoredTheme, THEME_KEY } from "../workspaceStore";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -15,7 +16,49 @@ describe("workspace document theme contract", () => {
     expect(styles).not.toMatch(/^body\s*\{[^}]*background-color:\s*#14110f/im);
   });
 
-  it("removes the workspace-only theme attribute when the workspace unmounts", () => {
-    expect(workspace).toMatch(/useEffect\(\(\) => \(\) =>\s*\{\s*document\.documentElement\.removeAttribute\("data-theme"\);\s*\}, \[\]\);/);
+  it("shares document ownership across the landing and workspace routes", () => {
+    const read = (file: string) => readFileSync(resolve("src", file), "utf8");
+    const provider = read("components/ThemeProvider.tsx");
+    expect(read("app/layout.tsx")).toContain("<ThemeProvider>");
+    for (const page of [workspace, read("components/landing/LandingPage.tsx")]) {
+      expect(page).toContain("useTheme()");
+      expect(page).not.toMatch(/data-theme|dataset\.theme/);
+    }
+    expect(provider).toContain('["/", "/welcome", "/workspace"]');
+    expect(provider).toContain("delete root.dataset.theme");
+    expect(provider).toContain('removeEventListener("storage"');
+    expect(styles).toContain("--color-canvas: #191411");
+    expect(styles).toContain("--color-page: var(--color-surface-subtle)");
+  });
+});
+
+describe("shared theme persistence", () => {
+  function store(initial?: string) {
+    const data = new Map([["project", "unchanged"]]);
+    if (initial) data.set(THEME_KEY, initial);
+    return { data, getItem: (k: string) => data.get(k) ?? null,
+      setItem: (k: string, v: string) => data.set(k, v), removeItem: (k: string) => data.delete(k) };
+  }
+
+  it.each(["minimal", "dark"] as const)("round trips %s", mode => {
+    const storage = store();
+    saveStoredTheme(mode, storage);
+    expect(storage.getItem("briefready_theme_v1")).toBe(mode);
+    expect(loadStoredTheme(storage)).toBe(mode);
+  });
+
+  it("migrates only the legacy theme key", () => {
+    const storage = store("editorial");
+    expect(loadStoredTheme(storage)).toBe("minimal");
+    expect([...storage.data]).toEqual([["project", "unchanged"], [THEME_KEY, "minimal"]]);
+  });
+
+  it("defaults safely for missing, invalid and blocked storage", () => {
+    const fail = () => { throw new Error("blocked"); };
+    for (const storage of [null, store(), store("unknown"), { ...store(), getItem: fail },
+      { ...store("editorial"), setItem: fail }]) {
+      expect(loadStoredTheme(storage)).toBe("minimal");
+      expect(() => saveStoredTheme("dark", storage)).not.toThrow();
+    }
   });
 });
