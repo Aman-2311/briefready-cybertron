@@ -49,19 +49,19 @@ The landing page uses a simulated bike-shop project. The workspace shows the bui
 
 ### 1. Incremental scope review and version tracking
 
-Follow-ups are checked against the confirmed baseline or latest approved version. Review additions, removals, modifications, exclusion reversals and budget or timeline changes alongside source evidence. Omission alone does not remove scope.
+Follow-ups are checked against the confirmed baseline or latest approved version. Review additions, removals, modifications, exclusion reversals and budget or timeline changes alongside source evidence. Omission alone does not remove scope. Compare saved versions to see how the agreed work evolved.
 
 Choose **Accept for proposal**, **Reject** or **Needs clarification**. Resolve unclear instructions before copying the client-ready request. Review additional fees or fees included in a revised total and any deadline impact. Copying the request leaves the approved version intact. Recording explicit client approval creates the next saved version.
 
 ### 2. Chat and document import
 
-Import manually exported WhatsApp-style conversations, TXT, EML, Markdown or selectable-text PDFs. Review the editable extraction before analysis. A selection supports up to five files, 10 MiB each, 100 pages per PDF and 100,000 extracted characters combined. Shorten the request to 3–5,000 characters for analysis.
+Import manually exported WhatsApp-style conversations, TXT, EML, Markdown or selectable-text PDFs. You can also save an email thread as a searchable PDF. Review the extracted text before submitting it for analysis. BriefReady helps identify requirements, deadlines and open questions across the conversation. A selection supports up to five files, 10 MiB each, 100 pages per PDF and 100,000 extracted characters combined. Shorten the request to 3–5,000 characters for analysis.
 
 Screenshot transcription accepts one PNG, JPEG or WebP up to 5 MiB. There is no direct WhatsApp or email account connection.
 
 ### 3. Multilingual input and processing
 
-Use English, Hindi, Marathi or mixed-language messages. Choose English, Hinglish, Hindi or Marathi output. Browser speech input offers English (India), Hindi and Marathi locales. Hinglish recognition is best effort. Compare translated labels with original-language evidence. Browser speech support and PDF script rendering vary.
+For example, turn a Hinglish conversation into an English brief while keeping the original quotes for review. Input can include English, Hindi, Marathi or mixed-language messages. Choose English, Hinglish, Hindi or Marathi output. Browser speech input offers English (India), Hindi and Marathi locales. Hinglish recognition is best effort. Compare translated labels with original-language evidence. Browser speech support and PDF script rendering vary.
 
 ## Features
 
@@ -102,11 +102,11 @@ Local verification at `80efc68` passed 290 tests in 25 files, ESLint, TypeScript
 
 [Results, methods and limitations](docs/R5_VERIFICATION.md) · [Release checklist](docs/R5_VERIFICATION.md#release-checklist)
 
-These engineering checks do not establish customer validation, full accessibility compliance or security certification. The [CI workflow](.github/workflows/ci.yml) targets pushes and pull requests to `main`. The badge does not verify this branch.
+These engineering checks do not establish customer validation, full accessibility compliance or security certification. The [CI workflow](.github/workflows/ci.yml) runs on pushes to `main` and `round3-dev` and on pull requests targeting `main`. Check the run for your commit before release.
 
 ## Run locally
 
-Use Node.js 22.12+ on the 22.x line or Node.js 24 and npm. From a clean checkout run
+Use Node.js 24 LTS and its bundled npm. The [runtime file](.nvmrc) also selects Node 24 in CI. With nvm, run `nvm install 24` and `nvm use 24` before installing dependencies. From a clean checkout run
 
 ```sh
 npm ci
