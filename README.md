@@ -16,9 +16,9 @@
 
 BriefReady helps freelancers and small fixed-price teams trace requirements to client messages, ask better questions and agree on changes before doing extra work.
 
-[Workflow](#workflow) · [Screenshots](#screenshots) · [Run locally](#run-locally) · [Verification](docs/R5_VERIFICATION.md) · [Engineering report](docs/ROUND3_REPORT.md)
+[Workflow](#workflow) · [Screenshots](#screenshots) · [Run locally](#run-locally) · [Verification](docs/R6_VERIFICATION.md) · [Engineering report](docs/ROUND3_REPORT.md)
 
-**Round 3 candidate** · `round3-dev` at `80efc68`. The screenshots and results below come from local production builds. [Production](https://briefready-cybertron.vercel.app/) and the [protected branch preview](https://briefready-cybertron-git-round3-dev-amans-projects-e941c7b1.vercel.app/) may serve different revisions. Reconciliation and deployment verification are pending.
+[R6 release `eb41296`](https://github.com/Aman-2311/briefready-cybertron/commit/eb41296d36aa2722a94b27ead3fc69ac9d229e2d) · [Open BriefReady](https://briefready-cybertron.vercel.app/) · The project owner confirmed the production deployment was **Ready**.
 
 ## Why BriefReady
 
@@ -34,16 +34,28 @@ A bakery asks for a menu page and a contact form. Later it asks for online payme
 | **Compare** | Review a follow-up against the latest baseline, propose fees and timing, then record explicit client approval. | A new approved version alongside earlier snapshots |
 | **Deliver** | Check outstanding decisions and export the current brief. | PDF or Markdown for sharing and JSON for backup |
 
+## The R6 workspace
+
+Start in **Workbench** with a client name and a conversation. Try a sample or type directly into the editor. On desktop, the input tools sit beside your draft. On mobile, they stack below it.
+
+- **Documents** — Drop a PDF, TXT, EML or MD file or browse for files. Import replaces the draft with an editable preview.
+- **Screenshots** — Paste, drop or upload an image. Extracted text joins your draft. The server sends screenshots to Gemini without masking.
+- **Dictation** — Select a recognition language, start the microphone and stop to review the transcript. Your browser may send audio to its speech provider.
+
+Choose the brief language separately. Use **Review request** or **Ctrl+Enter** when ready. Submitted text may reach configured AI providers.
+
+Use **Projects** to search saved work and check its version, **Import & Export** for backups and **Settings** for preferences. The theme switch beside the logo carries the landing page’s Minimal and Dark styles into the workspace. Projects stay in this browser.
+
 ## Screenshots
 
-The landing page uses a simulated bike-shop project. The workspace shows the built-in bakery sample. Its provider label comes from sample data. Follow-up analysis was mocked and client decisions simulated. Open each image for the full-size capture.
+Open either capture for the full-size view. These local screenshots use synthetic data. The bakery audit uses sample results. The Demo Cycles previews use mocked analysis and simulated client decisions.
 
 | Minimal | Dark |
 | --- | --- |
-| [![Minimal landing page with product preview](docs/assets/r5/landing-minimal.webp)](docs/assets/r5/landing-minimal.webp) | [![Dark landing page with product preview](docs/assets/r5/landing-dark.webp)](docs/assets/r5/landing-dark.webp) |
-| [![Minimal bakery audit showing source and requirements](docs/assets/r5/audit.webp)](docs/assets/r5/audit.webp) | [![Dark bakery audit showing source and requirements](docs/assets/r5/audit-dark.webp)](docs/assets/r5/audit-dark.webp) |
+| [![Minimal workbench with editor and input tools](docs/assets/r6/workbench-minimal.webp)](docs/assets/r6/workbench-minimal.webp) | [![Dark workbench with editor and input tools](docs/assets/r6/workbench-dark.webp)](docs/assets/r6/workbench-dark.webp) |
+| [Full landing page](docs/assets/r6/landing-minimal.webp) · [Mobile composer](docs/assets/r6/mobile-minimal.webp) · [Requirements audit](docs/assets/r6/requirements-minimal.webp) | [Full landing page](docs/assets/r6/landing-dark.webp) · [Mobile composer](docs/assets/r6/mobile-dark.webp) · [Requirements audit](docs/assets/r6/requirements-dark.webp) |
 
-[Mobile landing](docs/assets/r5/landing-mobile.webp) · [Client answer page](docs/assets/r5/questions.webp) · [Proposal](docs/assets/r5/proposal.webp) · [Version comparison](docs/assets/r5/history.webp) · [Full gallery](docs/R5_VERIFICATION.md#product-screenshots)
+[Explore the R6 workflow gallery](docs/R6_VERIFICATION.md#product-screenshots) · [Historical R5 gallery](docs/R5_VERIFICATION.md#product-screenshots)
 
 ## Three major Round 3 improvements
 
@@ -98,9 +110,11 @@ Next.js 16.5.1 App Router, React 19, TypeScript and Tailwind CSS power the works
 
 ## Testing and verification
 
-Local verification at `80efc68` passed 290 tests in 25 files, ESLint, TypeScript and the production build. R5 browser checks covered 102 responsive configurations across Chromium, Firefox and WebKit. Final local Lighthouse medians were 99 on mobile and 100 on desktop for both themes.
+R6 passed **294 tests across 26 files** on Node.js 24 LTS. GitHub Actions passed on [round3-dev #44](https://github.com/Aman-2311/briefready-cybertron/actions/runs/49537860409) and [main #45](https://github.com/Aman-2311/briefready-cybertron/actions/runs/49538548834).
 
-[Results, methods and limitations](docs/R5_VERIFICATION.md) · [Release checklist](docs/R5_VERIFICATION.md#release-checklist)
+The local checks covered 88 result-screen configurations and 20 representative axe scans with zero reported violations. Local Lighthouse medians reached 100 in all four categories for both themes on mobile and desktop, with zero layout shift. Production performance was not measured. AI analysis, screenshot extraction and voice recognition were simulated during these checks.
+
+[R6 evidence and limitations](docs/R6_VERIFICATION.md) · [Historical R5 verification](docs/R5_VERIFICATION.md)
 
 These engineering checks do not establish customer validation, full accessibility compliance or security certification. The [CI workflow](.github/workflows/ci.yml) runs on pushes to `main` and `round3-dev` and on pull requests targeting `main`. Check the run for your commit before release.
 
@@ -135,7 +149,7 @@ npm start
 
 Review complex-language PDFs visually. Storage depends on the browser profile and available quota. No authenticated approval service or cross-device project sync is provided.
 
-Legacy Dark preferences may need one visit to synchronize the cookie. Review provider output against the source. Live deployment checks, physical microphone and device tests, actual WhatsApp delivery, screen-reader evaluation and complete PDF visual review remain outstanding.
+Legacy Dark preferences may need one visit to synchronize the cookie. Review provider output against the source. Live-provider behavior, production performance, physical microphone and device tests, actual WhatsApp delivery, screen-reader evaluation and complete PDF visual review remain outstanding.
 
 ## Research and supporting documentation
 

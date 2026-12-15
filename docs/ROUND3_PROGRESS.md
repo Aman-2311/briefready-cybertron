@@ -1,5 +1,20 @@
 # Round 3 progress
 
+## R6 production release · 15 December 2026
+
+| Milestone | Checkpoint | Outcome |
+| --- | --- | --- |
+| Production reconciliation | `2f9731a` | Merged the R5 documentation checkpoint and production history. Aligned local and CI runtime selection on Node.js 24 LTS. |
+| Unified product experience | `eb41296` | Redesigned the composer and navigation, refined evidence review and approval screens, and replaced all 16 theme-specific runtime previews. |
+| Release checks | [Actions #44](https://github.com/Aman-2311/briefready-cybertron/actions/runs/49537860409) and [#45](https://github.com/Aman-2311/briefready-cybertron/actions/runs/49538548834) | Both passed for the same commit on `round3-dev` and `main`, respectively. Local verification passed 294 tests in 26 files. |
+| Production deployment | [R6 release `eb41296`](https://github.com/Aman-2311/briefready-cybertron/commit/eb41296d36aa2722a94b27ead3fc69ac9d229e2d) | The project owner confirmed **Ready**. Both branch tips matched the release at documentation review. |
+
+[Verification record](R6_VERIFICATION.md) · [Engineering report](ROUND3_REPORT.md) · [Product guide](../README.md)
+
+---
+
+The following entries preserve earlier milestones and their status at the time.
+
 ## R5 release preparation · 15 December 2026
 
 **Local candidate on `round3-dev`.** The implementation is committed through `80efc68`. R5-G documentation is pending review. [Verification and release checklist](R5_VERIFICATION.md) · [Product guide](../README.md) · [Engineering report](ROUND3_REPORT.md)

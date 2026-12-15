@@ -1,5 +1,33 @@
 # Round 3 engineering report
 
+## R6 implementation and production release
+
+**15 December 2026 · Team Cybertron** · [R6 release `eb41296`](https://github.com/Aman-2311/briefready-cybertron/commit/eb41296d36aa2722a94b27ead3fc69ac9d229e2d)
+
+The production reconciliation at `2f9731a` aligned the repository on Node.js 24 LTS. The R6 application release follows that merge. GitHub Actions passed for both branches, and the project owner confirmed the deployment was **Ready**. The [verification record](R6_VERIFICATION.md) separates release evidence from local measurements.
+
+### From conversation to review
+
+[PasteBox](../src/components/PasteBox.tsx) keeps one editable request. Local document import replaces the draft with a preview, while screenshot extraction appends text. The dictation controls expose recognition language and listening state separately from the output language. The composer keeps the relevant privacy notices visible and preserves keyboard submission.
+
+[AppShell](../src/components/AppShell.tsx) groups workspace navigation and uses the shared theme provider. Minimal and Dark share typography, action hierarchy and focus treatments with the landing page. Static artwork remains behind the workspace. Removing the animated petal canvas eliminates its continuous redraw loop. Project cards use the existing version label so working edits remain distinguishable from approved changes.
+
+### Evidence and approval
+
+The requirements view emphasizes quoted evidence. Clarification keeps the proposed interpretation beside the original reply. On narrow screens the reply table stacks, and long project titles wrap. Scope review separates previous and proposed values. Accepting an item for a proposal leaves the baseline intact. Recording explicit approval with evidence creates the next version.
+
+In the synthetic Demo Cycles case, the website and repair booking started at ₹45,000. Razorpay added ₹10,000, bringing the revised total to ₹55,000. Delivery stayed on 15 February 2027 and the dashboard stayed excluded. Simulated approval created v2 while retaining v1. The [runtime gallery](R6_VERIFICATION.md#product-screenshots) shows each step in both themes.
+
+### Verified outcomes
+
+The local suite passed 294 tests in 26 files, including four new composer and layout regressions. Lint, type checking, production build and whitespace checks passed. Across 88 result-screen configurations, the final checks flagged no overflow or clipped controls. Twenty representative axe scans reported zero violations. Local Lighthouse medians were 100 in each category across both themes and device presets, with CLS 0.
+
+These results cover the local production build. AI analysis and screenshot extraction were mocked, speech recognition was simulated, and live-provider behavior and production performance remain unverified. The scans do not establish WCAG certification.
+
+---
+
+The following entries preserve earlier milestones and their status at the time.
+
 ## R5 executive summary
 
 **15 December 2026 · Team Cybertron · local candidate `80efc68`.** A fixed-price quote can become ambiguous when new requests arrive in the same chat as the original agreement. BriefReady helps a freelancer identify what the client said, ask about missing decisions and document what changed. R5 explains that workflow through a five-stage landing page and uses the same two themes in the workspace.
