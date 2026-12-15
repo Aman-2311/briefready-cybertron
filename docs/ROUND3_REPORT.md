@@ -1,5 +1,53 @@
 # Round 3 engineering report
 
+## R5 executive summary
+
+**15 December 2026 · Team Cybertron · local candidate `80efc68`.** A fixed-price quote can become ambiguous when new requests arrive in the same chat as the original agreement. BriefReady helps a freelancer identify what the client said, ask about missing decisions and document what changed. R5 explains that workflow through a five-stage landing page and uses the same two themes in the workspace.
+
+In the [captured bakery example](R5_VERIFICATION.md#product-screenshots), v1 covers a menu page and contact form. The follow-up adds Razorpay payments. The operator proposes INR 10,000 extra with no deadline change. Recording simulated approval creates v2 while v1 stays unchanged. The final brief still shows unresolved questions. Approval of this change does not settle unrelated decisions.
+
+The current build passed 290 automated tests. Dark mobile median LCP fell from 2.803 to 1.811 seconds in local Lighthouse measurements. [R5 verification](R5_VERIFICATION.md) separates the measured results from outstanding production work. The R4 and earlier sections below are historical records.
+
+## R5 architecture
+
+The Next.js App Router serves the landing page, workspace and public answer form. The browser extracts supported document text, stores project records and creates exports. The three [server routes](../README.md#api-overview) handle initial analysis, incremental comparison and screenshot transcription. Gemini and Groq can process submitted text. Gemini handles screenshots. Deterministic checks supplement provider output, and initial analysis can fall back to rules.
+
+1. **Audit.** The operator checks imported or typed text. The [verifier](../src/lib/verify.ts) locates proposed quotes and stores original text spans. It demotes unmatched claims to Missing and clears the unverified evidence. A matching quote establishes provenance, but the interpretation can still be wrong.
+2. **Clarify.** Sent question snapshots preserve identifiers, numbering and option order. The client can open a compressed link and return a response manually. The operator reviews the mapping before applying it. Ambiguous references require selection of the sent set. A “Not sure” response leaves the question open.
+3. **Agree.** The operator edits deliverables, budget, deadline and exclusions, then confirms a baseline for comparison. A freelancer baseline alone does not establish client consent.
+4. **Compare.** The [scope workflow](../src/lib/scopeWorkflow.ts) checks the active project, version, baseline fingerprint and supporting evidence. An omitted requirement stays in scope. The freelancer can reject an item, request clarification or include it in a proposal. Explicit approval requires a source, date, evidence and confirmation. Recording it creates a new version. Prior snapshots remain available for comparison.
+5. **Deliver.** The operator checks the current brief, outstanding decisions and reply evidence before exporting PDF or Markdown. JSON transfers saved projects between browser profiles. Restore checks records and preserves existing projects on ID conflicts. Manual edits to the working brief are distinct from recorded approval.
+
+### User experience and performance
+
+The landing page uses illustrative client messages, a local rule-based demo, a question ranker, a comparison slider and real product previews with simulated data. Manual walkthrough selection holds until the user restores scroll following. Short screens can scroll the menu, long inputs wrap and reduced motion disables sticky progression. The FAQ uses native disclosures.
+
+The original Dark mobile hero was discovered only after hydration replaced the Minimal image. The server now chooses the initial theme using a validated preference cookie. React starts with the same value and reconciles browser storage. The hero retains its entrance animation without a second image-load fade. The [performance measurements](R5_VERIFICATION.md#performance) show earlier image discovery and lower median blocking time. The first visit with only a legacy local preference may still correct the theme during hydration.
+
+### Privacy and security
+
+The [request guard](../src/lib/apiGuard.ts) checks browser origin and applies per-instance limits. Body limits, schema validation, evidence checks and best-effort contact masking reduce risk. Images leave the browser without text masking. Browser speech processing may use a separate provider. The production [proxy](../src/proxy.ts) preserves per-request script nonces. Client-side Zod runs without dynamic compilation. Public answers ignore the application theme.
+
+Anyone with access to the browser profile can read or alter records. Backups are unencrypted. Anyone with an answer link can read its questions. A manual approval entry cannot authenticate a signature. See the [historical S1 review](S1_SECURITY.md) for scope and residual risks.
+
+## Research traceability
+
+The [business hypothesis](../README.md#research-and-supporting-documentation) concerns whether small teams value a record tying a change to its cost and approval. The separate research report and original study sources were unavailable in the repository. The table traces project observations and engineering findings to implementation. It does not establish findings from external literature, customer demand or willingness to pay.
+
+| Documented basis | Design response and source | Automated coverage | Browser evidence | Remaining limit |
+| --- | --- | --- | --- | --- |
+| [Original problem](../README.md#why-briefready) and [earlier quote example](project-summary.md) — a plausible extraction can lack support | [Verify exact wording](../src/lib/verify.ts) and expose missing evidence | [Fabricated and mixed-language quotes](../src/lib/__tests__/engine.test.ts) | [Audit](assets/r5/audit.webp) shows a sample record | The capture does not measure live extraction accuracy |
+| Phase 1C.3 found that numbered replies can refer to an older question set | [Keep sent sets](../src/lib/workspaceStore.ts) and [review mappings](../src/components/RecordReplyPanel.tsx) | [Reply parsing](../src/lib/__tests__/replyParser.test.ts) | [Questions](assets/r5/clarify.webp) and [client view](assets/r5/questions.webp) | Short references can collide. The sender is unverified |
+| F5.1 documented false changes when page lists differed in representation | [Compare snapshots](../src/lib/scopeVersioning.ts) separately from [follow-ups](../src/lib/scopeAnalysis.ts) | [Version comparisons](../src/lib/__tests__/scopeVersioning.test.ts) | [Version history](assets/r5/history.webp) illustrates an addition | The bakery run did not exercise page removal |
+| Fixed-price team hypothesis and F5.2 approval review | [Separate proposal and recorded approval](../src/components/ScopeReview.tsx) | [Approval integrity](../src/lib/__tests__/scopeWorkflow.test.ts) | [Proposal](assets/r5/proposal.webp) and [v2 brief](assets/r5/finalbrief.webp) | Simulated consent cannot validate commercial demand |
+| R5-F found a late Dark hero request and extra rendering work | [Server theme selection](../src/proxy.ts) and [preference reconciliation](../src/components/ThemeProvider.tsx) | [Theme tests](../src/lib/__tests__/themeStyles.test.ts) | [Three-run results](assets/r5/lighthouse.csv) | Local lab only. First-visit correction remains possible |
+
+## R5 validation and next steps
+
+Vitest covers deterministic behaviour and mocked provider paths. Isolated browser exercises check rendered interactions and stored data. Six axe scans reported zero violations. A separate pixel review found a 4.30:1 mobile label and confirmed 8.40:1 after correction. These checks do not establish full accessibility compliance. See the [evidence index and methods](R5_VERIFICATION.md#evidence-index).
+
+Before submission, reconcile the candidate with production, verify the deployed revision and headers, and review live provider, physical device, screen-reader and PDF behaviour. Confirm team disclosures and obtain the final research sources before attributing external findings. Future evaluation should measure field performance and test the pricing hypothesis with intended users.
+
 ## R4 release candidate · 15 December 2026
 
 The team reports a Ready protected preview for [round3-dev at fa49311](https://briefready-cybertron-git-round3-dev-amans-projects-e941c7b1.vercel.app/). [Production](https://briefready-cybertron.vercel.app/) remains separate. The [submission guide](../README.md) shows fresh local screenshots with synthetic data.

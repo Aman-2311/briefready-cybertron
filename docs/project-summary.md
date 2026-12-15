@@ -1,5 +1,7 @@
 # BriefReady — factual hackathon project summary
 
+> **Historical implementation snapshot.** This earlier project summary and presentation plan retain their original feature inventory and test counts. The route gate, three-theme description and older storage details are superseded. Use the [current product guide](../README.md), [Round 3 report](ROUND3_REPORT.md) and [R5 evidence](R5_VERIFICATION.md) for submission.
+
 This document is based on the implementation in this repository, not on the README alone. File paths in parentheses identify the code supporting each statement.
 
 ## 1. One-line pitch and the problem

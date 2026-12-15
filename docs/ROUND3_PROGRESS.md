@@ -1,5 +1,24 @@
 # Round 3 progress
 
+## R5 release preparation · 15 December 2026
+
+**Local candidate on `round3-dev`.** The implementation is committed through `80efc68`. R5-G documentation is pending review. [Verification and release checklist](R5_VERIFICATION.md) · [Product guide](../README.md) · [Engineering report](ROUND3_REPORT.md)
+
+| Batch | Git checkpoint | Completed work |
+| --- | --- | --- |
+| R5-A | `4b3ddd7` | Shared Minimal and Dark preferences between landing and workspace, migrated Editorial and isolated public answers. |
+| R5-B | `e5bc64c` | Reworked the landing hero, navigation and responsive layout. |
+| R5-C | `d339b4f` | Added humorous examples of ambiguous requests, a commercial comparison, use cases and FAQ disclosures. |
+| R5-D | `8b566ab` | Introduced theme-specific product screenshots, the five-stage walkthrough and scope gallery. |
+| R5-E | `39d6dd7` | Added scroll-driven stage progression, manual selection, motion preferences and cleanup. Removed the shared hero image. |
+| R5-F | `d7453bd` | Repaired short-screen menu access, long input overflow, a blocked Zod compilation probe and unnecessary workspace imports. 288 tests passed in 25 files. Dark mobile remained below target. |
+| R5-F.1 | `80efc68` | Initialized the theme on the server, avoided redundant hero animation and fixed mobile gradient contrast. 290 tests passed in 25 files. Median Dark mobile performance reached 99. |
+| R5-G | Uncommitted | Refreshed the guide and report, captured the production build locally, checked the archived measurements and prepared the evidence index. |
+
+R5-D and R5-E have identical subject lines. Their file changes distinguish the showcase from the motion work. The R4 documentation checkpoint was `ae2aa44`. Earlier entries below retain their original dates, scope, test results and pending items.
+
+**Deferred or unverified.** Review CI runtime compatibility, confirm team disclosures and the separate research report, reconcile production, then verify the deployed revision, headers and live workflows. Physical devices, screen readers and field performance remain outside the local evidence.
+
 ## R4 release candidate · 15 December 2026
 
 The team reports a Ready protected preview for [round3-dev at fa49311](https://briefready-cybertron-git-round3-dev-amans-projects-e941c7b1.vercel.app/). [Production](https://briefready-cybertron.vercel.app/) remains separate. The [submission guide](../README.md) shows fresh local screenshots with synthetic data.
