@@ -24,6 +24,7 @@ describe("workspace document theme contract", () => {
       expect(page).toContain("useTheme()");
       expect(page).not.toMatch(/data-theme|dataset\.theme/);
     }
+    expect(provider).not.toContain("@/lib/workspaceStore");
     expect(provider).toContain('["/", "/welcome", "/workspace"]');
     expect(provider).toContain("delete root.dataset.theme");
     expect(provider).toContain('removeEventListener("storage"');

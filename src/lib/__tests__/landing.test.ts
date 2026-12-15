@@ -57,6 +57,14 @@ it("provides manual navigation, expansion and separate proposal and approval vie
   expect(showcase).toContain('["Inspect approved v2", "history"]');
 });
 
+it("keeps long demo tokens and short-screen navigation reachable", () => {
+  expect(css).toMatch(/\.lpDemoPane\s*\{[^}]*overflow-wrap: anywhere/);
+  const menu = css.split("@media (max-width: 959px)")[1].split(".links {")[1].split("}")[0];
+  expect(menu).toContain("max-height: calc(100dvh - var(--nav-height) - 1px)");
+  expect(menu).toContain("overflow-y: auto");
+  expect(menu).toContain("overflow-wrap: anywhere");
+});
+
 it("offers unique questions in native disclosures", () => {
   const faq = stories.split("const questions =")[1];
   const questions = Array.from(faq.matchAll(/\["([^"]+\?)",/g), match => match[1]);

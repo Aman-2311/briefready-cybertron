@@ -1,3 +1,4 @@
+import { getDefaultStorage, type StorageLike } from "./browserPreferences";
 import { z } from "zod";
 import { buildBriefDraft } from "./brief";
 import { buildAnswerLinkPayload } from "./answerLink";
@@ -15,7 +16,7 @@ import {
 import type { BriefSnapshot } from "./scopeVersioning";
 import { proposalSchema } from "./scopeContract";
 
-export type ThemeMode = "minimal" | "dark";
+export { loadStoredTheme, saveStoredTheme, THEME_KEY, type ThemeMode, type StorageLike } from "./browserPreferences";
 
 const legacyBriefSchema = z.object({
   id: z.string().min(1),
@@ -96,13 +97,11 @@ export interface WorkspaceSettings {
   showSplashOnBoot: boolean;
 }
 
-export type StorageLike = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
 const HISTORY_KEY = "briefready_saved_briefs_v1";
 const ACTIVE_PROJECT_KEY = "briefready_active_project_id_v1";
 const CONTACTS_KEY = "briefready_contacts_v1";
 const SETTINGS_KEY = "briefready_settings_v1";
-export const THEME_KEY = "briefready_theme_v1";
 const SCOPE_VERSIONS_KEY = "briefready_scope_versions_v1";
 
 function isBriefSnapshot(value: unknown): value is BriefSnapshot {
@@ -180,15 +179,6 @@ export const DEFAULT_SETTINGS: WorkspaceSettings = {
   defaultOutputLanguage: "English",
   showSplashOnBoot: true,
 };
-
-function getDefaultStorage(): StorageLike | null {
-  if (typeof window === "undefined") return null;
-  try {
-    return window.localStorage;
-  } catch {
-    return null;
-  }
-}
 
 function buildTitleFromText(text: string): string {
   const singleLine = text.replace(/\s+/g, " ").trim();
@@ -802,28 +792,4 @@ export function saveWorkspaceSettings(
   if (!storage) throw new Error("Browser storage unavailable.");
   storage.setItem(SETTINGS_KEY, JSON.stringify(settings));
   return settings;
-}
-
-export function loadStoredTheme(
-  storage: StorageLike | null = getDefaultStorage()
-): ThemeMode {
-  try {
-    const value = storage?.getItem(THEME_KEY);
-    if (value === "editorial") saveStoredTheme("minimal", storage);
-    return value === "dark" ? "dark" : "minimal";
-  } catch {
-    return "minimal";
-  }
-}
-
-export function saveStoredTheme(
-  theme: ThemeMode,
-  storage: StorageLike | null = getDefaultStorage()
-): void {
-  if (!storage) return;
-  try {
-    storage.setItem(THEME_KEY, theme);
-  } catch {
-    // Ignore storage errors
-  }
 }

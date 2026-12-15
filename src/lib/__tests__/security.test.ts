@@ -9,6 +9,17 @@ import { buildWhatsAppReplyUrl, computeQuestionsRef, decodeAnswerHash } from "..
 import { compressToEncodedURIComponent } from "lz-string";
 import { LlmExtractionSchema } from "../llm";
 import { restoreProjectBackup } from "../workspaceStore";
+import { config } from "zod/v4/core";
+
+it("disables Zod dynamic compilation in browser startup", async () => {
+  const previous = config().jitless;
+  try {
+    await import("../../instrumentation-client");
+    expect(config().jitless).toBe(true);
+  } finally {
+    config({ jitless: previous });
+  }
+});
 
 vi.mock("ai", () => ({ generateText: vi.fn(), Output: { object: vi.fn() } }));
 afterEach(() => {

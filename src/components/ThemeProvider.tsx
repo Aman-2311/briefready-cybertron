@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
-import { loadStoredTheme, saveStoredTheme, THEME_KEY, type ThemeMode } from "@/lib/workspaceStore";
+import { loadStoredTheme, saveStoredTheme, THEME_KEY, type ThemeMode } from "@/lib/browserPreferences";
 
 const ThemeContext = createContext<{ theme: ThemeMode; setTheme: (value: ThemeMode) => void } | null>(null);
 

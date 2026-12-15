@@ -211,6 +211,7 @@
 }
 
 .lpDemoPane {
+  overflow-wrap: anywhere;
   padding: 1.15rem;
   border-radius: 1rem;
   background: var(--lp-subtle);
@@ -511,13 +512,17 @@
 .preview a:focus-visible { outline-offset: -4px; }
 .lpSliderShell:focus-within { outline: 3px solid var(--color-focus); }
 @media (max-width: 959px) {
+  .lpNav { --nav-height: 66px; }
   .menuToggle { display: grid; cursor: pointer; }
   .lpNavActions { order: initial; gap: .5rem; }
-  .navInner { min-height: 66px; }
+  .navInner { min-height: var(--nav-height); }
   .links {
     display: none;
     position: absolute;
     inset: 100% 0 auto;
+    max-height: calc(100dvh - var(--nav-height) - 1px);
+    overflow-y: auto;
+    overflow-wrap: anywhere;
     background: var(--lp-surface);
     box-shadow: var(--shadow-popover);
     padding: .75rem var(--gutter);
