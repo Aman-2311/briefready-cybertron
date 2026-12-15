@@ -32,128 +32,6 @@
   background: var(--lp-surface);
   box-shadow: var(--shadow-popover);
 }
-
-/* First-load animated loader */
-.lpLoader {
-  position: fixed;
-  inset: 0;
-  z-index: 90;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 1.25rem;
-  background: var(--lp-bg);
-  transition: opacity 0.45s ease, visibility 0.45s ease;
-}
-
-.lpLoaderHidden {
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-}
-
-.lpLoaderMark {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 3rem;
-  height: 3rem;
-  border-radius: 0.75rem;
-  background: var(--lp-ink);
-  color: var(--lp-bg);
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  font-size: 0.95rem;
-}
-
-.lpLoaderTrack {
-  width: 11rem;
-  height: 2px;
-  background: var(--lp-border);
-  overflow: hidden;
-  border-radius: 999px;
-}
-
-.lpLoaderBar {
-  width: 100%;
-  height: 100%;
-  background: var(--lp-accent);
-  transform-origin: left center;
-  animation: lpLoadFill 0.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-
-@keyframes lpLoadFill {
-  from {
-    transform: scaleX(0);
-  }
-  to {
-    transform: scaleX(1);
-  }
-}
-
-/* Top scroll progress bar */
-.lpProgressTrack {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 2px;
-  z-index: 70;
-  background: transparent;
-  pointer-events: none;
-}
-
-.lpProgressFill {
-  height: 100%;
-  background: var(--lp-accent);
-  transform-origin: left center;
-  will-change: transform;
-}
-
-/* Subtle desktop custom cursor */
-.lpCursor {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 24px;
-  height: 24px;
-  border-radius: 999px;
-  border: 1.5px solid var(--lp-accent);
-  pointer-events: none;
-  z-index: 80;
-  opacity: 0;
-  margin-left: -12px;
-  margin-top: -12px;
-  transition: width 0.18s ease, height 0.18s ease, opacity 0.2s ease,
-    background-color 0.18s ease;
-  will-change: transform;
-}
-
-.lpCursorActive {
-  width: 40px;
-  height: 40px;
-  margin-left: -20px;
-  margin-top: -20px;
-  background-color: color-mix(in srgb, var(--lp-accent) 12%, transparent);
-}
-
-/* Minimal sticky top nav */
-.lpNav {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  z-index: 60;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 1.1rem clamp(1.25rem, 4vw, 3.5rem);
-  background: var(--lp-bg);
-  backdrop-filter: blur(12px);
-  border-bottom: 1px solid var(--lp-border);
-}
-
 .lpBrand {
   display: inline-flex;
   align-items: center;
@@ -174,34 +52,13 @@
   border-radius: 0.45rem;
   background: var(--lp-ink);
   color: var(--lp-bg);
-  font-size: 0.72rem;
-  font-weight: 800;
+  font-size: 0.77rem;
+  font-weight: 700;
   letter-spacing: 0.04em;
 }
 
-.lpNavActions {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-}
 
-/* Full-viewport section geometry */
-.lpSection {
-  min-height: 100vh;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  padding: 6.5rem clamp(1.25rem, 6vw, 5.5rem) 4.5rem;
-  border-bottom: 1px solid var(--lp-border);
-}
-
-.lpContainer {
-  width: 100%;
-  max-width: 72rem;
-  margin: 0 auto;
-}
-
-/* Typography — nothing.tech scale */
+/* Section typography */
 .lpEyebrow {
   display: inline-flex;
   align-items: center;
@@ -215,21 +72,21 @@
 }
 
 .lpHeroTitle {
-  font-size: clamp(3rem, 10vw, 9rem);
-  font-weight: 800;
-  line-height: 0.94;
+  font-size: clamp(2.25rem, 5.35vw, 5.25rem);
+  font-weight: 700;
+  line-height: 1.06;
   letter-spacing: -0.045em;
   margin: 0;
-  max-width: 13ch;
+  text-wrap: balance;
 }
 
 .lpSectionTitle {
-  font-size: clamp(2.25rem, 6vw, 5rem);
-  font-weight: 800;
+  font-size: clamp(2rem, 3.8vw, 3.5rem);
+  font-weight: 700;
   line-height: 1;
   letter-spacing: -0.04em;
   margin: 0 0 1.1rem;
-  max-width: 16ch;
+  max-width: 24ch;
 }
 
 .lpSubtext {
@@ -247,10 +104,10 @@
   justify-content: center;
   gap: 0.5rem;
   padding: 0.85rem 1.75rem;
-  border-radius: 999px;
-  border: 1px solid var(--lp-ink);
-  background: var(--lp-ink);
-  color: var(--lp-bg);
+  border-radius: var(--radius-control);
+  border: 1px solid var(--lp-accent);
+  background: var(--lp-accent);
+  color: var(--color-brand-contrast);
   font-size: 0.92rem;
   font-weight: 600;
   text-decoration: none;
@@ -261,8 +118,8 @@
 
 .lpBtnPrimary:hover {
   color: var(--color-brand-contrast);
-  background: var(--lp-accent);
-  border-color: var(--lp-accent);
+  background: var(--color-brand-hover);
+  border-color: var(--color-brand-hover);
   transform: translateY(-2px);
 }
 
@@ -272,7 +129,7 @@
   justify-content: center;
   gap: 0.45rem;
   padding: 0.6rem 1.15rem;
-  border-radius: 999px;
+  border-radius: var(--radius-control);
   border: 1px solid var(--lp-border-strong);
   background: transparent;
   color: var(--lp-ink);
@@ -288,72 +145,6 @@
   background: var(--lp-subtle);
 }
 
-/* Hero entrance & scroll hint */
-.lpHeroEntrance {
-  opacity: 0;
-  transform: translateY(24px);
-  transition: opacity 0.8s cubic-bezier(0.22, 1, 0.36, 1),
-    transform 0.8s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.lpHeroReady {
-  opacity: 1;
-  transform: translateY(0);
-}
-
-.lpHeroFooter {
-  margin-top: 2.5rem;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1.5rem;
-}
-
-.lpScrollHint {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.6rem;
-  font-size: 0.78rem;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--lp-muted);
-}
-
-.lpScrollDot {
-  width: 6px;
-  height: 6px;
-  border-radius: 999px;
-  background: var(--lp-accent);
-  animation: lpPulse 1.8s infinite;
-}
-
-@keyframes lpPulse {
-  0%,
-  100% {
-    transform: translateY(0);
-    opacity: 1;
-  }
-  50% {
-    transform: translateY(5px);
-    opacity: 0.35;
-  }
-}
-
-/* Scroll reveal wrapper */
-.lpReveal {
-  opacity: 0;
-  transform: translateY(30px) scale(0.99);
-  transition: opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1),
-    transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.lpRevealVisible {
-  opacity: 1;
-  transform: translateY(0) scale(1);
-}
-
-/* Section 2: Problem typewriter box */
 .lpChatFrame {
   margin-top: 2.5rem;
   padding: clamp(1.5rem, 4vw, 2.75rem);
@@ -393,22 +184,6 @@
   font-weight: 700;
 }
 
-.lpCaret {
-  display: inline-block;
-  width: 2px;
-  height: 1.1em;
-  background: var(--lp-accent);
-  vertical-align: -0.15em;
-  margin-left: 2px;
-  animation: lpBlink 0.9s steps(2, start) infinite;
-}
-
-@keyframes lpBlink {
-  to {
-    visibility: hidden;
-  }
-}
-
 .lpFlagRow {
   margin-top: 1.5rem;
   display: flex;
@@ -430,26 +205,6 @@
 .lpPinTrack {
   position: relative;
   border-bottom: 1px solid var(--lp-border);
-}
-
-.lpPinStage {
-  min-height: 100vh;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  padding: 6rem clamp(1.25rem, 6vw, 5.5rem) 4rem;
-}
-
-@media (min-width: 900px) {
-  .lpPinTrack {
-    height: 360vh;
-  }
-
-  .lpPinStage {
-    position: sticky;
-    top: 0;
-    height: 100vh;
-  }
 }
 
 .lpStepGrid {
@@ -594,7 +349,7 @@
 }
 
 .lpPaneLabel {
-  font-size: 0.72rem;
+  font-size: 0.77rem;
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -645,7 +400,7 @@
 
 .lpRankNum {
   font-size: 0.8rem;
-  font-weight: 800;
+  font-weight: 700;
   color: var(--lp-muted);
   padding-top: 0.2rem;
 }
@@ -670,8 +425,8 @@
 }
 
 .lpTagBtn {
-  font-size: 0.72rem;
-  font-weight: 800;
+  font-size: 0.77rem;
+  font-weight: 700;
   letter-spacing: 0.08em;
   padding: 0.38rem 0.75rem;
   border-radius: 999px;
@@ -760,7 +515,7 @@
   align-items: center;
   justify-content: center;
   font-size: 0.75rem;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .lpSliderRange {
@@ -859,14 +614,6 @@
 }
 
 /* Section 9: Final CTA & Footer */
-.lpCtaSection {
-  min-height: 88vh;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  padding: 7rem clamp(1.25rem, 6vw, 5.5rem) 2.5rem;
-}
-
 .lpFooter {
   margin-top: 4rem;
   padding-top: 1.5rem;
@@ -880,48 +627,8 @@
   color: var(--lp-muted);
 }
 
-/* Accessibility: prefers-reduced-motion */
-@media (prefers-reduced-motion: reduce) {
-  .lpRoot {
-    scroll-behavior: auto;
-  }
-
-  .lpLoader,
-  .lpCursor {
-    display: none !important;
-  }
-
-  .lpHeroEntrance,
-  .lpReveal {
-    opacity: 1 !important;
-    transform: none !important;
-    transition: none !important;
-  }
-
-  .lpScrollDot,
-  .lpCaret {
-    animation: none !important;
-  }
-
-  .lpPinTrack {
-    height: auto !important;
-  }
-
-  .lpPinStage {
-    position: relative !important;
-    height: auto !important;
-  }
-}
-
 .lpRoot :is(a, button, textarea, input, [id]) { scroll-margin-top: 6rem; }
 .lpRoot :focus-visible { outline: 3px solid var(--color-focus); outline-offset: 3px; }
-
-@media (max-width: 480px) {
-  .lpNav { padding: .75rem; flex-wrap: wrap; gap: .25rem; }
-  .lpBrand { gap: .25rem; font-size: .8125rem; }
-  .lpNavActions { gap: .375rem; }
-  .lpNavActions a { min-height: 44px; padding: .4rem .45rem; font-size: .8125rem; }
-}
 
 .lpSliderAfter h3 { color: var(--color-confirmed-text); }
 .lpTextarea::placeholder { color: var(--color-muted); }
@@ -945,14 +652,123 @@
   background: var(--lp-accent);
   color: var(--color-brand-contrast);
 }
-@media (max-width: 560px) {
-  .lpNavActions a { padding-inline: .5rem; }
+
+.lpRoot {
+  --gutter: clamp(1rem, 4vw, 4rem);
+  --space: clamp(3.5rem, 7vw, 6rem);
 }
-@media (max-width: 415px) {
-  .lpBrand span:last-child { display: none; }
+.lpNav {
+  position: sticky;
+  top: 0;
+  z-index: 60;
+  background: var(--lp-bg);
+  border-bottom: 1px solid var(--lp-border);
+  transition: box-shadow .18s ease;
+}
+.lpNav[data-raised="true"] { box-shadow: var(--shadow-popover); }
+.navInner, .lpContainer {
+  width: min(77rem, 100% - 2 * var(--gutter));
+  margin-inline: auto;
+}
+.navInner, .lpNavActions, .links, .actions, .signals, .signals li {
+  display: flex;
+  align-items: center;
+}
+.navInner { justify-content: space-between; min-height: 76px; }
+.lpNavActions { gap: 1rem; order: 1; }
+.links { gap: clamp(1rem, 2.5vw, 2.4rem); }
+.links a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: .9rem;
+  font-weight: 550;
+  color: var(--lp-body);
+}
+.links a:hover { color: var(--lp-accent); }
+.menuToggle { display: none; }
+.hero {
+  text-align: center;
+  padding: clamp(2.75rem, 5vw, 5.5rem) var(--gutter) var(--space);
+  border-bottom: 1px solid var(--lp-border);
+}
+.lpEyebrow { font-family: var(--font-jetbrains-mono), monospace; }
+.lpHeroTitle span { display: block; color: var(--lp-accent); }
+.hero > p {
+  max-width: 46rem;
+  margin: 1.4rem auto 0;
+  font-size: clamp(1rem, 1.45vw, 1.2rem);
+  color: var(--lp-muted);
+  line-height: 1.6;
+  text-wrap: balance;
+}
+.actions, .signals { justify-content: center; flex-wrap: wrap; }
+.actions { margin-top: 1.75rem; gap: .75rem; }
+.signals { gap: .4rem 1.35rem; margin: 1.1rem auto 0; font-size: .8125rem; color: var(--lp-muted); }
+.signals li { gap: .3rem; }
+.signals svg { color: var(--color-confirmed-text); }
+.preview {
+  max-width: 68rem;
+  margin: clamp(2rem, 3.4vw, 3.5rem) auto 0;
+  background: var(--lp-surface);
+  border: 1px solid var(--lp-border);
+  border-radius: 1rem;
+  overflow: hidden;
+  box-shadow: 0 24px 54px -24px color-mix(in srgb, var(--lp-ink) 22%, transparent), var(--shadow-popover);
+}
+.preview figcaption {
+  display: grid;
+  grid-template-columns: 54px 1fr 54px;
+  align-items: center;
+  font: 500 .75rem var(--font-jetbrains-mono), monospace;
+  color: var(--lp-muted);
+}
+.preview figcaption span { color: var(--lp-border-strong); }
+.preview a, .menuToggle { place-items: center; width: 44px; height: 44px; }
+.preview a { display: grid; }
+.preview img { width: 100%; height: auto; }
+.lpSection, .lpPinStage, .lpCtaSection { padding-block: var(--space); }
+.lpSection { border-bottom: 1px solid var(--lp-border); }
+.lpSectionTitle { text-wrap: balance; }
+@media (min-width: 900px) and (min-height: 760px) and (prefers-reduced-motion: no-preference) {
+  .lpPinTrack { height: 220vh; }
+  .lpPinStage { position: sticky; top: 76px; padding-block: 3rem; }
+}
+.lpNavActions .lpBtnPrimary { padding: .55rem 1.1rem; min-height: 44px; }
+.preview a:focus-visible { outline-offset: -4px; }
+.lpSliderShell:focus-within { outline: 3px solid var(--color-focus); }
+@media (max-width: 959px) {
+  .menuToggle { display: grid; cursor: pointer; }
+  .lpNavActions { order: initial; gap: .5rem; }
+  .navInner { min-height: 66px; }
+  .links {
+    display: none;
+    position: absolute;
+    inset: 100% 0 auto;
+    background: var(--lp-surface);
+    box-shadow: var(--shadow-popover);
+    padding: .75rem var(--gutter);
+    border-block: 1px solid var(--lp-border);
+  }
+  .links[data-open="true"] { display: block; }
+}
+@media (max-width: 620px) {
+  .hero { padding-top: 2.25rem; }
+  .lpHeroTitle { font-size: clamp(2.25rem, 9.5vw, 3.1rem); }
+  .lpEyebrow { letter-spacing: .045em; font-size: .65rem; }
+  .actions { margin-top: 1.25rem; gap: .55rem; }
+  .actions a { width: min(100%, 21rem); min-height: 46px; padding: .6rem; }
+  .signals { gap: .35rem .7rem; font-size: .75rem; }
+  .preview figcaption { font-size: .65rem; grid-template-columns: 1fr 44px; padding-left: 44px; }
+  .preview figcaption span { display: none; }
+  .lpNavActions .lpBtnPrimary { font-size: .82rem; padding-inline: .65rem; }
+}
+@media (max-width: 440px) {
+  .lpNav .lpBrand > span > span { display: none; }
   .lpNavActions { gap: .25rem; }
 }
-@media (max-width: 350px) {
-  .lpNav { padding-inline: .5rem; }
-  .lpNavActions a { padding-inline: .25rem; }
+@media (prefers-reduced-motion: reduce) {
+  .lpRoot { scroll-behavior: auto; }
+  .lpRoot * { transition: none; }
+  .lpRoot :is(a, button):hover { transform: none; }
 }

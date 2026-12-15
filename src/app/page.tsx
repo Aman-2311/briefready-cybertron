@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import { LandingPage } from "@/components/landing/LandingPage";
 
 export const metadata: Metadata = {
-  title: "BriefReady — Turn Vague Requests Into Clear Briefs",
+  title: "BriefReady — Clarity Before Commitment",
   description:
-    "BriefReady turns vague client messages in English, Hindi, or Marathi into verified project briefs with ranked questions and change tracking.",
+    "Turn client conversations into evidence-backed project briefs, resolve unclear requirements, and review scope changes before they become extra work.",
 };
 
 export default function HomePage() {

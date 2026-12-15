@@ -1,26 +1,15 @@
 "use client";
 
-import { Moon, Sun } from "lucide-react";
 import { useTheme } from "@/components/ThemeProvider";
-import dynamic from "next/dynamic";
+import Image from "next/image";
+import { BrandLogo } from "../BrandLogo";
+import { ArrowRight, Menu, X, Check, Expand, Moon, Sun } from "lucide-react";
+import { LiveVagueDemo } from "./LiveVagueDemo";
+import { QuestionRankerDemo } from "./QuestionRankerDemo";
+import { BeforeAfterSlider } from "./BeforeAfterSlider";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import styles from "./landing.module.css";
-
-const LiveVagueDemo = dynamic(
-  () => import("./LiveVagueDemo").then((m) => m.LiveVagueDemo),
-  { ssr: false, loading: () => <div className={styles.lpWidgetBox}>Loading demo…</div> }
-);
-
-const QuestionRankerDemo = dynamic(
-  () => import("./QuestionRankerDemo").then((m) => m.QuestionRankerDemo),
-  { ssr: false, loading: () => <div className={styles.lpWidgetBox}>Loading ranker…</div> }
-);
-
-const BeforeAfterSlider = dynamic(
-  () => import("./BeforeAfterSlider").then((m) => m.BeforeAfterSlider),
-  { ssr: false, loading: () => <div className={styles.lpWidgetBox}>Loading preview…</div> }
-);
 
 const PROBLEM_MESSAGE =
   "Make me a modern fashion designer landing page fast, clean look, budget is not a problem, need it before the festival.";
@@ -114,36 +103,6 @@ function renderHighlightedProblem(text: string) {
   });
 }
 
-function RevealBlock({ children }: { children: React.ReactNode }) {
-  const ref = useRef<HTMLDivElement | null>(null);
-  const [visible, setVisible] = useState(false);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setVisible(true);
-          observer.disconnect();
-        }
-      },
-      { threshold: 0.16 }
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-
-  return (
-    <div
-      ref={ref}
-      className={`${styles.lpReveal} ${visible ? styles.lpRevealVisible : ""}`}
-    >
-      {children}
-    </div>
-  );
-}
-
 function ThemeSwitch() {
   const { theme, setTheme } = useTheme();
   return (
@@ -162,218 +121,119 @@ function ThemeSwitch() {
   );
 }
 
-export function LandingPage() {
-  const [loaded, setLoaded] = useState(false);
-  const [scrollProgress, setScrollProgress] = useState(0);
-  const [activeStep, setActiveStep] = useState(0);
-  const [typedLength, setTypedLength] = useState(0);
-  const [problemInView, setProblemInView] = useState(false);
+function Navigation() {
+  const [open, setOpen] = useState(false);
+  const [raised, setRaised] = useState(false);
+  const toggle = useRef<HTMLButtonElement>(null);
 
-  const pinRef = useRef<HTMLElement | null>(null);
-  const problemRef = useRef<HTMLElement | null>(null);
-  const cursorRef = useRef<HTMLDivElement | null>(null);
-
-  // 1. Brief animated loader + hero entrance
   useEffect(() => {
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const timer = window.setTimeout(() => {
-      setLoaded(true);
-      if (reduced) setTypedLength(PROBLEM_MESSAGE.length);
-    }, reduced ? 0 : 650);
-    return () => window.clearTimeout(timer);
+    const scroll = () => setRaised(window.scrollY > 8);
+    scroll();
+    window.addEventListener("scroll", scroll, { passive: true });
+    return () => window.removeEventListener("scroll", scroll);
   }, []);
-
-  // 2. Scroll progress indicator + pinned 4-step scroll index
-  useEffect(() => {
-    let rafId = 0;
-    const onScroll = () => {
-      if (rafId) return;
-      rafId = window.requestAnimationFrame(() => {
-        rafId = 0;
-        const maxScroll =
-          document.documentElement.scrollHeight - window.innerHeight;
-        setScrollProgress(maxScroll > 0 ? Math.min(1, window.scrollY / maxScroll) : 0);
-
-        const pinEl = pinRef.current;
-        if (pinEl) {
-          const rect = pinEl.getBoundingClientRect();
-          const travel = Math.max(1, rect.height - window.innerHeight);
-          const progress = Math.min(1, Math.max(0, -rect.top / travel));
-          const stepIndex = Math.min(
-            WORKFLOW_STEPS.length - 1,
-            Math.floor(progress * WORKFLOW_STEPS.length)
-          );
-          setActiveStep(stepIndex);
-        }
-      });
-    };
-
-    window.addEventListener("scroll", onScroll, { passive: true });
-    onScroll();
-    return () => {
-      window.removeEventListener("scroll", onScroll);
-      if (rafId) window.cancelAnimationFrame(rafId);
-    };
-  }, []);
-
-  // 3. Observe Problem section to trigger typewriter effect
-  useEffect(() => {
-    const el = problemRef.current;
-    if (!el) return;
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setProblemInView(true);
-          observer.disconnect();
-        }
-      },
-      { threshold: 0.35 }
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-
-  useEffect(() => {
-    if (!problemInView) return;
-    if (typedLength >= PROBLEM_MESSAGE.length) return;
-    const id = window.setTimeout(() => {
-      setTypedLength((len) => Math.min(PROBLEM_MESSAGE.length, len + 2));
-    }, 28);
-    return () => window.clearTimeout(id);
-  }, [problemInView, typedLength]);
-
-  // 4. Subtle desktop custom cursor (fine pointers only)
-  useEffect(() => {
-    const isFine = window.matchMedia("(pointer: fine)").matches;
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (!isFine || reduced) return;
-
-    const cursor = cursorRef.current;
-    if (!cursor) return;
-
-    let mouseX = -100;
-    let mouseY = -100;
-    let currentX = -100;
-    let currentY = -100;
-    let rafId = 0;
-
-    const tick = () => {
-      currentX += (mouseX - currentX) * 0.2;
-      currentY += (mouseY - currentY) * 0.2;
-      cursor.style.transform = `translate3d(${currentX}px, ${currentY}px, 0)`;
-      rafId = window.requestAnimationFrame(tick);
-    };
-
-    const onMove = (e: MouseEvent) => {
-      mouseX = e.clientX;
-      mouseY = e.clientY;
-      cursor.style.opacity = "0.85";
-      const interactive = (e.target as HTMLElement | null)?.closest(
-        "a, button, input, textarea"
-      );
-      cursor.classList.toggle(styles.lpCursorActive, Boolean(interactive));
-    };
-
-    const onLeave = () => {
-      cursor.style.opacity = "0";
-    };
-
-    window.addEventListener("mousemove", onMove, { passive: true });
-    document.addEventListener("mouseleave", onLeave);
-    rafId = window.requestAnimationFrame(tick);
-
-    return () => {
-      window.removeEventListener("mousemove", onMove);
-      document.removeEventListener("mouseleave", onLeave);
-      window.cancelAnimationFrame(rafId);
-    };
-  }, []);
-
-  const currentStep = WORKFLOW_STEPS[activeStep];
 
   return (
-    <div className={styles.lpRoot}>
-      {/* Animated first-load screen */}
-      <div
-        className={`${styles.lpLoader} ${loaded ? styles.lpLoaderHidden : ""}`}
-        aria-hidden={loaded}
-      >
-        <div className={styles.lpLoaderMark}>BR</div>
-        <div className={styles.lpLoaderTrack}>
-          <div className={styles.lpLoaderBar} />
-        </div>
-      </div>
-
-      {/* Scroll progress indicator */}
-      <div className={styles.lpProgressTrack} aria-hidden="true">
-        <div
-          className={styles.lpProgressFill}
-          style={{ transform: `scaleX(${scrollProgress})` }}
-        />
-      </div>
-
-      {/* Subtle desktop cursor */}
-      <div ref={cursorRef} className={styles.lpCursor} aria-hidden="true" />
-
-      {/* Minimal fixed top bar */}
-      <header className={styles.lpNav}>
-        <Link href="/" aria-label="BriefReady" className={styles.lpBrand}>
-          <span className={styles.lpLogoBox}>BR</span>
-          <span>BriefReady</span>
+    <header className={styles.lpNav} data-raised={raised}
+      onBlur={event => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+      }}
+      onKeyDown={event => {
+        if (open && event.key === "Escape") {
+          setOpen(false);
+          toggle.current?.focus();
+        }
+      }}>
+      <div className={styles.navInner}>
+        <Link href="/" aria-label="BriefReady" className={styles.lpBrand} onClick={() => setOpen(false)}>
+          <BrandLogo />
         </Link>
         <div className={styles.lpNavActions}>
           <ThemeSwitch />
-          <a href="#try-live" className={styles.lpBtnGhost}>
-            Live Demo
-          </a>
-          <Link
-            href="/workspace"
-            className={styles.lpBtnPrimary}
-          >
-            Get Started
-          </Link>
+          <Link href="/workspace" className={styles.lpBtnPrimary}>Get started</Link>
+          <button ref={toggle} className={styles.menuToggle} type="button"
+            aria-label={open ? "Close menu" : "Open menu"} aria-expanded={open}
+            aria-controls="landing-links" onClick={() => setOpen(!open)}>
+            {open ? <X aria-hidden="true" /> : <Menu aria-hidden="true" />}
+          </button>
         </div>
-      </header>
+        <nav id="landing-links" aria-label="Main" className={styles.links} data-open={open}
+          onClick={() => setOpen(false)}>
+          <a href="#product">Product</a>
+          <a href="#workflow">How it works</a>
+          <a href="#use-cases">Use cases</a>
+          <a href="#try-live">Live demo</a>
+        </nav>
+      </div>
+    </header>
+  );
+}
 
+function Hero() {
+  return (
+    <section className={styles.hero}>
+      <span className={styles.lpEyebrow}>CLIENT REQUIREMENTS &amp; SCOPE MANAGEMENT</span>
+      <h1 className={styles.lpHeroTitle}>
+        Know what you&apos;re building{" "}
+        <span>before you start building it.</span>
+      </h1>
+      <p>Turn messy client conversations into evidence-backed briefs, resolve missing details, and review scope changes before they become extra work.</p>
+      <div className={styles.actions}>
+        <Link className={styles.lpBtnPrimary} href="/workspace">
+          Create your first brief <ArrowRight size={18} aria-hidden="true" />
+        </Link>
+        <a className={styles.lpBtnGhost} href="#try-live">Explore live demo</a>
+      </div>
+      <ul className={styles.signals}>
+        {["No account required", "Multilingual input", "Traceable requirements"].map(label =>
+          <li key={label}><Check size={15} aria-hidden="true" />{label}</li>)}
+      </ul>
+      <figure id="product" className={styles.preview}>
+        <figcaption>
+          <span aria-hidden="true">● ● ●</span>
+          Sample project · Requirements
+          <a href="/product/hero-requirements.webp" aria-label="Open full-size sample project">
+            <Expand size={16} aria-hidden="true" />
+          </a>
+        </figcaption>
+        <Image src="/product/hero-requirements.webp" width={1360} height={880}
+          alt="Bike shop brief with original client quotes beside confirmed revisions, unclear design direction and missing hosting responsibility"
+          unoptimized preload />
+      </figure>
+    </section>
+  );
+}
+
+export function LandingPage() {
+  const [activeStep, setActiveStep] = useState(0);
+  const pinRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    const track = pinRef.current;
+    const stage = track?.firstElementChild;
+    if (!track || !stage) return;
+    const scroll = () => {
+      const rect = track.getBoundingClientRect();
+      if (rect.top > 96 || rect.bottom < 0) return;
+      const style = getComputedStyle(stage);
+      if (style.position !== "sticky") return;
+      const travel = rect.height - stage.clientHeight;
+      if (travel <= 0) return;
+      const progress = Math.min(1, Math.max(0, (parseFloat(style.top) - rect.top) / travel));
+      setActiveStep(Math.min(WORKFLOW_STEPS.length - 1, Math.floor(progress * WORKFLOW_STEPS.length)));
+    };
+    window.addEventListener("scroll", scroll, { passive: true });
+    return () => window.removeEventListener("scroll", scroll);
+  }, []);
+
+  const currentStep = WORKFLOW_STEPS[activeStep];
+  return (
+    <div className={styles.lpRoot}>
+      <Navigation />
       <main>
-        {/* 1. HERO */}
+        <Hero />
         <section className={styles.lpSection}>
-          <div
-            className={`${styles.lpContainer} ${styles.lpHeroEntrance} ${
-              loaded ? styles.lpHeroReady : ""
-            }`}
-          >
-            <span className={styles.lpEyebrow}>BriefReady · Scope Clarity</span>
-            <h1 className={styles.lpHeroTitle}>
-              Turn vague requests into clear briefs.
-            </h1>
-            <div className={styles.lpHeroFooter}>
-              <div style={{ display: "grid", gap: "1.25rem" }}>
-                <p className={styles.lpSubtext}>
-                  Understand messy client messages in English, Hindi, or
-                  Marathi—before work begins.
-                </p>
-                <div>
-                  <Link
-                    href="/workspace"
-                    className={styles.lpBtnPrimary}
-                  >
-                    Get Started
-                  </Link>
-                </div>
-              </div>
-              <span className={styles.lpScrollHint}>
-                <span className={styles.lpScrollDot} />
-                Scroll to explore
-              </span>
-            </div>
-          </div>
-        </section>
-
-        {/* 2. THE PROBLEM */}
-        <section ref={problemRef} className={styles.lpSection}>
           <div className={styles.lpContainer}>
-            <RevealBlock>
               <span className={styles.lpEyebrow}>01 · The Problem</span>
               <h2 className={styles.lpSectionTitle}>
                 Every messy project starts here.
@@ -389,10 +249,7 @@ export function LandingPage() {
                 </div>
                 <p className={styles.lpChatQuote}>
                   &ldquo;
-                  {renderHighlightedProblem(PROBLEM_MESSAGE.slice(0, typedLength))}
-                  {typedLength < PROBLEM_MESSAGE.length && (
-                    <span className={styles.lpCaret} aria-hidden="true" />
-                  )}
+                  {renderHighlightedProblem(PROBLEM_MESSAGE)}
                   &rdquo;
                 </p>
                 <div className={styles.lpFlagRow}>
@@ -401,12 +258,11 @@ export function LandingPage() {
                   <span className={styles.lpFlagChip}>Undefined budget</span>
                 </div>
               </div>
-            </RevealBlock>
           </div>
         </section>
 
         {/* 3. HOW IT WORKS (Pinned 4-step scroll sequence) */}
-        <section ref={pinRef} className={styles.lpPinTrack}>
+        <section id="workflow" ref={pinRef} className={styles.lpPinTrack}>
           <div className={styles.lpPinStage}>
             <div className={styles.lpContainer}>
               <span className={styles.lpEyebrow}>02 · How It Works</span>
@@ -420,6 +276,7 @@ export function LandingPage() {
                     <button
                       key={step.index}
                       type="button"
+                      aria-pressed={activeStep === idx}
                       onClick={() => setActiveStep(idx)}
                       className={`${styles.lpStepBtn} ${
                         activeStep === idx ? styles.lpStepBtnActive : ""
@@ -449,7 +306,6 @@ export function LandingPage() {
         {/* 4. INTERACTIVE WIDGET A: TRY IT LIVE */}
         <section id="try-live" className={styles.lpSection}>
           <div className={styles.lpContainer}>
-            <RevealBlock>
               <span className={styles.lpEyebrow}>03 · Interactive Demo</span>
               <h2 className={styles.lpSectionTitle}>Try it live.</h2>
               <p className={styles.lpSubtext}>
@@ -457,14 +313,12 @@ export function LandingPage() {
                 follow-up question.
               </p>
               <LiveVagueDemo />
-            </RevealBlock>
           </div>
         </section>
 
         {/* 5. INTERACTIVE WIDGET B: QUESTION RANKER */}
         <section className={styles.lpSection}>
           <div className={styles.lpContainer}>
-            <RevealBlock>
               <span className={styles.lpEyebrow}>04 · Question Ranker</span>
               <h2 className={styles.lpSectionTitle}>Ask what matters first.</h2>
               <p className={styles.lpSubtext}>
@@ -472,14 +326,12 @@ export function LandingPage() {
                 questions.
               </p>
               <QuestionRankerDemo />
-            </RevealBlock>
           </div>
         </section>
 
         {/* 6. INTERACTIVE WIDGET C: BEFORE / AFTER SLIDER */}
         <section className={styles.lpSection}>
           <div className={styles.lpContainer}>
-            <RevealBlock>
               <span className={styles.lpEyebrow}>05 · Before &amp; After</span>
               <h2 className={styles.lpSectionTitle}>
                 From raw chat to verified PDF.
@@ -489,14 +341,12 @@ export function LandingPage() {
                 brief.
               </p>
               <BeforeAfterSlider />
-            </RevealBlock>
           </div>
         </section>
 
         {/* 7. REAL-WORLD USE CASES */}
-        <section className={styles.lpSection}>
+        <section id="use-cases" className={styles.lpSection}>
           <div className={styles.lpContainer}>
-            <RevealBlock>
               <span className={styles.lpEyebrow}>06 · Real-World Use</span>
               <h2 className={styles.lpSectionTitle}>
                 Built for real client work.
@@ -512,14 +362,12 @@ export function LandingPage() {
                   </article>
                 ))}
               </div>
-            </RevealBlock>
           </div>
         </section>
 
         {/* 8. FEATURES RECAP */}
         <section className={styles.lpSection}>
           <div className={styles.lpContainer}>
-            <RevealBlock>
               <span className={styles.lpEyebrow}>07 · Capabilities</span>
               <h2 className={styles.lpSectionTitle}>
                 Everything you need. Nothing extra.
@@ -532,14 +380,12 @@ export function LandingPage() {
                   </article>
                 ))}
               </div>
-            </RevealBlock>
           </div>
         </section>
 
         {/* 9. FINAL CTA & FOOTER */}
         <section className={styles.lpCtaSection}>
           <div className={styles.lpContainer}>
-            <RevealBlock>
               <span className={styles.lpEyebrow}>Ready when you are</span>
               <h2 className={styles.lpHeroTitle}>Start clear.</h2>
               <p className={styles.lpSubtext} style={{ marginTop: "1.25rem" }}>
@@ -553,7 +399,6 @@ export function LandingPage() {
                   Get Started
                 </Link>
               </div>
-            </RevealBlock>
           </div>
 
           <footer className={`${styles.lpContainer} ${styles.lpFooter}`}>
